@@ -13,6 +13,7 @@ local buildPanels = require(script.Parent:WaitForChild("UIPanels"))
 local buildReveals = require(script.Parent:WaitForChild("RevealUI"))
 local buildBackpack = require(script.Parent:WaitForChild("UIBackpack"))
 local buildSlingshots = require(script.Parent:WaitForChild("UISlingshots"))
+local buildOdds = require(script.Parent:WaitForChild("UIOdds"))
 local buildHud = require(script.Parent:WaitForChild("UIHud"))
 
 local make, calm = Kit.make, Kit.calm
@@ -44,6 +45,7 @@ function UIBuilder.build(): any
 	buildLaunch(ui, screen)
 	buildReveal(ui, screen, flashGui)
 	buildPanels(ui, screen, flashGui)
+	buildOdds(ui)
 	buildBackpack(ui, screen)
 	buildSlingshots(ui, screen)
 	buildReveals(ui, screen)

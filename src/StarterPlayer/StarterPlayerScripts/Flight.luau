@@ -1,7 +1,8 @@
 --!strict
 -- Flight: from letting go of the slingshot to the landing: the slow-motion
--- release and the flight. Hatch plays everything after that and owns the clock
--- and camera both files use. The server has already decided it all; this only
+-- release and the flight. DieShow rolls the die in the middle of the release and
+-- Hatch plays everything after the landing; HatchCamera is the clock and camera
+-- they all use. The server has already decided it all; this only
 -- plays it. See docs/AGENTS.md.
 local Debris = game:GetService("Debris")
 local GuiService = game:GetService("GuiService")
@@ -14,11 +15,14 @@ local TweenService = game:GetService("TweenService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local GameConfig = require(Modules:WaitForChild("GameConfig"))
+local HatchConfig = require(Modules:WaitForChild("HatchConfig"))
 local PetFactory = require(Modules:WaitForChild("PetFactory"))
 local VFX = require(script.Parent:WaitForChild("VFX"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local PadFX = require(script.Parent:WaitForChild("PadFX"))
 local SlingshotView = require(script.Parent:WaitForChild("SlingshotView"))
+local HatchCamera = require(script.Parent:WaitForChild("HatchCamera"))
+local DieShow = require(script.Parent:WaitForChild("DieShow"))
 local Hatch = require(script.Parent:WaitForChild("Hatch"))
 
 local Flight = {}
@@ -26,7 +30,6 @@ Flight.active = false -- true while our own launch owns the camera
 
 local player = Players.LocalPlayer
 local Launch = GameConfig.Launch
-local Timing = GameConfig.Reveal.Timing
 local METERS = GameConfig.MetersPerStud
 local BASE_FOV = 70
 local WHITE = Color3.new(1, 1, 1)
@@ -50,7 +53,8 @@ tint.Name = "FlightTint"
 tint.Parent = Lighting
 
 local burst = VFX.burst
-local during, tick, ease, cutTo, setShake, keepClear = Hatch.during, Hatch.tick, Hatch.ease, Hatch.cutTo, Hatch.setShake, Hatch.keepClear
+local during, tick, ease, cutTo = HatchCamera.during, HatchCamera.tick, HatchCamera.ease, HatchCamera.cutTo
+local setShake, keepClear = HatchCamera.setShake, HatchCamera.keepClear
 local function flash(color: Color3, strength: number, duration: number)
 	ui.flash(color, if VFX.calm() then strength * 0.25 else strength, duration)
 end
@@ -131,7 +135,7 @@ end
 
 local function restoreCamera()
 	Flight.active = false
-	Hatch.letGo()
+	HatchCamera.letGo()
 	local camera = workspace.CurrentCamera :: Camera
 	camera.CameraType = Enum.CameraType.Custom
 	camera.FieldOfView = BASE_FOV
@@ -242,26 +246,34 @@ local function slowBurst(center: Vector3, colors: { Color3 }, stage: Instance): 
 end
 
 -- THE SHOW ---------------------------------------------------------------------
--- Slow motion while the die rolls: light opens up around the slingshot and the
--- egg creeps forward in its bands. It stays on the line of the pull, because
--- SlingshotView keeps the bands taut on it until SlingshotView.launch. Returns
--- where the egg ends up.
+-- Slow motion: light opens up around the slingshot and the egg creeps forward in
+-- its bands. The die rolls in the middle of it. The egg stays on the line of the
+-- pull, because SlingshotView keeps the bands taut on it until
+-- SlingshotView.launch. Returns where the egg ends up.
 local function slowRelease(egg: BasePart, wake: any, info: any, side: number, colors: { Color3 }, stage: Instance): Vector3
 	local lane = Vector3.new(0, 0, info.Origin.Z)
 	local loaded, pull = lane + Launch.LoadedAt, Launch.PullBack * info.Charge
 	local set = slowBurst(loaded, colors, stage)
-	during(Timing.Die, function(dt, s, time)
-		local position = loaded + pull * (1 - (1 - CREEP_LEFT) * s)
-		egg.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, -time * 0.5)
-		wake.update(position, time * 0.15, 0)
-		set(s)
-		-- From down the lane, because the pad's spikes stand on both sides. It looks
-		-- between the arms at the egg and the player behind it, and aims above the
-		-- egg to keep the upper screen free for the die.
-		local eye = lane + Vector3.new(19 - 5 * s, 8.5 - s, side * 5)
-		cutTo(CFrame.lookAt(eye, lane + Vector3.new(-4, 7.4, 0)), 48 - 4 * s, dt)
-	end)
-	return loaded + pull * CREEP_LEFT
+	local before, after = HatchConfig.Die.Before, HatchConfig.Die.After
+	local passed = 0
+	local function creep(seconds: number)
+		during(seconds, function(dt)
+			passed += dt
+			local s = math.min(passed / (before + after), 1)
+			local position = loaded + pull * (1 - (1 - CREEP_LEFT) * s)
+			egg.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, -passed * 0.8)
+			wake.update(position, passed * 0.3, 0)
+			set(s)
+			-- From down the lane, because the pad's spikes stand on both sides. It
+			-- looks between the arms at the egg and the player behind it.
+			local eye = lane + Vector3.new(19 - 5 * s, 8.5 - s, side * 5)
+			cutTo(CFrame.lookAt(eye, lane + Vector3.new(-4, 5.4, 0)), 48 - 4 * s, dt)
+		end)
+	end
+	creep(before)
+	DieShow.play(info, stage, reveal)
+	creep(after)
+	return egg.Position
 end
 
 -- Everything it builds goes in `stage`, which the caller always destroys.
@@ -309,7 +321,6 @@ local function runFlight(info: any, stage: Folder)
 		flash(trailConfig.Colors[1]:Lerp(WHITE, 0.6), 0.45, 0.35)
 		GuiService.TouchControlsEnabled = false
 		reveal.begin(info)
-		reveal.rollDie()
 		local loaded = Vector3.new(0, 0, info.Origin.Z) + Launch.LoadedAt
 		VFX.streaks(loaded, trailConfig.Colors[1], 24, 70, 2.2)
 		VFX.shock(CFrame.new(loaded) * CFrame.Angles(0, 0, math.pi / 2), WHITE, 12, 0.5, 1.6)
@@ -345,7 +356,7 @@ local function runFlight(info: any, stage: Folder)
 	local biomeIndex, bouncedYet, padShown = 1, false, false
 	local debt = 0 -- hitstop time still to catch up, so the flight keeps its length
 	local lastX, fast = start.X, 0
-	local fov = Hatch.fov()
+	local fov = HatchCamera.fov()
 	-- Heights of an egg resting on the ground at the first and the last landing.
 	local firstGround = GameConfig.getGroundY(studs) + 2.2
 	local ground = GameConfig.getGroundY(info.Total * perMeter) + 2.2
@@ -431,7 +442,7 @@ local function runFlight(info: any, stage: Folder)
 				ui.callout(string.upper(biome.Name) .. "!", biome.Glow, 0.55)
 				flash(biome.Glow, 0.35, 0.35)
 				TweenService:Create(tint, TweenInfo.new(0.4), { TintColor = biome.Tint }):Play()
-				Audio.play("Boom", 0.9 + index * 0.12, 0.6)
+				Audio.play("Whoosh", 0.8 + index * 0.1, 0.8)
 			end
 		end
 

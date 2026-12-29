@@ -126,24 +126,47 @@ function DevPanel.start(ui: any)
 		end
 		table.insert(refreshers, nameSpawn)
 
-		heading("NEXT LAUNCH: LUCK (tap again to clear)")
-		local lucks = grid(4, 60)
-		for _, amount in state.Lucks do
-			add(lucks, "x" .. amount, OFF, function()
-				ask("Luck", amount)
-			end, function()
-				return state.Luck == amount
-			end)
+		-- One row of choices for the next launch.
+		local function force(title: string, action: string, field: string, options: { { Caption: string, Value: any, Color: Color3 } })
+			heading(`NEXT LAUNCH: {title} (tap again to clear)`)
+			local row = grid(4, 60)
+			for _, option in options do
+				add(row, option.Caption, option.Color:Lerp(Kit.INK, 0.35), function()
+					ask(action, option.Value)
+				end, function()
+					return state[field] == option.Value
+				end)
+			end
 		end
-		heading("NEXT LAUNCH: RARITY (tap again to clear)")
-		local tiers = grid(4, 60)
+		local function fromLayer(layer: { any }): { any }
+			local options = {}
+			for _, item in layer do
+				if item.Weight > 0 then
+					table.insert(options, { Caption = item.Name, Value = item.Name, Color = item.Color })
+				end
+			end
+			return options
+		end
+		local dice, rarities = {}, {}
+		for _, face in GameConfig.LuckDie do
+			table.insert(dice, { Caption = "x" .. face.Multiplier, Value = face.Multiplier, Color = face.Color })
+		end
 		for _, tier in GameConfig.TierOrder do
-			add(tiers, tier, GameConfig.Tiers[tier].Color:Lerp(Kit.INK, 0.35), function()
-				ask("Rarity", tier)
-			end, function()
-				return state.Tier == tier
-			end)
+			table.insert(rarities, { Caption = tier, Value = tier, Color = GameConfig.Tiers[tier].Color })
 		end
+		force("MULTIPLIER", "Luck", "Luck", dice)
+		force("RARITY", "Rarity", "Tier", rarities)
+		force("SIZE", "Size", "Size", fromLayer(GameConfig.Sizes))
+		force("SKIN", "Skin", "Skin", fromLayer(GameConfig.Mutations))
+
+		heading("METEOR SHOWER (whole server)")
+		local meteor = grid(1, 68)
+		local _, meteorLabel = add(meteor, "START", rgb(235, 90, 40), function()
+			ask("Meteor")
+		end)
+		table.insert(refreshers, function()
+			meteorLabel.Text = if state.Meteor then "STOP THE METEOR SHOWER" else "START A METEOR SHOWER"
+		end)
 
 		heading("DANGER")
 		local danger = grid(1, 68)

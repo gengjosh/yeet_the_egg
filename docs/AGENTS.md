@@ -4,7 +4,7 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 
 ## Rules
 1. Edit only the files in your row below. Everything else is shared: read it, never edit it. If you need a shared change, put it in your report as an exact "Shared change needed: file, what, why" and work around it meanwhile.
-2. Don't use Roblox Studio, any `mcp__` tool, git, `build_place.py`, uploads or downloads, and don't start other agents. The lead builds, runs, takes pictures and sends you fixes. There is no Luau checker here, so reread your code slowly before you finish: types, nil, typos, `end`s, functions defined before use.
+2. Don't use Roblox Studio, any `mcp__` tool, git, `build_place.py`, uploads or downloads, and don't start other agents. The lead builds, runs, takes pictures and sends you fixes. Check the syntax of every file you change with the Luau compiler named in your brief; it doesn't know Roblox types, so still reread your code slowly before you finish: types, nil, typos, functions defined before use.
 3. Keep the names, arguments and return values of every function that already exists in your file: other files call them. Adding is fine.
 4. Do what your brief asks and no extra features. Keep code short and simple; comment the why, not the what.
 5. Never put the user's name, email or ids in a file. Don't use asset ids: only `rbxasset://` content, Parts, and what is in `ReplicatedStorage.Assets`.
@@ -13,7 +13,9 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 ## Who owns what
 | # | Job | Files | Map folder |
 |---|---|---|---|
-| 1 | Reveal and hatch | `StarterPlayerScripts/Flight.luau`, `Hatch.luau`, `RevealUI.luau`, `UIReveal.luau`, `BiomeView.luau`, `ReplicatedStorage/Modules/HatchConfig.luau` | - |
+| 1 | Reveal and hatch | `StarterPlayerScripts/Flight.luau`, `Hatch.luau`, `HatchCamera.luau`, `HatchPieces.luau`, `HatchLook.luau`, `DieShow.luau`, `RevealUI.luau`, `UIReveal.luau`, `BiomeView.luau`, `ReplicatedStorage/Modules/HatchConfig.luau` | - |
+| 15 | Sound | `StarterPlayerScripts/Audio.luau`, `ReplicatedStorage/Modules/SoundConfig.luau` | - |
+| 16 | Meteor shower | `ServerScriptService/MeteorService.luau`, `StarterPlayerScripts/MeteorShower.luau` | - (client effects in a local folder) |
 | 2 | Creatures and pens | `ServerScriptService/CreatureService.luau`, `PenBuilder.luau`, `StarterPlayerScripts/HoldController.luau`, `UIBackpack.luau`, `Animator.luau`, `PenLife.luau` | `workspace.Pets`, `YeetMap.Pens` |
 | 3 | Creature models | `tools/models/pet_<name>.py`, one owner per creature | - |
 | 5 | Surroundings | `ServerScriptService/Surroundings.luau` | `YeetMap.Surroundings` |
@@ -84,13 +86,18 @@ For colour changes or anything else, keep to a few parts and at most 10 updates 
 ## Contracts
 
 **Launch** (server to every client; all of it is decided before the animation, clients only play it):
-`{ UserId, Origin: Vector3, Trail, Slingshot: id, Grade, Charge 0..1, First, Total, Bounced, FlightTime, FirstThrow: bool, NewBest: bool, Biome: 1..6, Pet: { Uid, Name, Tier, Mutation, Size, OneIn }, Stages: { { Label, OneIn, Scale } }, Income: $/s, Luck = { Base, Die, Total } }`. Distances are metres; divide by `GameConfig.MetersPerStud`.
-- `Luck.Die` is the die result (1, 2, 3, 5, 10, 25). `Stages[1]` is the egg as it lands; each later stage is one growth step (labels BIG, LARGE, HUGE, TITANIC) with its true odds and the egg's scale. Not every egg gets far: 1 to 5 stages. `Pet.OneIn` is the final odds. Never show a number that isn't in here.
-- Our own client fires `Remotes.RevealDone` when the show is over (Flight.play does it). The server then puts the creature in the player's hands at X -66 and restores control. It finishes by itself after 45 s, so the show must be shorter than that even if the player never clicks (auto-continue after 14 s).
+`{ UserId, Origin: Vector3, Trail, Slingshot: id, Grade, Charge 0..1, First, Total, Bounced, FlightTime, FirstThrow: bool, NewBest: bool (distance), NewRarest: bool (rarest hatch), Biome: 1..6, Pet: { Uid, Name, Tier, Mutation, Size, OneIn }, Reveal: { Tiers = { { Name, OneIn } }, Creature: number, Sizes = { { Name, OneIn } }, Skin: number }, Income: $/s, Luck = { Base, Die, Boost, Total } }`. Distances are metres; divide by `GameConfig.MetersPerStud`.
+- `Luck.Die` is the face the golden die landed on (a `Multiplier` of `GameConfig.LuckDie`, which also has its colour). `Luck.Boost` is 3 when the launch was released during a meteor shower, else 1. Total = Base x Die x Boost. The die shows Die; the meteor turns it into Die x Boost.
+- `Reveal.Tiers`: the rarities the egg climbs through, from the lowest this biome has up to the real one (1 to 9 steps), each with the true chance of getting this far. `Reveal.Creature`: this exact creature. `Reveal.Sizes`: the sizes it grows through, `Normal, Big, Huge, Giant, Titanic` up to its own, or just `Tiny`. `Reveal.Skin` = `Pet.OneIn` = creature, size and skin together. All numbers only climb. Write them with `GameConfig.oneIn(n)` ("1 in 12.3 million"). Never show a number, name or rarity that isn't in here.
+- Our own client fires `Remotes.RevealDone` when the show is over (Flight.play does it). The server then puts the creature in the player's hands at X -66 and restores control. It finishes by itself after `GameConfig.Reveal.MaxSeconds` (75), so the show must be shorter than that even if the player never clicks (auto-continue after 14 s).
+
+**Rarities** `GameConfig.TierOrder`: Common .. Secret, then Celestial (8) and Eternal (9). **Sizes**: Tiny, Normal, Big, Huge, Giant, Titanic. **Skins** (the field is still `Mutation`): Normal, Golden, Frost, Rainbow, Cosmic; Diamond, Void and Glitch are retired but old creatures wear them. `PetFactory.setSkin(model, skin)` repaints a finished creature model in place, any number of times, without its particles.
+
+**Meteor shower.** The server alone runs it: workspace attributes `MeteorStart` and `MeteorEnd`, in `workspace:GetServerTimeNow()` time, are the current or next one. `GameConfig.getMeteor() -> active, secondsUntilThatChanges`. `GameConfig.Meteor` has the numbers.
 
 **Reveal: Flight (job 1) calls RevealUI (job 2)**, in this order, for our own launches only:
-`reveal.begin(info)` > `reveal.rollDie()` (lasts Timing.Die) > flight > landing > `reveal.showStage(i)` for each stage > `reveal.crack(i)` for each crack > `reveal.burst()` > the creature leaps and lands > `reveal.showCreature()` > `reveal.waitForContinue()` (yields) > `reveal.finish()` (always, also after an error).
-Every time, shake and particle amount of the hatch is in `HatchConfig.luau`, by rarity; only `GameConfig.Reveal.Timing.Die` stayed behind. `Hatch.luau` plays the egg and the creature for Flight. `reveal.speed()` gives the playback speed (fast mode setting, clicking to hurry); Flight multiplies its time by it and calls `reveal.step(dt)` each frame with the sped-up time, so UI moves on `step`, not on tweens. The words and sounds, black bars, die, multiplier, odds, rarity and flying cash are job 2; camera, egg, light, dust, cracks, chunks and creature are job 1. Landing to burst takes 3 s for a Common and 10 s for a Secret.
+`reveal.begin(info)` > DieShow: `reveal.rollDie()`, `reveal.dieLanded(face)`, `reveal.dieBoosted()` (meteor shower only), `reveal.dieDone()` > flight > landing > `reveal.showStage(i, at)` for each rarity it climbs > `reveal.crack(i)` for each crack > `reveal.burst()` > the creature leaps and lands > `reveal.showCreature()` > `reveal.waitForContinue()` (yields) > `reveal.finish()` (always, also after an error).
+Every time, shake and particle amount of the hatch is in `HatchConfig.luau`, by rarity. `Hatch.luau` plays the egg and the creature for Flight. `reveal.speed()` gives the playback speed (fast mode setting, clicking to hurry); Flight multiplies its time by it and calls `reveal.step(dt)` each frame with the sped-up time, so UI moves on `step`, not on tweens. The words and sounds, black bars, die, multiplier, odds, rarity and flying cash are job 2; camera, egg, light, dust, cracks, chunks and creature are job 1. Landing to burst takes 3 s for a Common and 10 s for a Secret.
 
 **Creatures.** `data.Backpack` holds every creature that isn't in a pen slot; `data.Held` is the Uid of the one in hand (it stays in Backpack). Server to owner: `Remotes.Pets` `{ Backpack = {pet}, Held = uid|false, Slots = {pet|false} x10 }`; a slot is only a place in the save. Client asks with `Remotes.Creature:InvokeServer(action, value) -> ok, message`: `"Place", nil | slot | Vector3 on the floor` (first free place; refuses when the pen is full), `"Swap", uid | { Uid, At }`, `"PickUp", uid`, `"Sell", uid` (hands, backpack or pen), `"Stow"`, `"Take", uid`. `GameConfig.MaxBackpack` = 24. Player attributes: `Carrying`, `Pen` (lane number, 0 = none), `Cash`, `FastReveal`, `Slingshot`, `OwnedSlingshots` ("Wooden,Iron").
 
@@ -101,7 +108,28 @@ Buy or equip: `Remotes.Purchase:InvokeServer("Slingshot", id) -> ok, message`. T
 
 **UI.** `UIBuilder` calls each UI file with `(ui, screen)`. Useful: `ui.makePanel(name, title, color, icon?)` returns the scrolling list; `ui.togglePanel(name)`, `ui.OpenPanel`, `ui.toast(text, good)`, `ui.callout(text, color, seconds)`, `ui.flash(color, strength, seconds)`. Look at `UIPanels.luau` and copy its way of building cards. `UIKit` has make, text, plain, button, stripes, rim, shade, spring, punch, paintRarity. `UIIcons.make(kind, size, props, parent)` draws 3D icons. The UI scales itself for phones: lay out in the same offsets the other panels use, and keep tap targets at least 44 px at 0.6 scale.
 
-**Sound.** `Audio.play(name, pitch, volume)`, `Audio.fanfare(rank)`, `Audio.wind(0..1)`. See `Audio.SOUNDS` for the names; pitch gives variety.
+**Sound.** All sound goes through `Audio`; every sound, its id, volume, pitch and place is a row in `SoundConfig`. `Audio.play(name, pitch?, volume?)` still works for the old names. Big moments are cues of several light layers, `Audio.cue(name, value?)`, which never error and never yield:
+| Cue | value | When |
+|---|---|---|
+| `DieDrop` | - | the die falls in, rattling |
+| `DieBounce` | bounce 1, 2, 3.. | each bounce, softer every time |
+| `DieTeeter` | - | it balances on an edge |
+| `DieLand` | face 1..8 (index in LuckDie) | it lands: a ding, longer and higher for bigger faces |
+| `MeteorHit` | - | the meteor strikes the multiplier |
+| `EggLand` | - | the egg touches down on the platform |
+| `TierUp` | step 1.. | the egg climbs one rarity: the next note of a major scale |
+| `Riser` | seconds | a quiet riser under the climb and the cracks; ends by itself or at the hush |
+| `Crack` | crack 1.. | shell cracks; `Zap` for an arc of electricity, `Bolt` for a lightning strike |
+| `Burst` | rank 1..9 | shell crackle, soft thump, happy chord |
+| `Melody` | rank 1..9 | the creature shows its colours: longer for rarer |
+| `CreatureLand` | rank | feet on the platform |
+| `SizeUp` | step 1.. | it grows one size |
+| `SkinTick` | 0..1 how far through | each skin that flicks past |
+| `SkinLock` | skin 1..5 | the skin locks in |
+| `NewBest` | - | personal record |
+| `CashTick` | 0..1 | money counting up, rising |
+| `ChaChing` | - | the money is in |
+`Audio.hush(seconds)` fades everything but the interface almost out and brings it back after that long: the silent beat before the burst (0.3-0.5 s). `Audio.music(name?)`: `"Hub"`, `"Meteor"` or nil for none; it crossfades. `Audio.wind(0..1)`, `Audio.fanfare(rank)`. Volumes come from the player attributes `MusicVolume` and `EffectsVolume` (0..1, default 1).
 
 **VFX.** burst, streaks, flare, shock, shards, lightning, pillar, bloom, wake, crack, reveal, speedLines, glitch. `VFX.calm()` is true for players with reduced motion: cut shake and flashes to a hint.
 

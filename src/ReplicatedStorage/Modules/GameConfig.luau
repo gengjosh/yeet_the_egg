@@ -52,7 +52,7 @@ function GameConfig.isOnPad(pad: any, position: Vector3): boolean
 end
 
 -- RNG LAYERS -----------------------------------------------------------------
-GameConfig.TierOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+GameConfig.TierOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Celestial", "Eternal" }
 
 GameConfig.Tiers = {
 	Common = { Rank = 1, Color = rgb(225, 228, 235), Income = 1 },
@@ -62,25 +62,36 @@ GameConfig.Tiers = {
 	Legendary = { Rank = 5, Color = rgb(255, 200, 40), Income = 150 },
 	Mythic = { Rank = 6, Color = rgb(255, 40, 120), Income = 800 },
 	Secret = { Rank = 7, Color = rgb(80, 255, 230), Income = 5000 },
+	Celestial = { Rank = 8, Color = rgb(255, 150, 60), Income = 30000 },
+	Eternal = { Rank = 9, Color = rgb(235, 225, 255), Income = 200000 },
 } :: { [string]: any }
 
-GameConfig.AnnounceRank = 5 -- Legendary and up gets the server-wide banner
+-- Rarer than this and the whole server hears about it.
+GameConfig.AnnounceOneIn = 10000
 
--- Step = how strongly Luck pushes this outcome (0 = not affected).
+-- SKINS. (The code and the saves call them mutations.) Weight is the chance in
+-- percent. Luck never touches skins or sizes, so these are the odds of every egg.
+-- Weight 0 = no longer hatches, but creatures that already have it keep it.
 GameConfig.Mutations = {
-	{ Name = "Normal", Weight = 880, Multiplier = 1, Step = 0, Color = rgb(255, 255, 255) },
-	{ Name = "Golden", Weight = 90, Multiplier = 2, Step = 1, Color = rgb(255, 205, 50) },
-	{ Name = "Diamond", Weight = 24, Multiplier = 5, Step = 2, Color = rgb(130, 235, 255) },
-	{ Name = "Void", Weight = 5.5, Multiplier = 15, Step = 3, Color = rgb(98, 40, 180) },
-	{ Name = "Glitch", Weight = 0.5, Multiplier = 50, Step = 4, Color = rgb(255, 0, 200) },
+	{ Name = "Normal", Weight = 88.9, Multiplier = 1, Color = rgb(255, 255, 255) },
+	{ Name = "Golden", Weight = 8, Multiplier = 2, Color = rgb(255, 205, 50) },
+	{ Name = "Frost", Weight = 2.5, Multiplier = 4, Color = rgb(130, 225, 255) },
+	{ Name = "Rainbow", Weight = 0.5, Multiplier = 12, Color = rgb(255, 110, 200) },
+	{ Name = "Cosmic", Weight = 0.1, Multiplier = 40, Color = rgb(150, 90, 255) },
+	{ Name = "Diamond", Weight = 0, Multiplier = 5, Color = rgb(130, 235, 255) },
+	{ Name = "Void", Weight = 0, Multiplier = 15, Color = rgb(98, 40, 180) },
+	{ Name = "Glitch", Weight = 0, Multiplier = 50, Color = rgb(255, 0, 200) },
 }
 
+-- SIZES, smallest first. Weight is the chance in percent.
 GameConfig.Sizes = {
 	-- Reach = where in the tier's height range (below) this size lands, 0 to 1.
-	{ Name = "Tiny", Weight = 250, Multiplier = 0.8, Step = 0, Reach = 0 },
-	{ Name = "Normal", Weight = 650, Multiplier = 1, Step = 0, Reach = 0.4 },
-	{ Name = "Huge", Weight = 95, Multiplier = 2.5, Step = 1, Reach = 0.75 },
-	{ Name = "Titanic", Weight = 5, Multiplier = 10, Step = 2, Reach = 1 },
+	{ Name = "Tiny", Weight = 15, Multiplier = 0.8, Reach = 0, Color = rgb(170, 200, 220) },
+	{ Name = "Normal", Weight = 60, Multiplier = 1, Reach = 0.3, Color = rgb(255, 255, 255) },
+	{ Name = "Big", Weight = 16, Multiplier = 1.5, Reach = 0.45, Color = rgb(120, 255, 130) },
+	{ Name = "Huge", Weight = 7, Multiplier = 2.5, Reach = 0.65, Color = rgb(90, 200, 255) },
+	{ Name = "Giant", Weight = 1.7, Multiplier = 5, Reach = 0.82, Color = rgb(190, 110, 255) },
+	{ Name = "Titanic", Weight = 0.3, Multiplier = 10, Reach = 1, Color = rgb(255, 180, 40) },
 }
 
 -- HOW TALL PETS ARE, in studs (a player is about 5). Tune sizes here.
@@ -92,12 +103,11 @@ GameConfig.Heights = {
 	Legendary = { Min = 35, Max = 50 },
 	Mythic = { Min = 60, Max = 100 },
 	Secret = { Min = 100, Max = 120 },
+	Celestial = { Min = 100, Max = 120 },
+	Eternal = { Min = 100, Max = 120 },
 } :: { [string]: { Min: number, Max: number } }
 GameConfig.CarryHeight = 5 -- height of the "Small" form, for icons and previews
 GameConfig.GiantRank = 4 -- Epic and up stand behind the pen instead of on their slot
-
-GameConfig.TierLuckExponent = 0.5
-GameConfig.LayerLuckExponent = 0.35
 
 GameConfig.Pets = {
 	Common = { "Yolk Chick", "Egg Bunny", "Puddle Pup" },
@@ -105,56 +115,57 @@ GameConfig.Pets = {
 	Rare = { "Neon Panda", "Turbo Turtle", "Circuit Owl" },
 	Epic = { "Hologram Hydra", "Laser Lynx", "Synth Serpent" },
 	Legendary = { "Magma Dragon", "Golden Gryphon", "Inferno Ram" },
-	Mythic = { 
-		"Omega Yolk Dragon", "Cryo Leviathan", "Eggsistential Dread",
-		"Cosmic Stag", "Frostquake Mammoth", "Hellwing Dragon", "Stormfeather Phoenix",
-	},
-	Secret = { "ERR_EGG_NOT_FOUND", "The Zeroth Hatchling" },
+	Mythic = { "Omega Yolk Dragon", "Cryo Leviathan", "Frostquake Mammoth", "Hellwing Dragon" },
+	Secret = { "ERR_EGG_NOT_FOUND", "Eggsistential Dread" },
+	Celestial = { "Cosmic Stag", "Stormfeather Phoenix" },
+	Eternal = { "The Zeroth Hatchling" },
 } :: { [string]: { string } }
 
 -- BIOMES (Start/End in metres) -----------------------------------------------
+-- Loot: what lands here is at least `First`. Each number after it is "this rarity
+-- or better: 1 in N", with luck x1. Luck divides N: with x10, 1 in 500 is 1 in 50.
 GameConfig.Biomes = {
 	{
 		Name = "Meadow", Start = 0, End = 500,
 		EggAsset = "EggBackyard", -- its egg model was made under an older name
 		Floor = rgb(120, 220, 92), Side = rgb(86, 186, 74), Glow = rgb(170, 255, 90),
 		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(255, 237, 208),
-		Loot = { Common = 75, Uncommon = 25 },
+		Loot = { First = "Common", Uncommon = 12, Rare = 150, Epic = 4e3, Legendary = 6e4, Mythic = 1.5e6, Secret = 4e7, Celestial = 1e9, Eternal = 2e10 },
 	},
 	{
 		Name = "Forest", Start = 500, End = 2000,
 		EggAsset = "EggBackyard",
 		Floor = rgb(64, 158, 62), Side = rgb(44, 112, 50), Glow = rgb(90, 255, 140),
 		FloorMaterial = Enum.Material.Grass, Tint = rgb(236, 255, 236), Egg = rgb(150, 214, 110),
-		Loot = { Uncommon = 40, Rare = 45, Epic = 15 },
+		Loot = { First = "Uncommon", Rare = 9, Epic = 90, Legendary = 2500, Mythic = 1e5, Secret = 4e6, Celestial = 1.5e8, Eternal = 4e9 },
 	},
 	{
 		Name = "Savanna", Start = 2000, End = 5000,
 		EggAsset = "EggLavaCanyon",
 		Floor = rgb(226, 176, 84), Side = rgb(176, 116, 60), Glow = rgb(255, 186, 50),
 		FloorMaterial = Enum.Material.Sand, Tint = rgb(255, 244, 222), Egg = rgb(255, 170, 70),
-		Loot = { Rare = 60, Epic = 30, Legendary = 10 },
+		Loot = { First = "Rare", Epic = 12, Legendary = 200, Mythic = 1e4, Secret = 5e5, Celestial = 2.5e7, Eternal = 1e9 },
 	},
 	{
 		Name = "Snow", Start = 5000, End = 9000,
 		EggAsset = "EggCyberTundra",
 		Floor = rgb(214, 236, 252), Side = rgb(146, 190, 238), Glow = rgb(120, 200, 255),
 		FloorMaterial = Enum.Material.Ice, Tint = rgb(224, 242, 255), Egg = rgb(170, 220, 255),
-		Loot = { Epic = 70, Legendary = 28, Mythic = 2 },
+		Loot = { First = "Rare", Epic = 5, Legendary = 70, Mythic = 2500, Secret = 1.2e5, Celestial = 6e6, Eternal = 3e8 },
 	},
 	{
 		Name = "Rainbow", Start = 9000, End = 14000,
 		EggAsset = "EggNeonCity",
 		Floor = rgb(255, 176, 214), Side = rgb(196, 140, 240), Glow = rgb(255, 120, 210),
 		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(255, 236, 250), Egg = rgb(255, 140, 215),
-		Loot = { Epic = 30, Legendary = 62, Mythic = 8 },
+		Loot = { First = "Epic", Legendary = 25, Mythic = 600, Secret = 3e4, Celestial = 1.5e6, Eternal = 8e7 },
 	},
 	{
 		Name = "Cosmic", Start = 14000, End = 20000,
 		EggAsset = "EggGlitchVoid",
 		Floor = rgb(64, 46, 134), Side = rgb(40, 28, 92), Glow = rgb(170, 110, 255),
 		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(232, 218, 255), Egg = rgb(255, 226, 140),
-		Loot = { Legendary = 80, Mythic = 19.5, Secret = 0.5 },
+		Loot = { First = "Epic", Legendary = 12, Mythic = 180, Secret = 7e3, Celestial = 4e5, Eternal = 2.5e7 },
 	},
 } :: { any }
 
@@ -167,36 +178,67 @@ function GameConfig.getBiomeIndex(meters: number): number
 	return 1
 end
 
--- Returns { {Name, Chance} } summing to 1, lowest tier first.
+-- The chance of this rarity or better. The rest of the odds follow from it.
+local function atLeast(loot: any, tier: string, luck: number): number
+	if GameConfig.Tiers[tier].Rank <= GameConfig.Tiers[loot.First].Rank then
+		return 1
+	end
+	return if loot[tier] then math.min(luck / loot[tier], 1) else 0
+end
+
+-- Returns { {Name, Chance, AtLeast} }, Chance summing to 1, lowest tier first.
+-- AtLeast is the chance of this one or better. `luck` is everything multiplied,
+-- the starting multiplier included.
 function GameConfig.getTierOdds(biomeIndex: number, luck: number): { any }
 	local loot = GameConfig.Biomes[biomeIndex].Loot
-	local entries, total, baseRank = {}, 0, nil
-	for _, name in GameConfig.TierOrder do
-		local weight = loot[name]
-		if weight then
-			local rank = GameConfig.Tiers[name].Rank
-			baseRank = baseRank or rank
-			local adjusted = weight * luck ^ (GameConfig.TierLuckExponent * (rank - (baseRank :: number)))
-			total += adjusted
-			table.insert(entries, { Name = name, Chance = adjusted })
+	local entries: { any } = {}
+	local above = 0
+	for index = #GameConfig.TierOrder, GameConfig.Tiers[loot.First].Rank, -1 do
+		local name = GameConfig.TierOrder[index]
+		local reached = atLeast(loot, name, luck)
+		if reached > 0 then
+			table.insert(entries, 1, { Name = name, Chance = math.max(reached - above, 0), AtLeast = reached })
 		end
-	end
-	for _, entry in entries do
-		entry.Chance /= total
+		above = math.max(reached, above)
 	end
 	return entries
 end
 
--- Same shape for the Mutations and Sizes layers.
-function GameConfig.getLayerOdds(layer: { any }, luck: number): { any }
-	local entries, total = {}, 0
-	for _, item in layer do
-		local adjusted = item.Weight * luck ^ (GameConfig.LayerLuckExponent * item.Step)
-		total += adjusted
-		table.insert(entries, { Name = item.Name, Chance = adjusted })
+-- The same for a whole launch, before the multiplier is known: every face of the
+-- die counted by how often it comes up. These are the odds we show with a hatch,
+-- so a lucky die never makes a rare creature look common. `boost` is the meteor
+-- shower's extra on the die (1 without one).
+function GameConfig.getLaunchOdds(biomeIndex: number, baseLuck: number, boost: number): { any }
+	local sums: { [string]: any } = {}
+	for _, face in GameConfig.getDieOdds() do
+		for _, entry in GameConfig.getTierOdds(biomeIndex, baseLuck * face.Multiplier * boost) do
+			local sum = sums[entry.Name] or { Name = entry.Name, Chance = 0, AtLeast = 0 }
+			sum.Chance += entry.Chance * face.Chance
+			sum.AtLeast += entry.AtLeast * face.Chance
+			sums[entry.Name] = sum
+		end
 	end
-	for _, entry in entries do
-		entry.Chance /= total
+	local entries = {}
+	for _, name in GameConfig.TierOrder do
+		if sums[name] then
+			table.insert(entries, sums[name])
+		end
+	end
+	return entries
+end
+
+-- Sizes or Mutations as { {Name, Chance, AtLeast} }, without the retired ones.
+function GameConfig.getLayerOdds(layer: { any }): { any }
+	local entries: { any }, total, above = {}, 0, 0
+	for _, item in layer do
+		total += item.Weight
+	end
+	for index = #layer, 1, -1 do
+		local item = layer[index]
+		if item.Weight > 0 then
+			above += item.Weight / total
+			table.insert(entries, 1, { Name = item.Name, Chance = item.Weight / total, AtLeast = above })
+		end
 	end
 	return entries
 end
@@ -230,66 +272,91 @@ function GameConfig.getSellValue(pet: any): number
 	return math.floor(GameConfig.getPetIncome(pet) * 30)
 end
 
--- LUCK DIE AND EGG REVEAL -----------------------------------------------------
--- Rolled by the server on every launch. It multiplies the luck of that egg.
+-- STARTING MULTIPLIER AND REVEAL -----------------------------------------------
+-- The golden die. Rolled by the server on every launch; it multiplies the luck of
+-- that egg. Weight is the chance in percent.
 GameConfig.LuckDie = {
-	{ Multiplier = 1, Weight = 45 },
-	{ Multiplier = 2, Weight = 30 },
-	{ Multiplier = 3, Weight = 14 },
-	{ Multiplier = 5, Weight = 8 },
-	{ Multiplier = 10, Weight = 2.6 },
-	{ Multiplier = 25, Weight = 0.4 },
+	{ Multiplier = 2, Weight = 45, Color = rgb(235, 238, 250) },
+	{ Multiplier = 3, Weight = 25, Color = rgb(110, 235, 120) },
+	{ Multiplier = 5, Weight = 15, Color = rgb(80, 170, 255) },
+	{ Multiplier = 10, Weight = 9, Color = rgb(185, 95, 255) },
+	{ Multiplier = 25, Weight = 4, Color = rgb(255, 80, 170) },
+	{ Multiplier = 50, Weight = 1.5, Color = rgb(255, 120, 40) },
+	{ Multiplier = 100, Weight = 0.4, Color = rgb(255, 215, 60) },
+	{ Multiplier = 1000, Weight = 0.1, Color = rgb(120, 255, 240) },
 }
 
--- Returns { {Name, Chance} } summing to 1, like the other odds.
+-- Returns { {Name, Chance, Multiplier} } summing to 1, like the other odds.
 function GameConfig.getDieOdds(): { any }
 	local entries, total = {}, 0
 	for _, face in GameConfig.LuckDie do
 		total += face.Weight
 	end
 	for _, face in GameConfig.LuckDie do
-		table.insert(entries, { Name = "x" .. face.Multiplier, Chance = face.Weight / total })
+		table.insert(entries, { Name = "x" .. face.Multiplier, Chance = face.Weight / total, Multiplier = face.Multiplier })
 	end
 	return entries
 end
 
--- What the egg goes through before it hatches. OneIn is the true chance of
--- everything shown so far, so it can only climb. Labels are display only: the
--- saved size names stay Tiny, Normal, Huge and Titanic.
-export type Stage = { Label: string, OneIn: number, Scale: number }
-function GameConfig.getRevealStages(sizeName: string, chances: { Tier: number, Mutation: number, Sizes: { any } }): { Stage }
-	local function atLeast(from: number): number
-		local total = 0
-		for index = from, #chances.Sizes do
-			total += chances.Sizes[index].Chance
+-- METEOR SHOWER: every launch let go during it has its die multiplied by DieBoost.
+-- The server writes when the next one starts and ends on the workspace, in server time.
+GameConfig.Meteor = { Every = 15 * 60, Length = 2 * 60, DieBoost = 3 }
+
+-- Is it on, and how many seconds until that changes? 0 seconds: not known yet.
+function GameConfig.getMeteor(): (boolean, number)
+	local now = workspace:GetServerTimeNow()
+	local from, to = workspace:GetAttribute("MeteorStart") or 0, workspace:GetAttribute("MeteorEnd") or 0
+	if now < from then
+		return false, from - now
+	end
+	return now < to, math.max(to - now, 0)
+end
+
+-- What the reveal shows, step by step. Every number is the true chance, for one
+-- launch by this player into this biome, of getting this far or further. So it
+-- only climbs, and it ends at Pet.OneIn: this creature, this size, this skin.
+export type Step = { Name: string, OneIn: number }
+export type Reveal = { Tiers: { Step }, Creature: number, Sizes: { Step }, Skin: number }
+function GameConfig.getReveal(pet: any, biomeIndex: number, baseLuck: number, boost: number): Reveal
+	local tiers: { Step } = {}
+	local chance = 0
+	for _, entry in GameConfig.getLaunchOdds(biomeIndex, baseLuck, boost) do
+		table.insert(tiers, { Name = entry.Name, OneIn = 1 / entry.AtLeast })
+		if entry.Name == pet.Tier then
+			chance = entry.Chance
+			break
 		end
-		return total
 	end
-	local base = 1 / chances.Tier
-	local stages: { Stage } = { { Label = if sizeName == "Tiny" then "TINY" else "", OneIn = base, Scale = if sizeName == "Tiny" then 0.7 else 1 } }
-	if sizeName == "Tiny" then
-		return stages
+	local creature = #GameConfig.Pets[pet.Tier] / chance
+	local sizes: { Step } = {}
+	local withSize = creature
+	for _, entry in GameConfig.getLayerOdds(GameConfig.Sizes) do
+		local reached = entry.Name == pet.Size
+		if reached then
+			withSize = creature / entry.Chance
+		end
+		-- Tiny ones never grow, so the others start at Normal.
+		if reached or entry.Name ~= "Tiny" then
+			table.insert(sizes, { Name = entry.Name, OneIn = if reached then withSize else creature / entry.AtLeast })
+		end
+		if reached then
+			break
+		end
 	end
-	table.insert(stages, { Label = "BIG", OneIn = base / atLeast(2), Scale = 1.7 })
-	if sizeName ~= "Normal" then
-		table.insert(stages, { Label = "LARGE", OneIn = base / atLeast(3), Scale = 2.6 })
-		table.insert(stages, { Label = "HUGE", OneIn = base / atLeast(3) / chances.Mutation, Scale = 3.8 })
+	local skin = withSize
+	for _, entry in GameConfig.getLayerOdds(GameConfig.Mutations) do
+		if entry.Name == pet.Mutation then
+			skin = withSize / entry.Chance
+		end
 	end
-	if sizeName == "Titanic" then
-		table.insert(stages, { Label = "TITANIC", OneIn = base / atLeast(4) / chances.Mutation, Scale = 5.4 })
-	end
-	return stages
+	return { Tiers = tiers, Creature = creature, Sizes = sizes, Skin = skin }
 end
 
 GameConfig.Reveal = {
 	MinSeconds = 2.5, -- the server ignores a "done" sent sooner than this after launch
-	MaxSeconds = 45, -- then it finishes the reveal by itself
+	MaxSeconds = 75, -- then it finishes the reveal by itself
 	FastSpeed = 2.5, -- playback speed of the fast mode setting
 	ClickSpeed = 3, -- and while the player clicks to hurry
-	-- Seconds at normal speed. The flight adds 1.5 to 7; the hatch has its own file, HatchConfig.
-	Timing = {
-		Die = 2.2, -- light burst, tumbling die, the multiplier
-	},
 }
 
 -- LAUNCH ---------------------------------------------------------------------
@@ -418,9 +485,9 @@ GameConfig.Trails = {
 	{ Id = "Basic", Name = "Basic Trail", Cost = 0, XP = 1, Colors = { rgb(255, 255, 255), rgb(200, 230, 255) }, Width = 1.6 },
 	{ Id = "Spark", Name = "Spark Trail", Cost = 750, XP = 1.5, Colors = { rgb(255, 240, 90), rgb(255, 170, 40) }, Width = 2 },
 	{ Id = "Ember", Name = "Ember Trail", Cost = 7500, XP = 2.5, Colors = { rgb(255, 150, 40), rgb(255, 40, 40) }, Width = 2.5 },
-	{ Id = "Neon", Name = "Neon Trail", Cost = 60000, XP = 4, Colors = { rgb(0, 255, 240), rgb(60, 90, 255) }, Width = 3 },
-	{ Id = "Plasma", Name = "Plasma Trail", Cost = 500000, XP = 8, Colors = { rgb(255, 80, 255), rgb(120, 40, 255) }, Width = 3.6 },
-	{ Id = "Glitch", Name = "Glitch Trail", Cost = 5000000, XP = 20, Colors = { rgb(255, 0, 140), rgb(0, 255, 220) }, Width = 4.4 },
+	{ Id = "Neon", Name = "Neon Trail", Cost = 150000, XP = 4, Colors = { rgb(0, 255, 240), rgb(60, 90, 255) }, Width = 3 },
+	{ Id = "Plasma", Name = "Plasma Trail", Cost = 8000000, XP = 8, Colors = { rgb(255, 80, 255), rgb(120, 40, 255) }, Width = 3.6 },
+	{ Id = "Glitch", Name = "Glitch Trail", Cost = 600000000, XP = 20, Colors = { rgb(255, 0, 140), rgb(0, 255, 220) }, Width = 4.4 },
 } :: { any }
 
 function GameConfig.getTrail(id: string): any
@@ -439,12 +506,12 @@ end
 GameConfig.Slingshots = {
 	{ Id = "Wooden", Name = "Wooden", Cost = 0, Power = 1, Luck = 1, Color = rgb(186, 118, 62) },
 	{ Id = "Reinforced", Name = "Reinforced", Cost = 400, Power = 1.15, Luck = 1, Color = rgb(222, 132, 58) },
-	{ Id = "Iron", Name = "Iron", Cost = 3500, Power = 1.3, Luck = 1, Color = rgb(168, 184, 212) },
-	{ Id = "Gold", Name = "Gold", Cost = 25000, Power = 1.5, Luck = 1.05, Color = rgb(255, 204, 40) },
-	{ Id = "Crystal", Name = "Crystal", Cost = 150000, Power = 1.7, Luck = 1.1, Color = rgb(90, 232, 255) },
-	{ Id = "Inferno", Name = "Inferno", Cost = 900000, Power = 1.95, Luck = 1.15, Color = rgb(255, 96, 30) },
-	{ Id = "Storm", Name = "Storm", Cost = 6000000, Power = 2.25, Luck = 1.2, Color = rgb(96, 120, 255) },
-	{ Id = "Cosmic", Name = "Cosmic", Cost = 40000000, Power = 2.6, Luck = 1.3, Color = rgb(196, 70, 255) },
+	{ Id = "Iron", Name = "Iron", Cost = 4000, Power = 1.3, Luck = 1, Color = rgb(168, 184, 212) },
+	{ Id = "Gold", Name = "Gold", Cost = 60000, Power = 1.5, Luck = 1.05, Color = rgb(255, 204, 40) },
+	{ Id = "Crystal", Name = "Crystal", Cost = 1200000, Power = 1.7, Luck = 1.1, Color = rgb(90, 232, 255) },
+	{ Id = "Inferno", Name = "Inferno", Cost = 30000000, Power = 1.95, Luck = 1.15, Color = rgb(255, 96, 30) },
+	{ Id = "Storm", Name = "Storm", Cost = 800000000, Power = 2.25, Luck = 1.2, Color = rgb(96, 120, 255) },
+	{ Id = "Cosmic", Name = "Cosmic", Cost = 20000000000, Power = 2.6, Luck = 1.3, Color = rgb(196, 70, 255) },
 } :: { any }
 
 -- The slingshot and its place in the list. Unknown ids give the wooden one.
@@ -458,7 +525,7 @@ function GameConfig.getSlingshot(id: string): (any, number)
 end
 
 function GameConfig.getRebirthCost(rebirths: number): number
-	return 350000 * 4 ^ rebirths
+	return 500000 * 9 ^ rebirths
 end
 function GameConfig.getRebirthStrength(rebirths: number): number
 	return 180 + 25 * rebirths
@@ -486,6 +553,23 @@ function GameConfig.format(value: number): string
 		index += 1
 	end
 	return string.format(value >= 100 and "%.0f%s" or "%.2f%s", value, SUFFIXES[index])
+end
+
+-- "1 in 6,167", "1 in 12.3 million"
+function GameConfig.oneIn(value: number): string
+	if value < 10 then
+		return "1 in " .. (string.gsub(string.format("%.1f", math.max(value, 1)), "%.0$", ""))
+	elseif value < 1e6 then
+		return "1 in " .. GameConfig.commas(math.max(value, 1))
+	end
+	for index, word in { " trillion", " billion", " million" } do
+		local size = 10 ^ (15 - index * 3)
+		if value >= size then
+			local short = value / size
+			return "1 in " .. (if short >= 1000 then GameConfig.commas(short) else (string.gsub(string.format("%.1f", short), "%.0$", ""))) .. word
+		end
+	end
+	return ""
 end
 
 function GameConfig.commas(value: number): string

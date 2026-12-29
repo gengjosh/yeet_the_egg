@@ -20,6 +20,7 @@ local Audio = require(script.Parent:WaitForChild("Audio"))
 local Flight = require(script.Parent:WaitForChild("Flight"))
 local GuideArrow = require(script.Parent:WaitForChild("GuideArrow"))
 local HoldController = require(script.Parent:WaitForChild("HoldController"))
+local MeteorShower = require(script.Parent:WaitForChild("MeteorShower"))
 local PadFX = require(script.Parent:WaitForChild("PadFX"))
 local PenLife = require(script.Parent:WaitForChild("PenLife"))
 local SlingshotView = require(script.Parent:WaitForChild("SlingshotView"))
@@ -38,6 +39,7 @@ Flight.start(ui)
 HoldController.start(ui)
 PenLife.start(ui)
 GuideArrow.start()
+MeteorShower.start(ui)
 
 local Launch = GameConfig.Launch
 local BASE_FOV = 70
@@ -98,7 +100,6 @@ end
 
 -- STATS ----------------------------------------------------------------------
 local lastCash: number? = nil
-local lastRebirths, lastSlingshot = -1, ""
 local function readStats(): any
 	local function get(name: string, default: any): any
 		local value = player:GetAttribute(name)
@@ -128,10 +129,7 @@ local function refreshStats()
 		local offer = ui.nextSlingshot(stats)
 		local canBuy = offer ~= nil and (stats.Infinite or stats.Cash >= offer.Cost)
 		GuideArrow.set("Shop", if canBuy then GameConfig.Hub.ShopStall - Vector3.new(0, 0, 12) else nil, 1)
-		if stats.Rebirths ~= lastRebirths or stats.Slingshot ~= lastSlingshot then
-			lastRebirths, lastSlingshot = stats.Rebirths, stats.Slingshot
-			ui.refreshOdds(stats.Rebirths, stats.Slingshot)
-		end
+		ui.refreshOdds(stats)
 		if lastCash and stats.Cash > lastCash and not Flight.active then
 			popup("+$" .. GameConfig.format(stats.Cash - lastCash), Color3.fromRGB(110, 255, 120))
 		end
@@ -228,7 +226,7 @@ end
 
 Remotes.Announce.OnClientEvent:Connect(function(who: string, pet: any)
 	local extra = (if pet.Size ~= "Normal" then pet.Size .. " " else "") .. (if pet.Mutation ~= "Normal" then pet.Mutation .. " " else "")
-	ui.banner(`{who} hatched a {string.upper(pet.Tier)} {extra}{pet.Name}! (1 in {GameConfig.commas(pet.OneIn)})`, pet.Tier)
+	ui.banner(`{who} hatched a {string.upper(pet.Tier)} {extra}{pet.Name}! ({GameConfig.oneIn(pet.OneIn)})`, pet.Tier)
 	fanfare(6)
 end)
 

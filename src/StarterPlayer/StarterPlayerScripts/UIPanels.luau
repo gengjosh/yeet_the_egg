@@ -322,17 +322,29 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	end
 	switch(1, "ReduceEffects", "Reduce shake and flashes", "Calmer camera, no bright flashes, fewer particles.")
 	switch(2, "FastReveal", "Fast hatching", "Plays the egg hatch at more than double speed.")
-
-	-- ODDS
-	local odds = panel("Odds", "Your Odds", rgb(165, 85, 255))
-
-	local function colored(message: string, color: Color3): string
-		return `<font color="#{color:ToHex()}">{message}</font>`
+	-- A volume, in steps of a fifth. A missing attribute means full.
+	local function volume(order: number, attribute: string, title: string, note: string)
+		local item = cardFrame(settings, order, UDim2.new(1, 0, 0, 118), rgb(64, 70, 150), rgb(44, 42, 96))
+		plain(item, 30, { Text = title, Position = UDim2.fromOffset(22, 16), Size = UDim2.new(1, -350, 0, 38), TextXAlignment = LEFT, ZIndex = 2 }, 4)
+		plain(item, 20, { Text = note, TextWrapped = true, TextColor3 = SOFT, Position = UDim2.fromOffset(22, 56), Size = UDim2.new(1, -350, 0, 50), TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
+		local me = Players.LocalPlayer
+		local shown = plain(item, 30, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -100, 0.5, 0), Size = UDim2.fromOffset(110, 60), ZIndex = 3 }, 4)
+		local function show()
+			shown.Text = `{math.round((me:GetAttribute(attribute) or 1) * 100)}%`
+		end
+		show()
+		me:GetAttributeChangedSignal(attribute):Connect(show)
+		for side, caption in { [-1] = "-", [1] = "+" } do
+			local item2 = button(item, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, if side > 0 then -18 else -216, 0.5, 0), Size = UDim2.fromOffset(78, 78), ZIndex = 3 }, caption, rgb(90, 130, 255))
+			item2.Activated:Connect(function()
+				local now = math.round((me:GetAttribute(attribute) or 1) * 5)
+				ReplicatedStorage.Remotes.SetSetting:FireServer(attribute, math.clamp(now + side, 0, 5) / 5)
+			end)
+		end
 	end
-	local function percent(chance: number): string
-		local value = chance * 100
-		return (if value >= 1 then string.format("%.1f", value) else string.format("%.3f", value)) .. "%"
-	end
+	volume(3, "EffectsVolume", "Effects volume", "Dice, eggs, creatures and buttons.")
+	volume(4, "MusicVolume", "Music volume", "The tune in the hub and the meteor shower.")
+
 
 	-- The cheapest trail the player doesn't own yet, or nil when they have them all.
 	function ui.nextOffer(stats: any): any
@@ -376,52 +388,5 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		local canRebirth = cash >= cost and stats.Strength >= needed
 		setBuyState(rebirthBuy, if canRebirth then "Buy" else "Poor")
 		return canShop, canRebirth
-	end
-
-	-- One card per roll: a bar split by chance, with the numbers underneath.
-	local function oddsCard(order: number, title: string, note: string, color: Color3, entries: { any }, colorOf: (any, number) -> Color3)
-		-- Five or more outcomes need a second line of numbers.
-		local item = cardFrame(odds, order, UDim2.new(1, 0, 0, if #entries > 4 then 142 else 118), color:Lerp(INK, 0.45), color:Lerp(INK, 0.68))
-		item.Name = "OddsCard"
-		plain(item, 28, { Text = title, Position = UDim2.fromOffset(18, 8), Size = UDim2.new(1, -36, 0, 36), TextXAlignment = LEFT, ZIndex = 2 }, 4)
-		plain(item, 21, { Text = note, Position = UDim2.fromOffset(18, 8), Size = UDim2.new(1, -36, 0, 36), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = YELLOW, ZIndex = 2 }, 3)
-		local edge = make("Frame", { Position = UDim2.fromOffset(18, 50), Size = UDim2.new(1, -36, 0, 26), BackgroundColor3 = INK, BorderSizePixel = 0, ZIndex = 2 }, item)
-		round(edge, 8)
-		outline(edge, 3)
-		local rail = make("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BASE, BorderSizePixel = 0 }, edge)
-		round(rail, 8)
-		local at, parts = 0, {}
-		for index, entry in entries do
-			local shown = colorOf(entry, index)
-			make("Frame", { Position = UDim2.fromScale(at, 0), Size = UDim2.fromScale(entry.Chance, 1), BackgroundColor3 = shown, BorderSizePixel = 0 }, rail)
-			at += entry.Chance
-			table.insert(parts, colored(`{entry.Name} {percent(entry.Chance)}`, shown))
-		end
-		plain(item, 18, { Text = table.concat(parts, "   "), RichText = true, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(18, 84), Size = UDim2.new(1, -36, 1, -88), ZIndex = 2 }, 3)
-	end
-	function ui.refreshOdds(rebirths: number, slingshot: string)
-		local luck = math.round(GameConfig.getRebirthLuck(rebirths) * GameConfig.getSlingshot(slingshot).Luck * 100) / 100
-		for _, old in odds:GetChildren() do
-			if old.Name == "OddsCard" then
-				old:Destroy()
-			end
-		end
-		for index, biome in GameConfig.Biomes do
-			oddsCard(index, biome.Name, `{GameConfig.commas(biome.Start)}m+`, biome.Glow, GameConfig.getTierOdds(index, luck), function(entry)
-				return GameConfig.Tiers[entry.Name].Color
-			end)
-		end
-		oddsCard(10, "Mutation", "every egg", rgb(150, 130, 255), GameConfig.getLayerOdds(GameConfig.Mutations, luck), function(entry)
-			return if entry.Name == "Normal" then SOFT else GameConfig.findByName(GameConfig.Mutations, entry.Name).Color:Lerp(WHITE, 0.25)
-		end)
-		local sizeColors = { SOFT, rgb(120, 220, 255), rgb(70, 160, 255), rgb(120, 100, 255) }
-		oddsCard(11, "Size", "every egg", rgb(150, 130, 255), GameConfig.getLayerOdds(GameConfig.Sizes, luck), function(_, index)
-			return sizeColors[math.min(index, #sizeColors)]
-		end)
-		oddsCard(12, "Luck die", "every launch", rgb(120, 220, 120), GameConfig.getDieOdds(), function(_, index)
-			return Color3.fromHSV(0.36 - index * 0.055 % 1, 0.7, 1)
-		end)
-		local tip = plain(odds, 19, { Text = `Your luck: {luck}x.  PERFECT! throws add 1.1x and FRAME PERFECT! adds 1.25x. The luck die multiplies it too.`, Size = UDim2.new(1, 0, 0, 48), TextWrapped = true, LayoutOrder = 13, TextColor3 = SOFT })
-		tip.Name = "OddsCard"
 	end
 end

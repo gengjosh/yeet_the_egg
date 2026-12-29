@@ -47,11 +47,12 @@ local function newData(): any
 	return {
 		Cash = 0, Level = 1, XP = 0, StrengthBought = 0, Rebirths = 0,
 		Trail = "Basic", OwnedTrails = { "Basic" }, BestDistance = 0,
+		RarestHatch = 0, -- the highest "1 in" ever hatched
 		Slots = slots, -- pets earning in the pen (false = empty)
 		Backpack = {}, -- creatures not in the pen. The held one stays in here too
 		Held = false, -- Uid of the creature in the player's hands, or false
 		Slingshot = "Wooden", OwnedSlingshots = { "Wooden" },
-		Settings = { FastReveal = false, ReduceEffects = false },
+		Settings = { FastReveal = false, ReduceEffects = false, MusicVolume = 1, EffectsVolume = 1 },
 		LastSeen = 0,
 	}
 end

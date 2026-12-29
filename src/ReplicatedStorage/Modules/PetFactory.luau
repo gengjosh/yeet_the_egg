@@ -42,6 +42,10 @@ local ON_HEAD = { Eyes = true, EarL = true, EarR = true, Horns = true, Beak = tr
 type Dress = { Dark: Color3, Mid: Color3, Light: Color3, Glow: Color3, Shine: number }
 local DRESSES: { [string]: Dress } = {
 	Golden = { Dark = rgb(112, 58, 6), Mid = rgb(240, 160, 20), Light = rgb(255, 232, 130), Glow = rgb(255, 212, 70), Shine = 0.12 },
+	Frost = { Dark = rgb(38, 104, 190), Mid = rgb(140, 214, 250), Light = rgb(244, 252, 255), Glow = rgb(120, 240, 255), Shine = 0.14 },
+	-- Rainbow and Cosmic also change hue from part to part, see dress.
+	Rainbow = { Dark = rgb(120, 20, 70), Mid = rgb(235, 60, 110), Light = rgb(255, 210, 225), Glow = rgb(255, 245, 160), Shine = 0.05 },
+	Cosmic = { Dark = rgb(22, 12, 66), Mid = rgb(96, 52, 200), Light = rgb(255, 150, 235), Glow = rgb(255, 226, 120), Shine = 0.08 },
 	Diamond = { Dark = rgb(24, 84, 176), Mid = rgb(76, 194, 250), Light = rgb(226, 250, 255), Glow = rgb(150, 240, 255), Shine = 0.22 },
 	Void = { Dark = rgb(14, 6, 28), Mid = rgb(50, 20, 92), Light = rgb(112, 66, 176), Glow = rgb(170, 70, 255), Shine = 0.05 },
 	Glitch = { Dark = rgb(20, 10, 38), Mid = rgb(74, 40, 128), Light = rgb(226, 220, 255), Glow = rgb(0, 255, 220), Shine = 0 },
@@ -59,7 +63,33 @@ local function dress(mutation: string, color: Color3, glows: boolean, index: num
 	end
 	local light = color.R * 0.3 + color.G * 0.59 + color.B * 0.11
 	local tone = if light < 0.45 then look.Dark:Lerp(look.Mid, light / 0.45) else look.Mid:Lerp(look.Light, math.min((light - 0.45) / 0.45, 1))
+	if mutation == "Rainbow" then
+		local _, saturation, value = tone:ToHSV()
+		tone = Color3.fromHSV(index * 0.137 % 1, saturation, value)
+	elseif mutation == "Cosmic" and index % 5 == 2 then
+		tone = tone:Lerp(rgb(40, 190, 255), 0.55)
+	end
 	return tone, PLASTIC, look.Shine
+end
+
+-- What each part looked like before it was dressed, for setSkin.
+type Paint = { Color: Color3, Glows: boolean, Index: number }
+local painted: { [BasePart]: Paint } = setmetatable({}, { __mode = "k" }) :: any
+local function wear(part: BasePart, mutation: string, color: Color3, glows: boolean, index: number)
+	part.Color, part.Material, part.Reflectance = dress(mutation, color, glows, index)
+	painted[part] = { Color = color, Glows = glows, Index = index }
+end
+
+-- Repaints a model made here on this machine. Its particles stay as they were.
+function PetFactory.setSkin(model: Model, mutation: string)
+	for _, item in model:GetChildren() do
+		local part = item :: any
+		local paint = painted[part]
+		if paint then
+			local color, _, shine = dress(mutation, paint.Color, paint.Glows, paint.Index)
+			part.Color, part.Reflectance = color, shine
+		end
+	end
 end
 
 -- `s` is the pet's scale. Sparkles stop growing before they hide a giant.
@@ -85,7 +115,14 @@ local function addAura(body: BasePart, pet: any, tier: any, s: number, giant: bo
 	end
 	if pet.Mutation == "Golden" then
 		particles(body, s, { Color = ColorSequence.new(rgb(255, 250, 190), rgb(255, 190, 30)), Rate = 8, Acceleration = Vector3.new(0, 3 * size, 0) })
-	elseif pet.Mutation == "Diamond" then
+	elseif pet.Mutation == "Rainbow" then
+		for hue = 0, 2 do
+			particles(body, s, { Color = ColorSequence.new(Color3.fromHSV(hue / 3, 0.7, 1), Color3.fromHSV(hue / 3 + 0.17, 0.7, 1)), Rate = 4, Acceleration = Vector3.new(0, 2 * size, 0) })
+		end
+	elseif pet.Mutation == "Cosmic" then
+		particles(body, s, { Color = ColorSequence.new(rgb(255, 235, 150), rgb(190, 110, 255)), Rate = 10, Lifetime = NumberRange.new(0.9, 1.6), Speed = NumberRange.new(0.5 * size, 2 * size), RotSpeed = NumberRange.new(-120, 120),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0.9 * size), NumberSequenceKeypoint.new(1, 0) }) })
+	elseif pet.Mutation == "Diamond" or pet.Mutation == "Frost" then
 		particles(body, s, { Color = ColorSequence.new(WHITE, rgb(130, 235, 255)), Rate = 6, Speed = NumberRange.new(0.5 * size, 1.5 * size), RotSpeed = NumberRange.new(-90, 90),
 			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 1.1 * size), NumberSequenceKeypoint.new(1, 0) }) })
 	elseif pet.Mutation == "Void" then
@@ -96,7 +133,7 @@ local function addAura(body: BasePart, pet: any, tier: any, s: number, giant: bo
 		particles(body, s, { Texture = "rbxasset://textures/particles/SquareParticle.png", Color = ColorSequence.new(rgb(255, 0, 200), rgb(0, 255, 220)), Rate = 12,
 			Lifetime = NumberRange.new(0.2, 0.6), Speed = NumberRange.new(3 * size, 8 * size) })
 	end
-	if giant and (tier.Rank >= 6 or pet.Mutation == "Void" or pet.Mutation == "Glitch") then
+	if giant and (tier.Rank >= 6 or pet.Mutation == "Cosmic" or pet.Mutation == "Void" or pet.Mutation == "Glitch") then
 		local light = Instance.new("PointLight")
 		light.Color = if pet.Mutation == "Normal" then tier.Color else GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Color
 		light.Range = math.min(6 * s, 24)
@@ -172,7 +209,7 @@ local function newKit(model: Model, root: BasePart, pet: any, look: any): Kit
 				part.Color, part.Material = rgb(200, 120, 255), NEON
 			end
 		else
-			part.Color, part.Material, part.Reflectance = dress(pet.Mutation, paint, color == "Glow", kit.Count)
+			wear(part, pet.Mutation, paint, color == "Glow", kit.Count)
 		end
 		prepare(part)
 		local offset = CFrame.new(at)
@@ -542,7 +579,7 @@ local function buildFromMesh(model: Model, root: BasePart, pet: any): BasePart?
 				part.Color, part.Material = rgb(200, 120, 255), NEON
 			end
 		else
-			part.Color, part.Material, part.Reflectance = dress(pet.Mutation, template.Color, template:GetAttribute("Glow") == true, index)
+			wear(part, pet.Mutation, template.Color, template:GetAttribute("Glow") == true, index)
 		end
 		part.MaterialVariant = if part.Material == PLASTIC and template:GetAttribute("Stud") then "Stud" else ""
 		prepare(part)

@@ -9,5 +9,4 @@ return {
 
 	-- What the panel offers. The server refuses anything that isn't listed.
 	MoneyAmounts = { 1_000, 100_000, 10_000_000 },
-	LuckAmounts = { 2, 5, 10, 100 },
 }

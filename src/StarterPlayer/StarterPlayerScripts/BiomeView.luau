@@ -4,7 +4,7 @@
 --   20,000 m lane costs no more than the stretch you can make out.
 --   Blends the light and sky toward the biome the camera is in. The camera
 --   follows the egg, so this works for walking and flying.
---   Lays a mood over that light: BiomeView.setMood(key, { Color, Tint, Dark, Seconds }).
+--   Lays a mood over that light: BiomeView.setMood(key, { Color, Tint, Dark, Dome, Seconds }).
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -40,20 +40,21 @@ end
 -- MOODS: a hatch can darken and tint the sky for a while. They lie on top of the
 -- biome's light and never change it, so it always comes back. Each fades in and
 -- out softly, and ends by itself after Seconds if nobody clears it.
-type Mood = { Color: Color3, Tint: number, Dark: number, Until: number }
+-- Dome (0 to 1) also draws a coloured sky around the camera, over the real one.
+type Mood = { Color: Color3, Tint: number, Dark: number, Dome: number, Until: number }
 local MOOD_SPEED = 2.6
 local DARK_EXPOSURE = 1.15 -- stops of exposure taken off at Dark = 1
 local moods: { [any]: Mood } = {}
-local moodColor, moodTint, moodDark = Color3.new(1, 1, 1), 0, 0
+local moodColor, moodTint, moodDark, moodDome = Color3.new(1, 1, 1), 0, 0, 0
 local baseExposure = 0
 
 local function share(value: any): number
 	return if type(value) == "number" and value == value then math.clamp(value, 0, 1) else 0
 end
 -- key: whatever stands for this mood, to change or clear it. nil clears it.
-function BiomeView.setMood(key: any, mood: { Color: Color3, Tint: number, Dark: number, Seconds: number? }?)
+function BiomeView.setMood(key: any, mood: { Color: Color3, Tint: number, Dark: number, Dome: number?, Seconds: number? }?)
 	if mood then
-		moods[key] = { Color = mood.Color, Tint = share(mood.Tint), Dark = share(mood.Dark), Until = os.clock() + (mood.Seconds or 12) }
+		moods[key] = { Color = mood.Color, Tint = share(mood.Tint), Dark = share(mood.Dark), Dome = share(mood.Dome), Until = os.clock() + (mood.Seconds or 12) }
 	else
 		moods[key] = nil
 	end
@@ -61,7 +62,7 @@ end
 
 -- Returns true while any mood shows.
 local function updateMood(dt: number): boolean
-	local now, tint, dark = os.clock(), 0, 0
+	local now, tint, dark, dome = os.clock(), 0, 0, 0
 	local color: Color3? = nil
 	for key, mood in moods do
 		if now > mood.Until then
@@ -70,10 +71,10 @@ local function updateMood(dt: number): boolean
 			if not color or mood.Tint > tint then
 				color = mood.Color
 			end
-			tint, dark = math.max(tint, mood.Tint), math.max(dark, mood.Dark)
+			tint, dark, dome = math.max(tint, mood.Tint), math.max(dark, mood.Dark), math.max(dome, mood.Dome)
 		end
 	end
-	if not color and moodTint == 0 and moodDark == 0 then
+	if not color and moodTint == 0 and moodDark == 0 and moodDome == 0 then
 		return false
 	end
 	local k = 1 - math.exp(-dt * MOOD_SPEED)
@@ -83,10 +84,62 @@ local function updateMood(dt: number): boolean
 	end
 	moodTint += (tint - moodTint) * k
 	moodDark += (dark - moodDark) * k
-	if not color and moodTint < 0.004 and moodDark < 0.004 then
-		moodTint, moodDark = 0, 0 -- this last frame puts the biome's own light back
+	moodDome += (dome - moodDome) * k
+	if not color and moodTint < 0.004 and moodDark < 0.004 and moodDome < 0.004 then
+		moodTint, moodDark, moodDome = 0, 0, 0 -- this last frame puts the biome's own light back
 	end
 	return true
+end
+
+-- THE DOME: ten tall panels and a lid that move with the camera, brighter near the
+-- horizon. Hills that are closer than DOME_FAR stand in front of it.
+local DOME_FAR, DOME_SIDES = 620, 10
+local dome: { any } = {}
+local domeParts: { BasePart }, domeAt: { CFrame } = {}, {}
+local domeFolder: Folder? = nil
+local function buildDome()
+	local folder = Instance.new("Folder")
+	folder.Name = "MoodSky"
+	local function panel(size: Vector3, offset: CFrame, deep: number)
+		local part = Instance.new("Part")
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+		part.Material, part.Size, part.Transparency = Enum.Material.Neon, size, 1
+		part.Parent = folder
+		table.insert(dome, { Part = part, Offset = offset, Deep = deep })
+		table.insert(domeParts, part)
+	end
+	local wide = 2 * DOME_FAR * math.tan(math.pi / DOME_SIDES) + 12
+	for side = 1, DOME_SIDES do
+		local turn = CFrame.Angles(0, side / DOME_SIDES * math.pi * 2, 0)
+		-- Three bands, each darker than the one below it.
+		panel(Vector3.new(wide, 420, 2), turn * CFrame.new(0, -90, -DOME_FAR), 0)
+		panel(Vector3.new(wide, 150, 2), turn * CFrame.new(0, 194, -DOME_FAR), 0.16)
+		panel(Vector3.new(wide, 480, 2), turn * CFrame.new(0, 508, -DOME_FAR), 0.32)
+	end
+	panel(Vector3.new(DOME_FAR * 2.1, 2, DOME_FAR * 2.1), CFrame.new(0, 748, 0), 0.44)
+	domeFolder = folder
+end
+local function updateDome(eye: Vector3)
+	if moodDome <= 0 then
+		if domeFolder and domeFolder.Parent then
+			domeFolder.Parent = nil
+		end
+		return
+	end
+	if not domeFolder then
+		buildDome()
+	end
+	local base = CFrame.new(eye)
+	for index, item in dome do
+		domeAt[index] = base * item.Offset
+		item.Part.Color = moodColor:Lerp(Color3.new(), math.min(item.Deep + 0.45 * moodDark, 0.9))
+		item.Part.Transparency = 1 - moodDome
+	end
+	workspace:BulkMoveTo(domeParts, domeAt, Enum.BulkMoveMode.FireCFrameChanged)
+	local folder = domeFolder :: Folder
+	if not folder.Parent then
+		folder.Parent = workspace
+	end
 end
 
 local sky = table.clone(Config.Styles[1].Sky)
@@ -156,6 +209,7 @@ function BiomeView.start()
 				local x = camera.CFrame.X
 				updateChunks(x, shown, hidden)
 				updateSky(x, dt)
+				updateDome(camera.CFrame.Position)
 			end
 		end)
 	end)

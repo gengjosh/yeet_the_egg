@@ -136,7 +136,7 @@ local function plain(parent: Instance, size: number, props: any, thickness: numb
 end
 
 local function paintRarity(gradient: UIGradient, tierName: string)
-	if tierName == "Secret" then
+	if GameConfig.Tiers[tierName].Rank == #GameConfig.TierOrder then
 		gradient.Color = RAINBOW
 		gradient.Rotation = 0
 		rainbowGradients[gradient] = true

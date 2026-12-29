@@ -15,6 +15,7 @@ local DataManager = require(ServerScriptService.DataManager)
 local DevService = require(ServerScriptService.DevService)
 local CreatureService = require(ServerScriptService.CreatureService)
 local MapBuilder = require(ServerScriptService.MapBuilder)
+local MeteorService = require(ServerScriptService.MeteorService)
 local PenBuilder = require(ServerScriptService.PenBuilder)
 local StationBuilder = require(ServerScriptService.StationBuilder)
 
@@ -38,8 +39,10 @@ type Session = {
 	-- Dev panel only. Never saved.
 	InfiniteMoney: boolean,
 	DevSlingshot: string?, -- used instead of the equipped one
-	ForceLuck: number?, -- both apply to the next launch, then clear
+	ForceLuck: number?, -- these four apply to the next launch, then clear
 	ForceTier: string?,
+	ForceSize: string?,
+	ForceSkin: string?,
 }
 local sessions: { [Player]: Session } = {}
 local penOwners: { [number]: Player } = {}
@@ -93,6 +96,8 @@ local function publish(player: Player)
 	player:SetAttribute("OwnedSlingshots", table.concat(data.OwnedSlingshots, ","))
 	player:SetAttribute("FastReveal", data.Settings.FastReveal == true)
 	player:SetAttribute("ReduceEffects", data.Settings.ReduceEffects == true)
+	player:SetAttribute("MusicVolume", data.Settings.MusicVolume or 1) -- older saves have none
+	player:SetAttribute("EffectsVolume", data.Settings.EffectsVolume or 1)
 	local slingshot = getSlingshot(player)
 	local session = sessions[player]
 	if session and session.Pen then
@@ -132,55 +137,36 @@ local function roll(entries: { any }): any
 			return entry
 		end
 	end
-	return entries[#entries]
+	return entries[1] -- rounding left a sliver over: give the most common one
 end
 
--- A tier picked in the dev panel. Its odds come from this biome, or from the
--- first biome that has the tier.
-local function getForcedTier(name: string, biomeIndex: number, luck: number): any
-	for offset = 0, #GameConfig.Biomes do
-		for _, entry in GameConfig.getTierOdds(if offset == 0 then biomeIndex else offset, luck) do
-			if entry.Name == name then
-				return entry
-			end
+-- What the dev panel picked for the next launch. Nil = roll it.
+type Forced = { Tier: string?, Size: string?, Skin: string? }
+
+-- Rolls the creature, its size and its skin, one after the other. Returns the pet
+-- and the true odds the reveal shows on the way (GameConfig.getReveal).
+local function rollPet(biomeIndex: number, baseLuck: number, die: number, boost: number, forced: Forced): (any, any)
+	local tier = forced.Tier
+	if tier then
+		-- Its odds have to come from a biome that has it.
+		local rank = GameConfig.Tiers[tier].Rank
+		while GameConfig.Tiers[GameConfig.Biomes[biomeIndex].Loot.First].Rank > rank do
+			biomeIndex -= 1
 		end
 	end
-	return nil
-end
-
--- Returns the pet and the stages its egg shows on the way (see GameConfig).
-local function rollPet(biomeIndex: number, luck: number, forcedTier: string?): (any, { any })
-	local tier = (if forcedTier then getForcedTier(forcedTier, biomeIndex, luck) else nil)
-		or roll(GameConfig.getTierOdds(biomeIndex, luck))
-	local mutation = roll(GameConfig.getLayerOdds(GameConfig.Mutations, luck))
-	local sizeOdds = GameConfig.getLayerOdds(GameConfig.Sizes, luck)
-	local size = roll(sizeOdds)
-	local names = GameConfig.Pets[tier.Name]
+	local tierName: string = tier or roll(GameConfig.getTierOdds(biomeIndex, baseLuck * die * boost)).Name
+	local names = GameConfig.Pets[tierName]
 	local pet = {
 		Uid = HttpService:GenerateGUID(false),
 		Name = names[rng:NextInteger(1, #names)],
-		Tier = tier.Name,
-		Mutation = mutation.Name,
-		Size = size.Name,
-		-- True odds of this exact pet, with this player's luck, in this biome.
-		OneIn = math.max(1, #names / (tier.Chance * mutation.Chance * size.Chance)),
+		Tier = tierName,
+		Size = forced.Size or roll(GameConfig.getLayerOdds(GameConfig.Sizes)).Name,
+		Mutation = forced.Skin or roll(GameConfig.getLayerOdds(GameConfig.Mutations)).Name,
+		OneIn = 1,
 	}
-	return pet, GameConfig.getRevealStages(size.Name, { Tier = tier.Chance, Mutation = mutation.Chance, Sizes = sizeOdds })
-end
-
-local function rollDie(): number
-	local total = 0
-	for _, face in GameConfig.LuckDie do
-		total += face.Weight
-	end
-	local pick = rng:NextNumber() * total
-	for _, face in GameConfig.LuckDie do
-		pick -= face.Weight
-		if pick <= 0 then
-			return face.Multiplier
-		end
-	end
-	return 1
+	local reveal = GameConfig.getReveal(pet, biomeIndex, baseLuck, boost)
+	pet.OneIn = reveal.Skin
+	return pet, reveal
 end
 
 -- LAUNCH ---------------------------------------------------------------------
@@ -236,9 +222,10 @@ local function finishFlight(player: Player, flight: any)
 	end
 	session.InFlight, session.Busy = nil, false
 	data.BestDistance = math.max(data.BestDistance, flight.Distance)
+	data.RarestHatch = math.max(data.RarestHatch, flight.Pet.OneIn)
 	CreatureService.finishReveal(player, flight.Uid)
 	publish(player)
-	if GameConfig.Tiers[flight.Pet.Tier].Rank >= GameConfig.AnnounceRank then
+	if flight.Pet.OneIn >= GameConfig.AnnounceOneIn then
 		Remotes.Announce:FireAllClients(player.DisplayName, flight.Pet)
 	end
 end
@@ -290,10 +277,12 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	-- Everything is decided here, before the first frame of the animation. The
 	-- creature goes into the save now, so leaving mid-reveal can't lose it.
 	local base = GameConfig.getRebirthLuck(data.Rebirths) * grade.Luck * slingshot.Luck
-	local die = session.ForceLuck or rollDie()
+	local die = session.ForceLuck or roll(GameConfig.getDieOdds()).Multiplier
+	local boost = if MeteorService.isActive() then GameConfig.Meteor.DieBoost else 1
 	local biomeIndex = GameConfig.getBiomeIndex(total)
-	local pet, stages = rollPet(biomeIndex, base * die, session.ForceTier)
-	session.ForceLuck, session.ForceTier = nil, nil
+	local pet, reveal = rollPet(biomeIndex, base, die, boost, { Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin })
+	session.ForceLuck, session.ForceTier, session.ForceSize, session.ForceSkin = nil, nil, nil, nil
+	local isRarest = data.RarestHatch > 0 and pet.OneIn > data.RarestHatch
 	table.insert(data.Backpack, pet)
 	local flight = { Uid = pet.Uid, Pet = pet, Distance = score, At = os.clock() }
 	session.InFlight = flight
@@ -303,8 +292,8 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 		UserId = player.UserId, Origin = origin, Trail = data.Trail, Slingshot = slingshot.Id,
 		Grade = grade.Grade, First = first, Total = total, Bounced = bounced, FlightTime = GameConfig.getFlightTime(first),
 		Charge = math.min(charge, 1), FirstThrow = isFirst, NewBest = data.BestDistance > 0 and score > data.BestDistance,
-		Biome = biomeIndex, Pet = pet, Stages = stages, Income = GameConfig.getPetIncome(pet),
-		Luck = { Base = base, Die = die, Total = base * die },
+		NewRarest = isRarest, Biome = biomeIndex, Pet = pet, Reveal = reveal, Income = GameConfig.getPetIncome(pet),
+		Luck = { Base = base, Die = die, Boost = boost, Total = base * die * boost },
 	})
 	streamFlight(player, total, origin.Z)
 
@@ -322,8 +311,13 @@ end)
 
 Remotes.SetSetting.OnServerEvent:Connect(function(player: Player, name: unknown, value: unknown)
 	local data = DataManager.get(player)
-	if data and sessions[player] and (name == "FastReveal" or name == "ReduceEffects") and type(value) == "boolean" then
+	if not data or not sessions[player] then
+		return
+	elseif (name == "FastReveal" or name == "ReduceEffects") and type(value) == "boolean" then
 		data.Settings[name] = value
+		publish(player)
+	elseif (name == "MusicVolume" or name == "EffectsVolume") and type(value) == "number" and value == value then
+		data.Settings[name] = math.clamp(value, 0, 1)
 		publish(player)
 	end
 end)
@@ -622,7 +616,7 @@ local function onPlayer(player: Player)
 	if not data then
 		return
 	end
-	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, InFlight = nil, PlacedAt = 0, Models = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, DevSlingshot = nil, ForceLuck = nil, ForceTier = nil }
+	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, InFlight = nil, PlacedAt = 0, Models = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, DevSlingshot = nil, ForceLuck = nil, ForceTier = nil, ForceSize = nil, ForceSkin = nil }
 	sessions[player] = session
 	player:SetAttribute("Pen", 0)
 	player:SetAttribute("Carrying", false)
@@ -651,6 +645,7 @@ local function landFlight(player: Player, session: Session)
 	local data, flight = DataManager.get(player), session.InFlight
 	if data and flight then
 		data.BestDistance = math.max(data.BestDistance, flight.Distance)
+		data.RarestHatch = math.max(data.RarestHatch, flight.Pet.OneIn)
 	end
 end
 DataManager.beforeRelease = function(player: Player)
@@ -695,7 +690,8 @@ local function resetPlayer(player: Player): (boolean, string)
 	end
 	setTraining(player, session, nil)
 	session.ChargeStart = nil
-	session.InfiniteMoney, session.DevSlingshot, session.ForceLuck, session.ForceTier = false, nil, nil, nil
+	session.InfiniteMoney, session.DevSlingshot = false, nil
+	session.ForceLuck, session.ForceTier, session.ForceSize, session.ForceSkin = nil, nil, nil, nil
 	player:SetAttribute("InfiniteMoney", false)
 	CreatureService.clear(player)
 	DataManager.reset(player)
@@ -807,6 +803,7 @@ if RunService:IsStudio() then
 	command.Parent = TextChatService
 end
 
+MeteorService.start()
 CreatureService.start({
 	getSession = function(player: Player): any
 		return sessions[player]

@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local DataManager = require(ServerScriptService.DataManager)
 local DevConfig = require(ServerScriptService.DevConfig)
+local MeteorService = require(ServerScriptService.MeteorService)
 
 local DevService = {}
 
@@ -75,21 +76,48 @@ function DevService.start(hooks: Hooks)
 		return hooks.spawnPet(player, name, tier, size)
 	end
 
-	-- Picking the same one twice clears it.
-	function actions.Luck(_, _, session, amount)
-		if not table.find(DevConfig.LuckAmounts, amount) then
-			return false, "Unknown luck"
+	-- NEXT LAUNCH. Each is checked against the config; the same one twice clears it.
+	local function force(field: string, label: string, isKnown: (any) -> boolean)
+		return function(_: Player, _: any, session: any, value: any): (boolean, string)
+			if not isKnown(value) then
+				return false, "Unknown " .. label
+			end
+			session[field] = if session[field] == value then nil else value
+			return true, `Next launch, {label}: {session[field] or "normal"}`
 		end
-		session.ForceLuck = if session.ForceLuck == amount then nil else amount
-		return true, if session.ForceLuck then `Next launch: luck x{amount}` else "Next launch: normal luck"
 	end
-
-	function actions.Rarity(_, _, session, tier)
-		if type(tier) ~= "string" or not GameConfig.Tiers[tier] then
-			return false, "Unknown rarity"
+	local function isListed(layer: { any }): (any) -> boolean
+		return function(name)
+			for _, item in layer do
+				if item.Name == name and item.Weight > 0 then
+					return true
+				end
+			end
+			return false
 		end
-		session.ForceTier = if session.ForceTier == tier then nil else tier
-		return true, if session.ForceTier then `Next launch: {tier}` else "Next launch: normal rarity"
+	end
+	actions.Luck = force("ForceLuck", "multiplier", function(amount)
+		for _, face in GameConfig.LuckDie do
+			if face.Multiplier == amount then
+				return true
+			end
+		end
+		return false
+	end)
+	actions.Rarity = force("ForceTier", "rarity", function(tier)
+		return type(tier) == "string" and GameConfig.Tiers[tier] ~= nil
+	end)
+	actions.Size = force("ForceSize", "size", isListed(GameConfig.Sizes))
+	actions.Skin = force("ForceSkin", "skin", isListed(GameConfig.Mutations))
+
+	-- For the whole server.
+	function actions.Meteor()
+		if MeteorService.isActive() then
+			MeteorService.stop()
+			return true, "Meteor shower stopped"
+		end
+		MeteorService.begin()
+		return true, "Meteor shower started"
 	end
 
 	function actions.Reset(player)
@@ -110,9 +138,9 @@ function DevService.start(hooks: Hooks)
 		end
 		local ok, message = run(player, data, session, a, b)
 		return ok, message, {
-			Money = DevConfig.MoneyAmounts, Lucks = DevConfig.LuckAmounts,
+			Money = DevConfig.MoneyAmounts, Meteor = MeteorService.isActive(),
 			Infinite = session.InfiniteMoney, Slingshot = select(2, GameConfig.getSlingshot(session.DevSlingshot or data.Slingshot)),
-			Luck = session.ForceLuck, Tier = session.ForceTier,
+			Luck = session.ForceLuck, Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin,
 		}
 	end
 
