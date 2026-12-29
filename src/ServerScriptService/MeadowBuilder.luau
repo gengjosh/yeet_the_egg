@@ -1,5 +1,5 @@
 --!strict
--- MeadowBuilder: biome 1, x -30 to 125. Map folder: YeetMap.Biome1_Backyard.
+-- MeadowBuilder: biome 1, x -30 to 125. Map folder: YeetMap.Biome1_Meadow.
 -- See docs/AGENTS.md. Three layers on each side of the lane:
 --   near    the dirt wall at |z| 75 and what stands against it
 --   middle  a plateau with the farm, and at the far end a ridge and a mountain

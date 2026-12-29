@@ -818,7 +818,8 @@ function PetFactory.addLabel(model: Model, pet: any, earning: boolean)
 end
 
 local function eggParts(biomeIndex: number): (MeshPart?, MeshPart?)
-	local asset = findAsset("Eggs", "Egg" .. GameConfig.Biomes[biomeIndex].Name)
+	local biome = GameConfig.Biomes[biomeIndex]
+	local asset = findAsset("Eggs", biome.EggAsset or "Egg" .. biome.Name)
 	local shell, glow = asset and asset:FindFirstChild("Shell"), asset and asset:FindFirstChild("Glow")
 	return if shell and shell:IsA("MeshPart") then shell else nil, if glow and glow:IsA("MeshPart") then glow else nil
 end

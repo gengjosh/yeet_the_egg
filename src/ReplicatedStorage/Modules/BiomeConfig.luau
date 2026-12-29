@@ -79,7 +79,7 @@ local BiomeConfig = {
 
 	-- One style per biome in GameConfig.Biomes, in the same order.
 	Styles = {
-		{ -- Backyard
+		{ -- Meadow
 			Models = "Meadow",
 			GroundA = rgb(66, 196, 30), GroundB = rgb(34, 152, 22),
 			WallA = rgb(132, 82, 54), WallB = rgb(100, 60, 42),

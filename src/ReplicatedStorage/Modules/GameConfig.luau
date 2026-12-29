@@ -116,7 +116,8 @@ GameConfig.Pets = {
 -- BIOMES (Start/End in metres) -----------------------------------------------
 GameConfig.Biomes = {
 	{
-		Name = "Backyard", Start = 0, End = 500,
+		Name = "Meadow", Start = 0, End = 500,
+		EggAsset = "EggBackyard", -- its egg model was made under an older name
 		Floor = rgb(120, 220, 92), Side = rgb(86, 186, 74), Glow = rgb(170, 255, 90),
 		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(255, 250, 235),
 		Loot = { Common = 75, Uncommon = 25 },

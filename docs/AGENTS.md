@@ -21,7 +21,7 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 | 6 | Slingshots | `ReplicatedStorage/Modules/SlingshotModels.luau`, `StarterPlayerScripts/SlingshotView.luau` | - |
 | 7 | Shop stall and launch stations | `ServerScriptService/ShopBuilder.luau`, `StationBuilder.luau` | `YeetMap.Shop`, `YeetMap.Station` |
 | 8 | Slingshot shop panel | `StarterPlayerScripts/UISlingshots.luau` | - |
-| 9 | Meadow | `ServerScriptService/MeadowBuilder.luau`, `StarterPlayerScripts/MeadowLife.luau` | `YeetMap.Biome1_Backyard` |
+| 9 | Meadow | `ServerScriptService/MeadowBuilder.luau`, `StarterPlayerScripts/MeadowLife.luau` | `YeetMap.Biome1_Meadow` |
 | Lead | Everything else | GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub`, other biomes |
 
 ## Style
