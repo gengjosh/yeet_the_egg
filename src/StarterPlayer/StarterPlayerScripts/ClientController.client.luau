@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local GameConfig = require(Modules:WaitForChild("GameConfig"))
 local PetFactory = require(Modules:WaitForChild("PetFactory"))
+local BiomeConfig = require(Modules:WaitForChild("BiomeConfig"))
 local UIBuilder = require(script.Parent:WaitForChild("UIBuilder"))
 local VFX = require(script.Parent:WaitForChild("VFX"))
 local Animator = require(script.Parent:WaitForChild("Animator"))
@@ -34,6 +35,7 @@ local BASE_FOV = 70
 local WHITE = Color3.new(1, 1, 1)
 
 local charging: number? = nil -- os.clock() when the hold began
+local released: { Charge: number, At: number }? = nil -- let go, waiting for the server's answer
 local flying = false
 local blockedUntil = 0 -- the server ignores charges while it cleans up an explosion
 local anchoredRoot: BasePart? = nil
@@ -73,6 +75,27 @@ local function play(name: string, pitch: number?, volume: number?)
 	audio.Parent = SoundService
 	audio:Play()
 	Debris:AddItem(audio, 5)
+end
+-- One looping wind sound, faded with the egg's speed. 0 stops it.
+local wind = Instance.new("AudioPlayer")
+wind.Name = "Wind"
+wind.Asset = "rbxasset://sounds/action_falling.ogg"
+wind.Looping = true
+wind.Volume = 0
+local windWire = Instance.new("Wire")
+windWire.SourceInstance, windWire.TargetInstance = wind, audioOut
+windWire.Parent = wind
+wind.Parent = SoundService
+local function setWind(amount: number)
+	if amount <= 0 then
+		wind:Stop()
+		return
+	end
+	wind.Volume = Launch.WindVolume * amount
+	wind.PlaybackSpeed = Launch.WindPitchMin + (Launch.WindPitchMax - Launch.WindPitchMin) * amount
+	if not wind.IsPlaying then
+		wind:Play()
+	end
 end
 local function fanfare(rank: number)
 	task.spawn(function()
@@ -311,6 +334,7 @@ local function restoreCamera()
 		anchoredRoot = nil
 	end
 	VFX.speedLines(0, WHITE, 0)
+	setWind(0)
 	local camera = workspace.CurrentCamera :: Camera
 	camera.CameraType = Enum.CameraType.Custom
 	camera.FieldOfView = BASE_FOV
@@ -331,9 +355,28 @@ local function restoreCamera()
 end
 
 local CRACK_TIME = 0.9
-local LAUNCH_POWER: { [string]: number } = {
-	["PERFECT!"] = 1.15, ["OVERCHARGED!"] = 1.35, ["FRAME PERFECT!"] = 1.55, ["WEAK..."] = 0.6,
-}
+
+-- A dent and a ring of thrown-up earth where the egg came down.
+local function crater(position: Vector3, color: Color3, size: number, stage: Instance)
+	local floor = GameConfig.getGroundY(position.X)
+	local dark = color:Lerp(Color3.new(0, 0, 0), 0.45)
+	local function piece(shape: Enum.PartType, cframe: CFrame, full: Vector3, tone: Color3)
+		local part = Instance.new("Part")
+		part.Shape = shape
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color, part.CFrame, part.Size = tone, cframe, full * 0.3
+		part.Parent = stage
+		TweenService:Create(part, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = full }):Play()
+	end
+	piece(Enum.PartType.Cylinder, CFrame.new(position.X, floor + 0.05, position.Z) * CFrame.Angles(0, 0, math.pi / 2), Vector3.new(0.2, size * 1.7, size * 1.7), dark)
+	for index = 1, 9 do
+		local angle = index / 9 * math.pi * 2 + math.random() * 0.3
+		local chunk = size * (0.16 + math.random() * 0.12)
+		local spot = CFrame.new(position.X + math.cos(angle) * size * 0.95, floor + chunk * 0.25, position.Z + math.sin(angle) * size * 0.95)
+		piece(Enum.PartType.Block, spot * CFrame.Angles(0, -angle, 0.5), Vector3.one * chunk, if index % 2 == 0 then color else dark)
+	end
+end
 
 -- Everything it builds goes in `stage`, which the caller always destroys.
 -- Returns true once the hatch has been shown.
@@ -370,19 +413,23 @@ local function runFlight(info: any, stage: Folder): boolean
 		play("Whoosh", 0.8, 1)
 		play("Boom", 1.8, 0.35)
 	end
-	local power = (LAUNCH_POWER[info.Grade] or 1) * (if isMine then 1 else 0.5)
+	local power = (Launch.Power[info.Grade] or 1) * (if isMine then 1 else 0.5)
 	VFX.launch(info.Origin, trailConfig.Colors[1], power)
-	PadFX.launch(info.Origin, power, isMine)
+	PadFX.launch(info.Origin, power, isMine, info.Charge)
+	-- The egg starts where the bands held it and whips through the slingshot.
+	local pulled = Vector3.new(0, 0, info.Origin.Z) + Launch.LoadedAt + Launch.PullBack * info.Charge
+	local cameraFrom, fov = camera.CFrame, camera.FieldOfView
+	egg.Position = pulled
 
 	-- A tiny throw is drawn a little longer than it scored, so the egg always
 	-- clears the platform's edge instead of hatching inside it.
 	local edge = GameConfig.PlatformEdge
 	local perMeter = math.max(1 / METERS, (edge + 4) / info.Total)
 	local studs = info.First * perMeter
-	local peak = math.clamp(studs * 0.14, 14, 66)
+	local peak = math.min(Launch.ArcBase + studs * Launch.ArcGrow, Launch.ArcMax)
 	local bounceTime = if info.Bounced then Launch.BounceTime else 0
 	local duration = info.FlightTime + bounceTime
-	local elapsed, hold = 0, 0.07 -- a beat of hitstop on release
+	local elapsed, hold = 0, Launch.ReleaseHold -- a beat of hitstop on release
 	local biomeIndex, bouncedYet, padShown = 1, false, false
 	local debt = 0 -- hitstop time still to catch up, so we land with the server
 	local lastX, fast = 0, 0
@@ -405,7 +452,7 @@ local function runFlight(info: any, stage: Folder): boolean
 		local meters, y
 		if elapsed < info.FlightTime then
 			local s = elapsed / info.FlightTime
-			meters = info.First * (1 - (1 - s) ^ 1.25)
+			meters = info.First * (1 - (1 - s) ^ Launch.FlightEase)
 			y = info.Origin.Y * (1 - s) + firstGround * s + 4 * peak * s * (1 - s)
 			if info.Bounced and s > 0.86 and not padShown then
 				padShown = true
@@ -436,9 +483,13 @@ local function runFlight(info: any, stage: Folder): boolean
 
 		local x = math.min(meters * perMeter, wallX)
 		local position = Vector3.new(x, y, info.Origin.Z)
+		if elapsed < Launch.ReleaseTime then
+			position = pulled:Lerp(position, (elapsed / Launch.ReleaseTime) ^ 2)
+			x = position.X
+		end
 		if hold <= 0 then -- keep the FOV kick through hitstop
 			local speed = (x - lastX) / math.max(dt, 1 / 1000)
-			fast += (math.clamp(speed / 700, 0, 1) - fast) * ease(dt, 8)
+			fast += (math.clamp(speed / Launch.FullSpeed, 0, 1) - fast) * ease(dt, 8)
 		end
 		lastX = x
 		egg.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, -elapsed * 11)
@@ -472,11 +523,18 @@ local function runFlight(info: any, stage: Folder): boolean
 
 		if isMine then
 			ui.setDistance(meters)
-			local eye = position + Vector3.new(-24 - fast * 14, 9 + fast * 3, 13)
+			-- Every release gets a rush of speed, then real speed takes over.
+			local rush = math.max(fast, math.min(power * 0.6, 1) * (1 - math.min(elapsed / Launch.KickTime, 1)))
+			setWind(Launch.WindIdle + (1 - Launch.WindIdle) * rush)
+			local eye = position + Vector3.new(-Launch.CameraBack - rush * Launch.CameraBackFast, Launch.CameraUp + rush * 3, Launch.CameraSide)
 			eye = Vector3.new(eye.X, math.max(eye.Y, 6), eye.Z)
 			local jitter = Vector3.new(math.noise(os.clock() * 30, 1), math.noise(os.clock() * 30, 2), math.noise(os.clock() * 30, 3)) * shake
-			aimCamera(CFrame.lookAt(eye + jitter, position + Vector3.new(16, 0, 0) + jitter * 0.5), BASE_FOV + (if VFX.calm() then 10 else 32) * fast)
-			VFX.speedLines(fast, GameConfig.Biomes[biomeIndex].Glow, dt)
+			local wide = if VFX.calm() then Launch.CalmFov else Launch.FlightFov + (Launch.FastFov - Launch.FlightFov) * rush
+			fov += (wide - fov) * ease(dt, 9)
+			local whip = math.min(elapsed / Launch.CameraWhip, 1)
+			local chase = CFrame.lookAt(eye + jitter, position + Vector3.new(16, 0, 0) + jitter * 0.5)
+			aimCamera(cameraFrom:Lerp(chase, whip * whip * (3 - 2 * whip)), fov)
+			VFX.speedLines(rush, GameConfig.Biomes[biomeIndex].Glow, dt)
 			shake = math.max(shake - dt * 7, 0)
 		end
 	end
@@ -492,12 +550,38 @@ local function runFlight(info: any, stage: Folder): boolean
 	burst(landing, WHITE, 30 * quality, 30, 1.6)
 	burst(landing - Vector3.new(0, 1.5, 0), Color3.fromRGB(235, 230, 245), 18 * quality, 22, 3.5, "Smoke")
 	VFX.shock(floorAt(landing), GameConfig.Biomes[biomeIndex].Glow, 24, 0.5, 2)
+	local groundColor = BiomeConfig.getStyle(biomeIndex).GroundA
+	crater(landing, groundColor, Launch.CraterSize, stage)
+	VFX.shards(landing, { groundColor, groundColor:Lerp(WHITE, 0.25) }, math.floor(20 * quality), 42, 1.5, { Material = Enum.Material.SmoothPlastic })
 	if isMine then
-		play("Land", 1, 1)
+		setWind(0)
+		play("Land", 0.8, 1)
+		play("Boom", 1.1, 0.7)
 		ui.setDistance(info.Total)
-		setShake(1.8)
+		setShake(Launch.LandShake)
+		VFX.bloom(0.5, 0.3)
 		VFX.speedLines(0, WHITE, 0)
+		if info.NewBest then
+			ui.setNewBest()
+			ui.callout("NEW BEST!", Color3.fromRGB(255, 226, 60), 0.9)
+			fanfare(5)
+		elseif info.FirstThrow then
+			ui.callout("BEGINNER'S LUCK!", Color3.fromRGB(140, 255, 120), 0.9)
+			fanfare(4)
+		end
 	end
+	-- A frozen beat with the egg squashed flat, then it springs back.
+	local eggSize = egg.Size
+	local function squash(amount: number)
+		egg.Size = eggSize * Vector3.new(1 + amount * 0.35, 1 - amount * 0.45, 1 + amount * 0.35)
+		egg.Position = landing - Vector3.new(0, eggSize.Y * amount * 0.225, 0)
+	end
+	squash(if VFX.calm() then 0.3 else 1)
+	local frozen = 0
+	while frozen < Launch.LandHold do
+		frozen += RunService.RenderStepped:Wait()
+	end
+	squash(0)
 
 	local waited, wobble = 0, 0
 	while (not hatchResults[info.UserId] and waited < 5) or wobble < 0.55 do
@@ -506,8 +590,10 @@ local function runFlight(info: any, stage: Folder): boolean
 		wobble += dt
 		egg.CFrame = CFrame.new(landing) * CFrame.Angles(0, 0, math.sin(wobble * 45) * 0.3)
 		if isMine then
+			local jitter = Vector3.new(math.noise(os.clock() * 30, 1), math.noise(os.clock() * 30, 2), 0) * shake
+			shake = math.max(shake - dt * 7, 0)
 			local goal = CFrame.lookAt(landing + Vector3.new(-15 * back, 6, 9), landing + Vector3.new(0, 2, 0))
-			aimCamera(camera.CFrame:Lerp(goal, ease(dt, 10)), camera.FieldOfView + (58 - camera.FieldOfView) * ease(dt, 8))
+			aimCamera(camera.CFrame:Lerp(goal, ease(dt, 10)) + jitter * 0.4, camera.FieldOfView + (58 - camera.FieldOfView) * ease(dt, 8))
 		end
 	end
 
@@ -642,7 +728,7 @@ Remotes.Launch.OnClientEvent:Connect(function(info: any)
 	local isMine = info.UserId == player.UserId
 	if isMine then
 		flying = true
-		charging = nil
+		charging, released = nil, nil
 	end
 	local stage = Instance.new("Folder")
 	stage.Name = "Flight"
@@ -691,7 +777,7 @@ Remotes.Explode.OnClientEvent:Connect(function(userId: number, position: Vector3
 		Debris:AddItem(yolk, 2.7)
 	end
 	if isMine then
-		charging = nil
+		charging, released = nil, nil
 		VFX.bloom(1.2, 0.5)
 		blockedUntil = os.clock() + 1.5
 		ui.callout("SCRAMBLED!", Color3.fromRGB(255, 205, 40), 1)
@@ -760,11 +846,12 @@ local function release()
 	end
 	local charge = (os.clock() - charging) / Launch.ChargeTime
 	charging = nil
+	released = { Charge = math.min(charge, 1), At = os.clock() }
 	Remotes.ChargeRelease:FireServer(charge)
 end
 
 yeetAction.Pressed:Connect(function()
-	if charging or flying or os.clock() < blockedUntil or ui.OpenPanel or clickedOtherButton() then
+	if charging or released or flying or os.clock() < blockedUntil or ui.OpenPanel or clickedOtherButton() then
 		return
 	end
 	if not player:GetAttribute("Loaded") then
@@ -800,7 +887,7 @@ local function feelCharge(humanoid: Humanoid?, charge: number?, dt: number)
 	if charge and humanoid then
 		local s = math.clamp(charge, 0, 1)
 		squeezed = true
-		camera.FieldOfView += (BASE_FOV - (if VFX.calm() then 4 else 12) * s - camera.FieldOfView) * ease(dt, 10)
+		camera.FieldOfView += (BASE_FOV - (if VFX.calm() then 4 else Launch.ChargeFov) * s - camera.FieldOfView) * ease(dt, 10)
 		if not VFX.calm() then
 			rumbling = humanoid
 			local t = os.clock() * 24
@@ -854,15 +941,22 @@ RunService.RenderStepped:Connect(function(dt)
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, not onPad)
 	end
 
-	-- The loaded egg stretches back on the slingshot while you charge.
+	-- The loaded egg stretches back on the slingshot while you charge, and
+	-- stays there after you let go until the server answers.
+	if released and (not ready or os.clock() - released.At > 1) then
+		released = nil
+	end
+	local laneZ = if root then GameConfig.getNearestLaneZ(root.Position.Z) else 0
+	local pull = 0
 	if ready and root then
 		local egg = loadedEgg or PetFactory.createEgg(GameConfig.Biomes[1].Egg, 1)
 		loadedEgg = egg
 		egg.Parent = effects
 		local charge = if charging then (os.clock() - charging) / Launch.ChargeTime else 0
+		pull = if released then released.Charge else math.min(charge, 1)
 		local jitter = if charge >= Launch.OverchargeStart then math.random(-25, 25) / 60 else 0
 		egg.Color = GameConfig.Biomes[1].Egg:Lerp(Color3.fromRGB(255, 60, 40), math.clamp((charge - 0.6) / 0.4, 0, 1))
-		egg.CFrame = CFrame.new(1.5 - charge * 7, 6 - charge * 1.5 + jitter, root.Position.Z + jitter)
+		egg.Position = Vector3.new(0, jitter, laneZ + jitter) + Launch.LoadedAt + Launch.PullBack * pull
 		if charging then
 			VFX.charge(egg.Position, charge, Launch.OverchargeStart, dt)
 		end
@@ -878,6 +972,7 @@ RunService.RenderStepped:Connect(function(dt)
 		loadedEgg.Parent = nil
 	end
 
+	PadFX.stretch(laneZ, pull)
 	if not charging then
 		VFX.chargeStop()
 	end

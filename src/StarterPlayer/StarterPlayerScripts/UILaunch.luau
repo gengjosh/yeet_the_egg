@@ -233,6 +233,11 @@ return function(ui: any, screen: ScreenGui)
 			distance.TextColor3 = WHITE:Lerp(rgb(255, 226, 60), distanceGlow)
 		end
 	end)
+	function ui.setNewBest()
+		distanceGlow = 0
+		distance.TextColor3 = rgb(255, 226, 60)
+		punch(distanceSpring, 0.45)
+	end
 	function ui.setBiome(biome: any)
 		biomeName.Text = string.upper(biome.Name)
 		biomeName.TextColor3 = biome.Glow

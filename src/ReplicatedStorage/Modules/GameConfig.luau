@@ -217,23 +217,89 @@ function GameConfig.getSellValue(pet: any): number
 end
 
 -- LAUNCH ---------------------------------------------------------------------
+-- Every launch number lives in this table: distance, timing and feel.
 GameConfig.Launch = {
+	-- CHARGING
 	ChargeTime = 1.5, -- seconds from empty to full; past full the egg explodes
 	GreenStart = 0.6,
 	OverchargeStart = 0.86,
 	FramePerfectStart = 0.965,
 	PerfectCenter = 0.73, -- middle of the green zone
 	PerfectWindow = 0.025,
+	ClockTolerance = 0.25, -- seconds of network jitter forgiven
+
+	-- WHAT A THROW IS WORTH
+	WeakMin = 0.25, WeakRange = 0.65, -- a weak throw is worth 0.25x to 0.9x
 	OverchargeBoost = 1.5,
 	PerfectLuck = 1.1,
 	FramePerfectLuck = 1.25,
-	ClockTolerance = 0.25, -- seconds of network jitter forgiven
+
+	-- DISTANCE in metres: DistanceBase * Strength ^ DistancePower
+	DistanceBase = 3,
+	DistancePower = 1.2,
+	-- New players throw (1 + EarlyBoost) times as far. The extra fades as they
+	-- get stronger: +30% at 50 Strength, +8% at 180, +5% at 300.
+	EarlyBoost = 1.5,
+	MinThrow = 10,
+	Spread = 0.03, -- each throw varies by up to 3% either way
+	-- A brand new player's very first throw always lands in this range.
+	FirstThrowMin = 435,
+	FirstThrowMax = 465,
+
+	-- LUCKY RE-BOUNCE
 	BounceChance = 0.25,
 	BounceMin = 0.15,
 	BounceMax = 0.35,
 	BounceTime = 1.1,
-	RevealTime = 4.2,
+
+	-- FLIGHT TIME in seconds: long throws use FlightSpeed, short ones hang longer
+	FlightSpeed = 620, -- studs per second
+	FlightExtra = 1.3,
+	ShortBase = 1,
+	ShortGrow = 0.42,
+	FlightMin = 1.5,
+	FlightMax = 7,
+	RevealTime = 4.2, -- from the hatch until the pet is delivered
+
+	-- FLIGHT PATH
+	ArcBase = 10, ArcGrow = 0.18, ArcMax = 66, -- height in studs
+	FlightEase = 1.4, -- higher = faster off the slingshot, slower at the end
+
+	-- STRETCH AND RELEASE (studs)
+	LoadedAt = Vector3.new(-0.6, 5.4, 0), -- the egg in the slingshot, from the lane's middle
+	PullBack = Vector3.new(-7.4, -0.9, 0), -- how far a full charge drags it
+	ReleaseHold = 0.09, -- frozen beat before the egg flies
+	ReleaseTime = 0.14, -- how long the egg takes to whip back through the slingshot
+	Power = { -- size of the launch effects
+		["WEAK..."] = 0.6, ["CLEAN!"] = 1, ["PERFECT!"] = 1.15, ["OVERCHARGED!"] = 1.35, ["FRAME PERFECT!"] = 1.55,
+	} :: { [string]: number },
+
+	-- CAMERA
+	ChargeFov = 12, -- how much the view tightens while charging
+	FlightFov = 86, -- normal view is 70
+	FastFov = 106, -- at full speed
+	CalmFov = 78, -- for players with Reduced Motion on
+	FullSpeed = 700, -- studs per second that count as full speed
+	CameraBack = 24, CameraBackFast = 14,
+	CameraUp = 9, CameraSide = 13,
+	KickTime = 0.8, -- seconds of speed rush after every release, even short throws
+	CameraWhip = 0.3, -- seconds to swing in behind the egg
+
+	-- WIND
+	WindVolume = 0.9,
+	WindIdle = 0.35, -- share of the wind heard even on slow throws
+	WindPitchMin = 0.7, WindPitchMax = 1.5,
+
+	-- LANDING
+	LandHold = 0.1, -- frozen beat on impact
+	LandShake = 3.4,
+	CraterSize = 6,
 }
+
+function GameConfig.getNearestLaneZ(z: number): number
+	local lane = math.round(z / GameConfig.Hub.PenSpacing) + 3
+	return GameConfig.getLaneZ(math.clamp(lane, 1, GameConfig.MaxPlayers))
+end
 
 -- charge is 0..1. Returns a result table; Exploded means zero distance.
 function GameConfig.gradeCharge(charge: number): any
@@ -250,15 +316,19 @@ function GameConfig.gradeCharge(charge: number): any
 		end
 		return { Grade = "CLEAN!", Multiplier = 1, Luck = 1 }
 	end
-	return { Grade = "WEAK...", Multiplier = 0.25 + 0.65 * (charge / L.GreenStart), Luck = 1 }
+	return { Grade = "WEAK...", Multiplier = L.WeakMin + L.WeakRange * (charge / L.GreenStart), Luck = 1 }
 end
 
 function GameConfig.getMaxDistance(strength: number, rebirths: number): number
-	return 3 * strength ^ 1.2 * GameConfig.getRebirthDistance(rebirths)
+	local L = GameConfig.Launch
+	local early = 1 + L.EarlyBoost * GameConfig.StartStrength / math.max(strength, GameConfig.StartStrength)
+	return L.DistanceBase * strength ^ L.DistancePower * early * GameConfig.getRebirthDistance(rebirths)
 end
 
 function GameConfig.getFlightTime(meters: number): number
-	return math.clamp(1.3 + meters / GameConfig.MetersPerStud / 620, 1.3, 7)
+	local L = GameConfig.Launch
+	local studs = math.max(meters / GameConfig.MetersPerStud, 1)
+	return math.clamp(math.max(L.FlightExtra + studs / L.FlightSpeed, L.ShortBase + L.ShortGrow * math.log(studs)), L.FlightMin, L.FlightMax)
 end
 
 -- PROGRESSION ----------------------------------------------------------------
@@ -275,7 +345,8 @@ function GameConfig.getStrength(level: number, bought: number): number
 end
 
 function GameConfig.getStrengthCost(bought: number): number
-	return math.floor(50 * 1.4 ^ bought)
+	-- Cheap to begin with, then the usual price from about the 20th upgrade on.
+	return math.floor(math.min(25 * 1.45 ^ bought, 50 * 1.4 ^ bought))
 end
 
 GameConfig.Trails = {

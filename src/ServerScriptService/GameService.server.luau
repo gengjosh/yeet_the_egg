@@ -539,7 +539,7 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	end
 
 	local grade = GameConfig.gradeCharge(charge)
-	local origin = Vector3.new(0, 4, root.Position.Z)
+	local origin = Vector3.new(0, 4, GameConfig.getNearestLaneZ(root.Position.Z)) -- from the nearest slingshot
 	if grade.Exploded then
 		session.Busy = true
 		Remotes.Explode:FireAllClients(player.UserId, root.Position)
@@ -550,12 +550,20 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	end
 
 	local maxDistance = GameConfig.getMaxDistance(GameConfig.getStrength(data.Level, data.StrengthBought), data.Rebirths)
-	local first = math.clamp(maxDistance * grade.Multiplier * rng:NextNumber(0.97, 1.03), 10, GameConfig.MaxDistance)
+	local first = math.clamp(maxDistance * grade.Multiplier * rng:NextNumber(1 - Launch.Spread, 1 + Launch.Spread), Launch.MinThrow, GameConfig.MaxDistance)
+	-- The very first throw is a gift. The best distance records what the player
+	-- would have thrown without it, so real throws can still set a new best.
+	local isFirst = data.BestDistance == 0 and first < Launch.FirstThrowMin
+	local unaided = first
+	if isFirst then
+		first = rng:NextNumber(Launch.FirstThrowMin, Launch.FirstThrowMax)
+	end
 	local total = first
-	if rng:NextNumber() < Launch.BounceChance then
+	if not isFirst and rng:NextNumber() < Launch.BounceChance then
 		total = math.min(first * (1 + rng:NextNumber(Launch.BounceMin, Launch.BounceMax)), GameConfig.MaxDistance)
 	end
 	local bounced = total > first
+	local score = math.floor(if isFirst then unaided else total)
 	local flightTime = GameConfig.getFlightTime(first)
 	local landTime = flightTime + (if bounced then Launch.BounceTime else 0)
 
@@ -566,13 +574,13 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	local pet = rollPet(biomeIndex, luck, session.ForceTier)
 	session.ForceLuck, session.ForceTier = nil, nil
 	table.insert(data.Pending, pet)
-	session.InFlight = { Uid = pet.Uid, Distance = math.floor(total) }
+	session.InFlight = { Uid = pet.Uid, Distance = score }
 	session.Busy = true
 
 	Remotes.Launch:FireAllClients({
 		UserId = player.UserId, Origin = origin, Trail = data.Trail,
 		Grade = grade.Grade, First = first, Total = total, Bounced = bounced,
-		FlightTime = flightTime,
+		FlightTime = flightTime, Charge = math.min(charge, 1), FirstThrow = isFirst, NewBest = data.BestDistance > 0 and score > data.BestDistance,
 	})
 	streamFlight(player, total, origin.Z)
 
@@ -580,7 +588,7 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 		if sessions[player] ~= session then
 			return
 		end
-		data.BestDistance = math.max(data.BestDistance, math.floor(total))
+		data.BestDistance = math.max(data.BestDistance, score)
 		Remotes.Hatch:FireAllClients(player.UserId, pet, biomeIndex)
 
 		if GameConfig.Tiers[pet.Tier].Rank >= GameConfig.AnnounceRank then
