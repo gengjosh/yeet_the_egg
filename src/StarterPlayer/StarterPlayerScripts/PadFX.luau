@@ -94,6 +94,7 @@ watch("LaunchPad", function(part, model)
 	if order then
 		add(chevrons, part, model, order)
 	elseif part.Name == "EdgeOrange" or part.Name == "EdgeWhite" then
+		part.Color = part.Color:Lerp(BLACK, 0.3) -- the slingshots are the stars; the edge only blazes on a launch
 		add(edges, part, model, 0)
 	end
 end)

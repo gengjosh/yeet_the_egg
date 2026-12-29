@@ -159,6 +159,12 @@ return function(ui: any, screen: ScreenGui)
 
 	-- WORDS: big lettering with a thick dark lip under it.
 	local root = make("Frame", { Name = "Reveal", Visible = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, screen)
+	local rootScale = make("UIScale", {}, root)
+	-- Phones enlarge the UI for fingers; the show's words don't need that.
+	function ui.fitReveal(enlarged: number)
+		rootScale.Scale = 1 / enlarged
+		root.Size = UDim2.fromScale(enlarged, enlarged)
+	end
 	local words: { Word } = {}
 	local function makeWord(name: string, position: UDim2, width: number, base: number): Word
 		-- Text can't be larger than 100, so Base scales it up from there.
@@ -192,7 +198,7 @@ return function(ui: any, screen: ScreenGui)
 
 	local times = makeWord("Times", UDim2.new(0.5, 0, 0, TIMES_Y), 520, 1)
 	local odds = makeWord("Odds", UDim2.new(0.5, 0, 0, 50), 900, 0.72)
-	local label = makeWord("Label", UDim2.new(0.5, 0, 1, -130), 700, 1)
+	local label = makeWord("Label", UDim2.new(0.5, 0, 1, -165), 700, 1)
 	local name = makeWord("PetName", UDim2.new(0.5, 0, 0, 48), 900, 0.95)
 	local rarity = makeWord("Rarity", UDim2.new(0.5, 0, 0, 116), 700, 0.56)
 	local final = makeWord("FinalOdds", UDim2.new(0.5, 0, 0, 164), 900, 0.42)
@@ -611,8 +617,8 @@ return function(ui: any, screen: ScreenGui)
 		local mutated = pet.Mutation ~= "Normal"
 		local sizeX, mutationX = 0, 0
 		if mutated and sizeLabel ~= "" then
-			-- The pair is centred as one line. A word 100 high has letters of about 82.
-			local sizeWide, mutationWide = ui.textWidth(sizeLabel, 82), ui.textWidth(string.upper(pet.Mutation), 82)
+			-- The pair is centred as one line.
+			local sizeWide, mutationWide = ui.textWidth(sizeLabel, 100), ui.textWidth(string.upper(pet.Mutation), 100)
 			sizeX, mutationX = (mutationWide + WORD_GAP) / 2, -(sizeWide + WORD_GAP) / 2
 		end
 		if sizeLabel ~= "" then

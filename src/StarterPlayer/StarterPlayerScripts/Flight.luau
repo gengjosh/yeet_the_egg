@@ -4,6 +4,7 @@
 -- growing egg and the hatch. The server has already decided it all; this only
 -- plays it. See docs/AGENTS.md.
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -257,6 +258,7 @@ end
 -- Ends our own show. The last shot stays up until the server has moved us to
 -- our pen, so nobody sees the empty launch pad in between.
 local function handBack()
+	GuiService.TouchControlsEnabled = true
 	local ok, problem = pcall(reveal.finish)
 	if not ok then
 		warn("[Flight] " .. tostring(problem))
@@ -318,7 +320,7 @@ local function slowBurst(center: Vector3, colors: { Color3 }, stage: Instance): 
 	core.Transparency = 1
 	core.CFrame = CFrame.new(center)
 	local light = Instance.new("PointLight")
-	light.Color, light.Range = colors[1], 40
+	light.Color, light.Range = colors[1], 26
 	light.Parent = core
 	local arcs: { any } = {}
 	for index = 1, 3 do
@@ -344,7 +346,7 @@ local function slowBurst(center: Vector3, colors: { Color3 }, stage: Instance): 
 	core.Parent = stage
 	return function(progress: number)
 		local open = 1 - (1 - progress) ^ 3
-		light.Brightness = 7 * (1 - progress) + 1
+		light.Brightness = 1.3 * (1 - progress) + 0.3
 		for _, arc in arcs do
 			-- A half circle around the lane's direction, from one end to the other.
 			local radius = 1 + arc.Reach * open
@@ -411,7 +413,7 @@ local function crackShell(egg: BasePart, toward: Vector3, branches: number, edge
 			-- The rim is wider but lower, so the white always lies on top.
 			for layer = 1, 2 do
 				local rim = layer == 1
-				local across = if rim then wide * 1.5 + half.X * 0.05 else wide
+				local across = if rim then wide * 1.4 + half.X * 0.035 else wide
 				local part = prop(Vector3.new(across, half.X * (if rim then 0.13 else 0.2), long + across * 0.6), if rim then edge else WHITE, if rim then Enum.Material.SmoothPlastic else Enum.Material.Neon)
 				part.Name = "Crack"
 				part.Transparency = 1
@@ -430,7 +432,7 @@ local function crackShell(egg: BasePart, toward: Vector3, branches: number, edge
 		end
 	end
 	for index = 1, branches do
-		branch(index / branches * math.pi * 2 + math.random() * 0.4, 0, 6, half.X * 0.16, math.random() * 0.12 - 0.1)
+		branch(index / branches * math.pi * 2 + math.random() * 0.4, 0, 6, half.X * 0.075, math.random() * 0.12 - 0.1)
 	end
 	local natural = egg.Size.Y
 	return function(progress: number)
@@ -506,8 +508,9 @@ local function runFlight(info: any, stage: Folder)
 		ui.callout(info.Grade, gradeColors[info.Grade] or Color3.fromRGB(215, 215, 225))
 		local strong = info.Grade == "OVERCHARGED!" or info.Grade == "FRAME PERFECT!"
 		setShake(1.4)
-		VFX.bloom(0.45, 0.4)
+		VFX.bloom(0.15, 0.4)
 		flash(trailConfig.Colors[1]:Lerp(WHITE, 0.6), 0.45, 0.35)
+		GuiService.TouchControlsEnabled = false
 		reveal.begin(info)
 		reveal.rollDie()
 		local loaded = Vector3.new(0, 0, info.Origin.Z) + Launch.LoadedAt
@@ -516,7 +519,9 @@ local function runFlight(info: any, stage: Folder)
 		local slow = Instance.new("Folder")
 		slow.Name = "SlowMotion"
 		slow.Parent = stage
+		hideSigns()
 		start = slowRelease(egg, wake, info, side, trailConfig.Colors, slow)
+		showSigns()
 		slow:Destroy()
 		charge *= CREEP_LEFT
 		-- Time snaps back to normal and the bands let go.
@@ -776,7 +781,7 @@ local function runFlight(info: any, stage: Folder)
 			end
 			setShake(0.15 + (index - 1) * 0.9)
 			light.Range = math.min(24 + index * 8, 60)
-			light.Brightness = 0.6 + index * 0.25
+			light.Brightness = 0.4 + index * 0.1
 			local glare = (index - 1) * (if VFX.calm() then 0.02 else 0.06)
 			local bump = if index == 1 then 0.03 else 0.06
 			during(Timing.Stage, function(dt, _, time)

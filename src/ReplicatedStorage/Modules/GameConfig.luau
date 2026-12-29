@@ -119,7 +119,7 @@ GameConfig.Biomes = {
 		Name = "Meadow", Start = 0, End = 500,
 		EggAsset = "EggBackyard", -- its egg model was made under an older name
 		Floor = rgb(120, 220, 92), Side = rgb(86, 186, 74), Glow = rgb(170, 255, 90),
-		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(255, 250, 235),
+		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(240, 228, 200),
 		Loot = { Common = 75, Uncommon = 25 },
 	},
 	{
@@ -272,7 +272,7 @@ function GameConfig.getRevealStages(sizeName: string, chances: { Tier: number, M
 end
 
 GameConfig.Reveal = {
-	MinSeconds = 1, -- the server ignores a "done" sent sooner than this after launch
+	MinSeconds = 2.5, -- the server ignores a "done" sent sooner than this after launch
 	MaxSeconds = 45, -- then it finishes the reveal by itself
 	FastSpeed = 2.5, -- playback speed of the fast mode setting
 	ClickSpeed = 3, -- and while the player clicks to hurry

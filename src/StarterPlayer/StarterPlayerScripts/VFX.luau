@@ -555,6 +555,11 @@ end
 function VFX.reveal(position: Vector3, color: Color3, rank: number, eggColor: Color3, quality: number)
 	local ground = GameConfig.getGroundY(position.X)
 	local flat = CFrame.new(position.X, ground + 0.7, position.Z)
+	if VFX.calm() then
+		VFX.shards(position, { eggColor, WHITE }, math.floor(12 * quality), 26, 1.4, { Flat = true, Material = Enum.Material.SmoothPlastic, Life = 1.6 })
+		VFX.shock(flat, color, 20, 0.9, 1.6)
+		return
+	end
 	VFX.shards(position, { eggColor, WHITE }, math.floor((14 + rank * 2) * quality), 44, 1.7, { Flat = true, Material = Enum.Material.SmoothPlastic, Life = 1.8 })
 	VFX.burst(position, color, (40 + rank * 22) * quality, 40 + rank * 8, 1.6 + rank * 0.25)
 	for wave = 1, math.clamp(rank - 1, 1, 5) do

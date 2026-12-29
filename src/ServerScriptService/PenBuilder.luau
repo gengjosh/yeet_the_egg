@@ -273,6 +273,7 @@ local function buildView(pen: Model, middle: Vector3, color: Color3, index: numb
 	board.Size = UDim2.fromScale(25.6, 13.4) -- studs; pens are 28 apart
 	board.LightInfluence = 0
 	board.MaxDistance = 230
+	board.DistanceLowerLimit = 75 -- stops growing on screen when you are close
 	board.Enabled = false
 	board.Parent = anchor
 	local avatar = Instance.new("ImageLabel")

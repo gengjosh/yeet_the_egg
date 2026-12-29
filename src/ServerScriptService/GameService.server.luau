@@ -34,6 +34,7 @@ type Session = {
 	Models: { [string]: Model },
 	Markers: { [string]: Model }, -- on the slots of giants, which stand behind the pen
 	Barbell: Model?,
+	ToldHands: boolean?, -- told that full hands can't train
 	NextRep: number,
 	-- Dev panel only. Never saved.
 	InfiniteMoney: boolean,
@@ -501,7 +502,12 @@ local function trainStep(player: Player, session: Session, now: number)
 	if not data then
 		return
 	end
-	local training = root ~= nil and not data.Held and GameConfig.isOnPad(Hub.TrainingPad, (root :: BasePart).Position)
+	local onPad = root ~= nil and GameConfig.isOnPad(Hub.TrainingPad, (root :: BasePart).Position)
+	local training = onPad and not data.Held
+	if onPad and data.Held and not session.ToldHands then
+		notify(player, "Your hands are full! Place your creature or put it in your backpack to train.")
+	end
+	session.ToldHands = onPad and data.Held ~= false -- once per visit
 	if not training then
 		if session.Barbell then
 			setTraining(player, session, nil)

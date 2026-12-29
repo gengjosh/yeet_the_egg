@@ -20,7 +20,7 @@ local YELLOW, GREEN, WORSE = rgb(255, 232, 70), rgb(120, 255, 110), rgb(255, 150
 -- Green = affordable, grey = not yet or waiting, blue = already yours.
 local BUY, POOR, OWNED = rgb(80, 220, 40), rgb(128, 122, 158), rgb(40, 150, 255)
 
--- Design pixels. The card and the row fit a phone's panel without scrolling.
+-- Design pixels.
 local NAME = "Slingshots"
 local STAGE_HEIGHT, ROW_HEIGHT = 336, 104
 local VIEW = Vector2.new(326, STAGE_HEIGHT - 24)
@@ -136,12 +136,22 @@ return function(ui: any, _screen: ScreenGui)
 	local setLuck = compareRow(146, "Luck", "LUCK")
 	local throwLabel = plain(stage, 18, { RichText = true, Position = UDim2.fromOffset(SIDE_X, 200), Size = UDim2.fromOffset(SIDE_WIDTH, 28), TextXAlignment = LEFT, ZIndex = 2 }, 3)
 
-	local main, mainCaption = Kit.button(stage, { Name = "Buy", Position = UDim2.fromOffset(SIDE_X, STAGE_HEIGHT - 92), Size = UDim2.fromOffset(SIDE_WIDTH, 78), ZIndex = 3 }, "", BUY)
+	local main, mainCaption = Kit.button(stage, { Name = "Buy", Position = UDim2.fromOffset(SIDE_X, STAGE_HEIGHT - 92), Size = UDim2.new(1, -SIDE_X - 14, 0, 78), ZIndex = 3 }, "", BUY)
 	mainCaption.TextScaled, mainCaption.TextSize = false, 36
 	local mainNote = plain(main:FindFirstChild("Face") :: Frame, 20, { Visible = false, Position = UDim2.fromOffset(10, 41), Size = UDim2.new(1, -20, 0, 24), TextColor3 = YELLOW, ZIndex = 3 }, 3)
 
 	-- ROW: one tile per slingshot.
 	local row = make("Frame", { Name = "Row", LayoutOrder = 2, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, ROW_HEIGHT) }, list)
+	-- On a short screen the card and the row shrink together, so every slingshot shows.
+	local stageScale, rowScale = make("UIScale", {}, stage), make("UIScale", {}, row)
+	local function squeeze()
+		local scale = math.min((panel.Size.Y.Offset - 136) / (STAGE_HEIGHT + ROW_HEIGHT), 1)
+		stageScale.Scale, rowScale.Scale = scale, scale
+		stage.Size = UDim2.new(1 / scale, 0, 0, STAGE_HEIGHT)
+		row.Size = UDim2.new(1 / scale, 0, 0, ROW_HEIGHT)
+	end
+	panel:GetPropertyChangedSignal("Size"):Connect(squeeze)
+	squeeze()
 	local tiles: { Tile } = {}
 	local count = #GameConfig.Slingshots
 	for index, slingshot in GameConfig.Slingshots do
@@ -202,7 +212,7 @@ return function(ui: any, _screen: ScreenGui)
 		tile.Tick.Visible = mine
 		tile.Lock.Visible = state == "Locked"
 		tile.Caption.Text = if state == "Equipped" then "IN USE" elseif mine then "OWNED" else price(tile.Slingshot.Cost)
-		tile.Caption.TextSize = if mine then 16 else 19
+		tile.Caption.TextSize = if mine then 21 else 22
 		tile.Caption.TextColor3 = if state == "Equipped" then YELLOW elseif state == "Buy" then GREEN else WHITE
 		Kit.tint(tile.Button, if state == "Locked" then tile.Slingshot.Color:Lerp(rgb(92, 86, 124), 0.6) else tile.Slingshot.Color)
 	end

@@ -26,6 +26,8 @@ local GRACE = 0.6 -- the click that ended the reveal must not place the creature
 local SURE_TIME = 2.5 -- seconds to press Sell again
 local TAP_TIME, TAP_MOVE = 0.35, 14 -- a longer or wider touch turns the camera
 local FADE, FADE_GROW = 0.84, Vector3.one * 0.4
+local GHOST = 0.93 -- a tall one seen from too close: any more solid and it tints the whole screen
+local SHOW_FROM = 80 -- studs. The furthest the camera backs off to show a tall one
 local TALL = 9 -- studs. Anything taller hides the pen, so all of it fades
 
 local HoldController = {}
@@ -388,6 +390,25 @@ local function findHeldModel()
 	end
 end
 
+-- Backs the camera off once, so you see the giant you are carrying. Raising the
+-- nearest zoom moves the camera; afterwards the player can zoom in again freely.
+local zoomed = false
+local function zoomTo(distance: number)
+	local low, high = player.CameraMinZoomDistance, player.CameraMaxZoomDistance
+	if distance > high then
+		return
+	end
+	zoomed = not zoomed
+	if zoomed then
+		player.CameraMinZoomDistance = distance
+	else
+		player.CameraMaxZoomDistance = math.max(distance, low)
+	end
+	task.delay(0.4, function()
+		player.CameraMinZoomDistance, player.CameraMaxZoomDistance = low, high
+	end)
+end
+
 local function clearView(root: BasePart, dt: number)
 	local now = os.clock()
 	if now >= nextScan then
@@ -410,7 +431,10 @@ local function clearView(root: BasePart, dt: number)
 	local check = not isTall and (firstPerson or model:GetAttribute("Overhead") == true)
 	-- Bigger ones need more distance before they fit on the screen again.
 	local near = 15 + height * 0.6
-	local whole = if isTall then FADE * math.clamp((near * 1.5 - way.Magnitude) / (near * 0.5), 0, 1) else 0
+	if isTall and not zoomed then
+		zoomTo(math.min(near * 1.5 + 2, SHOW_FROM))
+	end
+	local whole = if isTall then GHOST * math.clamp((near * 1.5 - way.Magnitude) / (near * 0.5), 0, 1) else 0
 	local amount = math.min(dt * 10, 1)
 	for _, part in heldParts do
 		local goal = whole
@@ -471,6 +495,9 @@ local function step(dt: number)
 	if not heldPet or not root then
 		if holding then
 			holding = false
+			if zoomed then
+				zoomTo(14)
+			end
 			bar.Frame.Visible = false
 			showGhost(nil)
 			setArrow(0)

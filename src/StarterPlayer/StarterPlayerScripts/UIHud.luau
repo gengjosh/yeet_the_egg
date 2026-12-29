@@ -136,7 +136,7 @@ return function(ui: any, screen: ScreenGui)
 	local offerName = plain(offer, 21, { Position = UDim2.fromOffset(82, 8), Size = UDim2.new(1, -222, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 }, 3)
 	UIIcons.make("XP", 40, { Position = UDim2.fromOffset(97, 50), ZIndex = 3 }, offer)
 	local offerXP = plain(offer, 27, { Position = UDim2.fromOffset(118, 34), Size = UDim2.new(1, -258, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(255, 232, 80), ZIndex = 3 }, 4)
-	local offerBuy, offerPrice = button(offer, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(124, 54), ZIndex = 3 }, "", rgb(70, 215, 50))
+	local offerBuy, offerPrice = button(offer, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(124, 66), ZIndex = 3 }, "", rgb(70, 215, 50))
 	local offerTrail: any, offerIcon: Frame?, offerBlocked, inFlight, offerAffordable = nil, nil, false, false, nil :: boolean?
 	offerBuy.Activated:Connect(function()
 		if offerTrail then
@@ -221,7 +221,9 @@ return function(ui: any, screen: ScreenGui)
 		TweenService:Create(stats, info, { Position = statsHome + side }):Play()
 		TweenService:Create(xp, info, { Position = XP_HOME + UDim2.fromOffset(0, if away then 120 else 0) }):Play()
 	end
+	local menuScale = make("UIScale", {}, menu)
 	function ui.placeHud(phone: boolean)
+		menuScale.Scale = if phone then 0.84 else 1 -- the last tile stays above the thumbstick
 		-- Phones: the thumbstick owns the bottom left, so the stats sit up beside the tiles.
 		menu.AnchorPoint = Vector2.new(0, if phone then 0 else 0.5)
 		menuHome = if phone then UDim2.fromOffset(12, 10) else UDim2.new(0, 14, 0.5, -76)

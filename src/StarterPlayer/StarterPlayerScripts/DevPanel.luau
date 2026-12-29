@@ -189,7 +189,7 @@ function DevPanel.start(ui: any)
 		ui.togglePanel("Dev")
 	end
 
-	local opener = Kit.button(ui.Screen, { Name = "DevButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(84, 52), ZIndex = 5 }, "DEV", rgb(110, 90, 240))
+	local opener = Kit.button(ui.Screen, { Name = "DevButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0, 96), Size = UDim2.fromOffset(84, 52), ZIndex = 5 }, "DEV", rgb(110, 90, 240))
 	opener.Activated:Connect(toggle)
 	UserInputService.InputBegan:Connect(function(input, handled)
 		if input.KeyCode == OPEN_KEY and not handled and not UserInputService:GetFocusedTextBox() then

@@ -45,9 +45,11 @@ local function buildHub(map: Instance)
 	spawnPad.Anchored = true
 	spawnPad.Color = rgb(150, 120, 255)
 	spawnPad.Material = PLASTIC
+	spawnPad.MaterialVariant = Biomes.StudVariant
 	spawnPad.TopSurface = Enum.SurfaceType.Smooth
 	spawnPad.Duration = 0
 	spawnPad.Parent = hub
+	part(hub, "SpawnRim", Vector3.new(12, 0.3, 12), Hub.SpawnPosition + Vector3.new(0, 0.08, 0), rgb(94, 66, 200))
 
 	-- Training pad
 	local pad = Hub.TrainingPad
@@ -118,7 +120,8 @@ local function buildMarkers(zone: Instance, biome: any, index: number)
 		local x = meters / scale
 		if meters < biome.End then
 			deco(zone, "MarkerLine", Vector3.new(1, 0.2, half * 2), CFrame.new(x, -5.02, 0), line).Transparency = 0.4
-			billboard(zone, Vector3.new(x, 21, -half + 20), UDim2.fromScale(30, 9), GameConfig.commas(meters) .. "m", WHITE, 700)
+			-- Beside the outer lane, never in front of an egg.
+			billboard(zone, Vector3.new(x, 7, -half + 2), UDim2.fromScale(18, 5.4), GameConfig.commas(meters) .. "m", WHITE, 350)
 		end
 	end
 end

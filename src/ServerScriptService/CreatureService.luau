@@ -91,7 +91,7 @@ local function writePrompt(player: Player, slotIndex: number)
 	local kind = if not pet then "Place" elseif data.Held then "Swap" else "Sell"
 	prompt.ActionText = if kind == "Place" then "Place pet" elseif kind == "Swap" then "Swap" else "Sell for $" .. GameConfig.format(GameConfig.getSellValue(pet))
 	prompt.ObjectText = if pet then pet.Name else "Slot " .. slotIndex
-	prompt.HoldDuration = if kind == "Place" then 0.15 elseif kind == "Swap" then 0.4 else 1.2
+	prompt.HoldDuration = if kind == "Place" then 0.15 elseif kind == "Swap" then 0.4 elseif GameConfig.Tiers[pet.Tier].Rank >= 5 then 2.5 else 1.2 -- hard to sell a Legendary by accident
 	prompt:SetAttribute("Kind", kind)
 end
 

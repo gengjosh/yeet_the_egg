@@ -4,6 +4,7 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local buildLaunch = require(script.Parent:WaitForChild("UILaunch"))
@@ -50,15 +51,22 @@ function UIBuilder.build(): any
 	local function fit()
 		local size = (workspace.CurrentCamera :: Camera).ViewportSize
 		local scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.5, 1.6)
+		local plain = scale
+		local phone = size.Y < 500
+		if phone then
+			scale = math.max(scale, math.min(scale * 1.2, size.X / 1060)) -- fingers need bigger buttons
+		end
+		ui.fitReveal(scale / plain)
 		uiScale.Scale = scale
 		Kit.setStrokeScale(scale)
-		local phone = size.Y < 500
-		ui.placeHud(phone)
+		-- Any touch screen has a thumbstick, tablets too.
+		ui.placeHud(phone or UserInputService.PreferredInput == Enum.PreferredInput.Touch)
 		ui.fitPanels((size.Y - GuiService:GetGuiInset().Y) / scale)
 		ui.YeetButton.Size = if phone then UDim2.fromOffset(430, 116) else UDim2.fromOffset(372, 96)
 	end
 	fit();
 	(workspace.CurrentCamera :: Camera):GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
 
 	Kit.start()
 	return ui

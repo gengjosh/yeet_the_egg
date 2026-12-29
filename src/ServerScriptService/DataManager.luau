@@ -54,21 +54,52 @@ end
 
 -- Brings a save from an older version up to date. Runs on every load.
 -- Version 1 kept hatched creatures in Pending, on the ground by the launch pad.
+-- Damaged entries must never stop a player from loading.
 local function migrate(data: any, saved: any)
-	local known = {}
-	for _, list in { data.Slots, data.Backpack } do
-		for _, pet in list do
-			if pet then
-				known[pet.Uid] = true
+	local known: { [string]: boolean } = {}
+	-- A creature we can use, seen for the first time. Two copies share a Uid.
+	local function check(pet: any): any
+		if type(pet) ~= "table" or type(pet.Name) ~= "string" then
+			return nil
+		end
+		if not GameConfig.Tiers[pet.Tier] then
+			pet.Tier = "Common"
+		end
+		if type(pet.Uid) ~= "string" then
+			pet.Uid = HttpService:GenerateGUID(false)
+		elseif known[pet.Uid] then
+			return nil
+		end
+		known[pet.Uid] = true
+		return pet
+	end
+	local slots, backpack = {}, {}
+	local function keep(pet: any)
+		local good = check(pet)
+		if good then
+			table.insert(backpack, good)
+		end
+	end
+	local count = GameConfig.Hub.SlotsPerPen
+	if type(data.Slots) ~= "table" then
+		data.Slots = {}
+	end
+	for index = 1, count do
+		slots[index] = check(data.Slots[index]) or false
+	end
+	for index, pet in data.Slots do
+		if type(index) == "number" and index > count then
+			keep(pet) -- the pen has no such slot
+		end
+	end
+	for _, list in { data.Backpack, saved.Pending } :: { any } do
+		if type(list) == "table" then
+			for _, pet in list do
+				keep(pet)
 			end
 		end
 	end
-	for _, pet in if type(saved.Pending) == "table" then saved.Pending else {} do
-		if not known[pet.Uid] then
-			table.insert(data.Backpack, pet)
-			known[pet.Uid] = true
-		end
-	end
+	data.Slots, data.Backpack = slots, backpack
 	if data.Held then
 		local found = false
 		for _, pet in data.Backpack do
@@ -152,9 +183,6 @@ function DataManager.load(player: Player): any
 				if saved[key] ~= nil then
 					data[key] = saved[key]
 				end
-			end
-			for index = 1, GameConfig.Hub.SlotsPerPen do
-				data.Slots[index] = data.Slots[index] or false
 			end
 			migrate(data, saved)
 		end

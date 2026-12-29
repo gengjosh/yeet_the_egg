@@ -80,7 +80,7 @@ end
 local function addAura(body: BasePart, pet: any, tier: any, s: number, giant: boolean)
 	local size = math.min(s, 8)
 	if tier.Rank >= 5 then
-		particles(body, s, { Color = ColorSequence.new(WHITE, tier.Color), Rate = 3 + tier.Rank })
+		particles(body, s, { Color = ColorSequence.new(WHITE, tier.Color), Rate = 3 })
 	end
 	if pet.Mutation == "Golden" then
 		particles(body, s, { Color = ColorSequence.new(rgb(255, 250, 190), rgb(255, 190, 30)), Rate = 8, Acceleration = Vector3.new(0, 3 * size, 0) })
@@ -98,7 +98,7 @@ local function addAura(body: BasePart, pet: any, tier: any, s: number, giant: bo
 	if giant and (tier.Rank >= 6 or pet.Mutation == "Void" or pet.Mutation == "Glitch") then
 		local light = Instance.new("PointLight")
 		light.Color = if pet.Mutation == "Normal" then tier.Color else GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Color
-		light.Range = math.min(10 * s, 60)
+		light.Range = math.min(6 * s, 24)
 		light.Brightness = 1.2
 		light.Parent = body
 	end
@@ -773,14 +773,15 @@ function PetFactory.addLabel(model: Model, pet: any, earning: boolean)
 		local width = math.clamp(height * 0.55, 12, 50)
 		gui.Size = UDim2.fromScale(width, width * 0.4)
 		gui.StudsOffsetWorldSpace = Vector3.new(0, top + width * 0.25 + 1, 0)
-		gui.MaxDistance = 1200
+		gui.MaxDistance = 300
 		-- Stops growing on screen up close, and stops shrinking far away.
-		gui.DistanceLowerLimit = width * 2
+		gui.DistanceLowerLimit = width * 3.5
 		gui.DistanceUpperLimit = width * 6
 	else
 		gui.Size = UDim2.fromScale(9, 3.6)
 		gui.StudsOffsetWorldSpace = Vector3.new(0, top + 2.8, 0)
-		gui.MaxDistance = 110
+		gui.MaxDistance = 45 -- in a full pen, only the nearest few
+		gui.DistanceLowerLimit = 24
 	end
 	gui.LightInfluence = 0
 
@@ -853,6 +854,7 @@ function PetFactory.createEgg(color: Color3, biomeIndex: number?): Part
 		egg = shell:Clone()
 		prepare(egg)
 		egg.Material = PLASTIC
+		egg.MaterialVariant = "Stud"
 		egg.CFrame = CFrame.new()
 		if glow then
 			local copy = glow:Clone()

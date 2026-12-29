@@ -153,7 +153,7 @@ end
 function StationBuilder.setOwner(lane: number, player: Player?)
 	local sign = signs[lane]
 	if sign then
-		sign.Owner.Text = if player then player.DisplayName else "FREE"
+		sign.Owner.Text = if player then player.DisplayName else "OPEN LANE"
 	end
 end
 

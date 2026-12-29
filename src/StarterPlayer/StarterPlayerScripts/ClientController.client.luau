@@ -95,7 +95,7 @@ end
 
 -- STATS ----------------------------------------------------------------------
 local lastCash: number? = nil
-local lastRebirths = -1
+local lastRebirths, lastSlingshot = -1, ""
 local function readStats(): any
 	local function get(name: string, default: any): any
 		local value = player:GetAttribute(name)
@@ -125,9 +125,9 @@ local function refreshStats()
 		local offer = ui.nextSlingshot(stats)
 		local canBuy = offer ~= nil and (stats.Infinite or stats.Cash >= offer.Cost)
 		GuideArrow.set("Shop", if canBuy then GameConfig.Hub.ShopStall - Vector3.new(0, 0, 12) else nil, 1)
-		if stats.Rebirths ~= lastRebirths then
-			lastRebirths = stats.Rebirths
-			ui.refreshOdds(stats.Rebirths)
+		if stats.Rebirths ~= lastRebirths or stats.Slingshot ~= lastSlingshot then
+			lastRebirths, lastSlingshot = stats.Rebirths, stats.Slingshot
+			ui.refreshOdds(stats.Rebirths, stats.Slingshot)
 		end
 		if lastCash and stats.Cash > lastCash and not Flight.active then
 			popup("+$" .. GameConfig.format(stats.Cash - lastCash), Color3.fromRGB(110, 255, 120))

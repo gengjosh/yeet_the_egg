@@ -1,5 +1,6 @@
 --!strict
 -- UIPanels: the Shop, Rebirth and Odds panels, and the tabs beside them.
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -70,7 +71,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		addShine(header, 8, 5)
 		UIIcons.make(icon or name, 112, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(68, 36), ZIndex = 3 }, header)
 		plain(header, 52, { Text = title, Position = UDim2.fromOffset(136, 0), Size = UDim2.new(1, -230, 1, 0), TextXAlignment = LEFT, ZIndex = 3 }, 6)
-		local close = button(header, { Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(62, 62), ZIndex = 4 }, "X", rgb(255, 60, 70))
+		local close = button(header, { Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(72, 72), ZIndex = 4 }, "X", rgb(255, 60, 70))
 		close.Activated:Connect(function()
 			if ui.OpenPanel == name then
 				ui.togglePanel(nil)
@@ -83,7 +84,9 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	ui.makePanel = panel
 
 	-- Short screens (phones) get a shorter panel; its list scrolls anyway.
+	local tabScale: UIScale
 	function ui.fitPanels(room: number)
+		tabScale.Scale = math.min((room - 16) / 590, 1)
 		panelHeight = math.min(HEIGHT, room - 28)
 		for _, item in panels do
 			item.Frame.Size = UDim2.fromOffset(WIDTH, panelHeight)
@@ -96,6 +99,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	local tabs: { any } = {}
 	local tabColumn = make("Frame", { Name = "PanelTabs", Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, SHIFT + WIDTH / 2 + 74, 0.5, 20), Size = UDim2.fromOffset(132, 590), ZIndex = 41 }, screen)
 	make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, tabColumn)
+	tabScale = make("UIScale", {}, tabColumn)
 	local function refreshTabs()
 		tabColumn.Visible = ui.OpenPanel == "Shop" or ui.OpenPanel == "Rebirth" or ui.OpenPanel == "Odds" or ui.OpenPanel == "Slingshots"
 		for _, tab in tabs do
@@ -150,6 +154,8 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		ui.OpenPanel = if name and ui.OpenPanel ~= name then name else nil
 		if before ~= ui.OpenPanel then
 			setBackdrop(ui.OpenPanel ~= nil)
+			-- The thumbstick and jump button would cover the panel.
+			GuiService.TouchControlsEnabled = ui.OpenPanel == nil
 		end
 		for key, item in panels do
 			local open = key == ui.OpenPanel
@@ -370,8 +376,8 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		end
 		plain(item, 18, { Text = table.concat(parts, "   "), RichText = true, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(18, 84), Size = UDim2.new(1, -36, 1, -88), ZIndex = 2 }, 3)
 	end
-	function ui.refreshOdds(rebirths: number)
-		local luck = GameConfig.getRebirthLuck(rebirths)
+	function ui.refreshOdds(rebirths: number, slingshot: string)
+		local luck = math.round(GameConfig.getRebirthLuck(rebirths) * GameConfig.getSlingshot(slingshot).Luck * 100) / 100
 		for _, old in odds:GetChildren() do
 			if old.Name == "OddsCard" then
 				old:Destroy()
@@ -392,7 +398,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		oddsCard(12, "Luck die", "every launch", rgb(120, 220, 120), GameConfig.getDieOdds(), function(_, index)
 			return Color3.fromHSV(0.36 - index * 0.055 % 1, 0.7, 1)
 		end)
-		local tip = plain(odds, 19, { Text = `Your luck: {luck}x.  PERFECT! throws add 1.1x and FRAME PERFECT! adds 1.25x. Better slingshots and the luck die multiply it too.`, Size = UDim2.new(1, 0, 0, 48), TextWrapped = true, LayoutOrder = 13, TextColor3 = SOFT })
+		local tip = plain(odds, 19, { Text = `Your luck: {luck}x.  PERFECT! throws add 1.1x and FRAME PERFECT! adds 1.25x. The luck die multiplies it too.`, Size = UDim2.new(1, 0, 0, 48), TextWrapped = true, LayoutOrder = 13, TextColor3 = SOFT })
 		tip.Name = "OddsCard"
 	end
 end
