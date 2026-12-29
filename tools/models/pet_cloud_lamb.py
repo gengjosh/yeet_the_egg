@@ -2,7 +2,7 @@
 import numpy as np
 
 from pet_clover_fox import unit
-from pet_kit import Parts, drop, eyes, feather, radial, ring
+from pet_kit import Parts, drop, eyes, radial, ring
 from pet_magma_dragon import surface, tube
 from sculpt import Mesh, v
 
@@ -10,7 +10,7 @@ NAME = "Cloud Lamb"
 WHITE, PALE, SKY, DUSK = (255, 255, 255), (200, 227, 255), (140, 196, 255), (92, 150, 240)
 SKIN, BLUSH = (255, 214, 186), (255, 146, 160)
 GOLD, GOLD_LOW = (255, 194, 40), (222, 126, 24)
-X, Y, Z = v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)
+Y = v(0, 1, 0)
 NECK, HEAD_AT, HEAD_SIZE = v(0, 2.3, 0), v(0, .55, -1.5), 1.0
 
 
