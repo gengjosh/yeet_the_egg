@@ -1,2 +1,15 @@
 *.rbxlx
 __pycache__/
+
+# Never publish keys or passwords
+.env
+.env.*
+*.pem
+*.key
+
+# Installed packages, logs and Studio leftovers
+node_modules/
+.venv/
+*.log
+*.rbxl
+*.lock
