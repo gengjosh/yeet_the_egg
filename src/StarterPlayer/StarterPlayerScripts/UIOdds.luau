@@ -3,7 +3,9 @@
 -- GameConfig that the server rolls with, so what it shows is what you get.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GameConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("GameConfig"))
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local GameConfig = require(Modules:WaitForChild("GameConfig"))
+local Balance = require(Modules:WaitForChild("Balance") :: ModuleScript) :: any
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 
 local make, plain, button, tint = Kit.make, Kit.plain, Kit.button, Kit.tint
@@ -11,7 +13,7 @@ local INK, WHITE, SOFT = Kit.INK, Kit.WHITE, Kit.SOFT
 local rgb = Color3.fromRGB
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local YELLOW, OFF, ON, HOT = rgb(255, 232, 70), rgb(92, 84, 160), rgb(255, 150, 30), rgb(255, 96, 40)
-local ROW, TALL = 62, 82 -- creatures get a second line for their names
+local ROW, TALL, METER = 62, 82, 40 -- creatures get a second line for their names
 local MILESTONES = { 10, 100, 1000, 10000, 100000, 0 } -- dice totals; the last row is the best roll
 
 return function(ui: any)
@@ -51,7 +53,7 @@ return function(ui: any)
 			Share = plain(frame, 17, { Position = UDim2.new(0.78, 0, 0, 34), Size = UDim2.new(0.22, -14, 0, 24), TextXAlignment = RIGHT, TextColor3 = SOFT }, 2),
 		}
 	end
-	-- Empty for what is as good as certain; its percent says enough.
+	-- Empty for what is nearly certain; its percent says enough.
 	local function odds(chance: number): string
 		return if GameConfig.isChance(1 / chance) then GameConfig.oneIn(1 / chance) else ""
 	end
@@ -65,9 +67,9 @@ return function(ui: any)
 		end
 		return "under 0.01%"
 	end
-	local function choices(columns: number, count: number, make1: (number) -> (string, Color3), pick: (number) -> (), isOn: (number) -> boolean): () -> ()
+	local function choices(columns: number, height: number, count: number, make1: (number) -> (string, Color3), pick: (number) -> (), isOn: (number) -> boolean): () -> ()
 		local frame = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = nextOrder() }, list)
-		make("UIGridLayout", { CellPadding = UDim2.fromOffset(10, 10), CellSize = UDim2.new(1 / columns, -10, 0, 58), SortOrder = Enum.SortOrder.LayoutOrder }, frame)
+		make("UIGridLayout", { CellPadding = UDim2.fromOffset(10, 10), CellSize = UDim2.new(1 / columns, -10, 0, height), SortOrder = Enum.SortOrder.LayoutOrder }, frame)
 		local items = {}
 		for index = 1, count do
 			local caption, color = make1(index)
@@ -89,10 +91,30 @@ return function(ui: any)
 		end
 	end
 
+	-- What the Lucky Meter makes sure of, and when.
+	heading("GUARANTEED")
+	local meterCard = card(#GameConfig.Meters * METER + 12)
+	local meterRows: { { Label: TextLabel, Fill: Frame } } = {}
+	for index, meter in GameConfig.Meters do
+		local y = 6 + (index - 1) * METER
+		local color = GameConfig.Tiers[meter.Tier].Color
+		local bar = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0, y + METER / 2), Size = UDim2.fromOffset(190, 16), BackgroundColor3 = Kit.BASE, BorderSizePixel = 0 }, meterCard)
+		Kit.round(bar, 6)
+		Kit.outline(bar, 3)
+		local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BorderSizePixel = 0 }, bar)
+		Kit.round(fill, 6)
+		Kit.shade(fill, color)
+		meterRows[index] = {
+			Label = plain(meterCard, 21, { Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -240, 0, METER), TextXAlignment = LEFT, TextColor3 = color:Lerp(WHITE, 0.2) }, 3),
+			Fill = fill,
+		}
+	end
+	local firstNote = plain(list, 18, { Size = UDim2.new(1, 0, 0, 48), LayoutOrder = nextOrder(), TextWrapped = true, TextXAlignment = LEFT, TextColor3 = SOFT }, 3)
+
 	local summary = plain(list, 20, { Size = UDim2.new(1, 0, 0, 54), LayoutOrder = nextOrder(), TextWrapped = true, TextXAlignment = LEFT, TextColor3 = SOFT }, 3)
 
 	heading("HOW MANY DICE")
-	local paintDice = choices(6, GameConfig.MaxDice - 1, function(index)
+	local paintDice = choices(6, 58, GameConfig.MaxDice - 1, function(index)
 		return `{index + 1} DICE`, OFF
 	end, function(index)
 		dice, pickedDice = index + 1, true
@@ -100,9 +122,10 @@ return function(ui: any)
 		return dice == index + 1
 	end)
 	heading("WHERE IT LANDS")
-	local paintBiomes = choices(3, #GameConfig.Biomes, function(index)
+	local paintBiomes = choices(3, 74, #GameConfig.Biomes, -- two lines: "Sunken Kingdom" needs the width
+		 function(index)
 		local item = GameConfig.Biomes[index]
-		return if item.Start >= 1000 then `{item.Name} {item.Start / 1000}km+` else `{item.Name} {item.Start}m+`, item.Side
+		return if item.Start >= 1000 then `{item.Name}\n{item.Start / 1000}km+` else `{item.Name}\n{item.Start}m+`, item.Side
 	end, function(index)
 		biome, pickedBiome = index, true
 	end, function(index)
@@ -110,10 +133,13 @@ return function(ui: any)
 	end)
 
 	local creatureTitle = heading("CREATURES")
+	plain(list, 17, { Text = "The number on a hatch is its normal odds; these are yours right now.", Size = UDim2.new(1, 0, 0, 24), LayoutOrder = nextOrder(), TextXAlignment = LEFT, TextColor3 = SOFT }, 2)
 	local tiers = card(#GameConfig.TierOrder * TALL + 12)
 	local tierRows: { Row } = {}
-	for index in GameConfig.TierOrder do
+	local boosted: { TextLabel } = {} -- beside the name, while a guarantee raises the odds
+	for index, name in GameConfig.TierOrder do
 		tierRows[index] = row(tiers, index, TALL)
+		boosted[index] = plain(tierRows[index].Frame, 17, { Text = "BOOSTED", Visible = false, Position = UDim2.fromOffset(26 + ui.textWidth(name, 26), 8), Size = UDim2.fromOffset(110, 26), TextXAlignment = LEFT, TextColor3 = ON }, 3)
 	end
 
 	-- These never change: luck doesn't touch them.
@@ -162,7 +188,11 @@ return function(ui: any)
 			local reach = GameConfig.getMaxDistance(stats.Strength, stats.Rebirths) * slingshot.Power
 			biome = GameConfig.getBiomeIndex(math.min(reach, GameConfig.MaxDistance))
 		end
-		local key = `{active} {slingshot.Id} {dice} {biome}`
+		local luck = stats.Luck
+		local key = `{active} {slingshot.Id} {dice} {biome} {luck.Hatched[GameConfig.Biomes[biome].Name]}`
+		for _, meter in GameConfig.Meters do
+			key ..= ` {luck.Meters[meter.Tier] or 0}`
+		end
 		if key == shownKey then
 			return
 		end
@@ -170,21 +200,52 @@ return function(ui: any)
 		paintDice()
 		paintBiomes()
 
-		local entries = GameConfig.getLaunchOdds(biome, dice, boost)
-		local place = string.upper(GameConfig.Biomes[biome].Name)
-		creatureTitle.Text = `CREATURES IN {place} WITH {dice} DICE`
-		for index, name in GameConfig.TierOrder do
-			local item, chance = tierRows[index], 0
-			for _, entry in entries do
-				if entry.Name == name then
-					chance = entry.Chance
+		for index, meter in GameConfig.Meters do
+			local count = luck.Meters[meter.Tier] or 0
+			local left = math.max(meter.Throws - count, 1)
+			meterRows[index].Label.Text = `At least {string.upper(meter.Tier)}: {if left == 1 then "NEXT THROW!" else `in {left} throws`}`
+			meterRows[index].Fill.Size = UDim2.fromScale(math.clamp(count / meter.Throws, 0, 1), 1)
+		end
+		local here = GameConfig.Biomes[biome]
+		local place = string.upper(here.Name)
+		local firstTier = Balance.FirstHatchTier
+		local waits = here.Start > 0 and not luck.Hatched[here.Name]
+		firstNote.Text = `The first hatch in every new biome is {firstTier} or better.\n`
+			.. (if GameConfig.Tiers[here.Loot.First].Rank >= GameConfig.Tiers[firstTier].Rank then `{place}: every hatch is!`
+				elseif waits then `{place}: yours is still waiting!`
+				elseif here.Start > 0 then `{place}: you already got yours.`
+				else `{place}: you start here, so it has none.`)
+		firstNote.TextColor3 = if waits then YELLOW else SOFT
+
+		-- Yours right now, and what they are without the meters and the first hatch.
+		local function byName(list1: { any }): { [string]: any }
+			local found = {}
+			for _, entry in list1 do
+				if entry.Chance > 1e-15 then
+					found[entry.Name] = entry
 				end
 			end
-			local names = GameConfig.Pets[name]
+			return found
+		end
+		local mine, normal = byName(GameConfig.getLaunchOdds(biome, dice, boost, luck)), byName(GameConfig.getLaunchOdds(biome, dice, boost))
+		local lowest = true
+		creatureTitle.Text = `CREATURES IN {place} WITH {dice} DICE`
+		for index, name in GameConfig.TierOrder do
+			local item, entry, usual = tierRows[index], mine[name], normal[name]
+			local chance = if entry then entry.Chance else 0
+			local names = GameConfig.getCreatures(biome, name)
+			-- The least you can get is certain ("or better") once a guarantee is due, or
+			-- when nearly everything here is that anyway.
+			local sure = entry ~= nil and lowest and entry.AtLeast > 0.9999 and (usual == nil or usual.AtLeast < 0.9999 or not GameConfig.isChance(1 / chance))
+			if entry then
+				lowest = false
+			end
 			item.Name.Text, item.Name.TextColor3 = name, GameConfig.Tiers[name].Color
-			item.Odds.Text = if chance > 0 then odds(chance) else "not here"
-			item.Share.Text = if chance > 0 then percent(chance) else ""
-			item.Note.Text = (if chance > 0 and #names > 1 then `Each {GameConfig.oneIn(#names / chance)}: ` else "") .. table.concat(names, ", ")
+			item.Odds.Text = if sure then "GUARANTEED" elseif entry then odds(chance) elseif usual then "not next throw" else "not here"
+			item.Share.Text = if sure then "or better" elseif entry then percent(chance) else ""
+			item.Note.Text = if not entry and not usual then ""
+				else (if entry and #names > 1 then `Each {GameConfig.oneIn(#names / chance)}: ` else "") .. table.concat(names, ", ")
+			boosted[index].Visible = entry ~= nil and chance > (if usual then usual.Chance * 1.001 else 0)
 		end
 		diceTitle.Text = `WHAT {dice} DICE CAN ROLL`
 		local rolls, best = GameConfig.getDiceOdds(dice), 6 ^ dice
