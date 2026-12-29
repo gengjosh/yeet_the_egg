@@ -75,7 +75,7 @@ public static class QuietWindows {
     const uint NOSIZE = 1, NOZORDER = 4, NOACTIVATE = 0x10, ASYNC = 0x4000;
     const uint CREATE_NO_WINDOW = 0x08000000;
 
-    class Win { public DateTime Seen; public int Moves; public bool Maximized, GivenBack, Restore; }
+    class Win { public DateTime Seen; public int Moves; public bool Maximized, Restore; }
     static string log;
     static void Log(string s) {
         try { File.AppendAllText(log, DateTime.Now.ToString("HH:mm:ss.fff") + " " + s + "\r\n"); } catch (IOException) { }
@@ -151,8 +151,8 @@ public static class QuietWindows {
         log = logPath;
         SetThreadDpiAwarenessContext((IntPtr)(-4));
         var wins = new Dictionary<IntPtr, Win>();
-        var pids = Pids(names); DateTime lastScan = DateTime.UtcNow, lastAlive = lastScan, newest = lastScan;
-        bool had = false; DateTime since = lastScan;
+        var pids = Pids(names); DateTime lastScan = DateTime.UtcNow, lastAlive = lastScan;
+        bool had = false, asked = false; DateTime since = lastScan, gaveBack = DateTime.MinValue;
         while (true) {
             var now = DateTime.UtcNow;
             if ((now - lastScan).TotalMilliseconds > 400) {
@@ -164,31 +164,35 @@ public static class QuietWindows {
             IntPtr fg = GetForegroundWindow();
             bool has = fg != IntPtr.Zero && pids.Contains(Pid(fg));
             if (has != had) {
-                if (has) { since = now; Log("FOCUS TAKEN by Studio or Blender"); }
+                if (has) { since = now; asked = false; Log("FOCUS TAKEN by Studio or Blender"); }
                 else Log("focus released after " + (int)(now - since).TotalMilliseconds + " ms");
                 had = has;
             }
-            // Give focus back once per window, unless the pointer is on Studio (the user clicked it).
+            // Give focus back once each time it is taken: loading, playtests and popups all take it.
+            // Not when the pointer is on Studio (the user clicked it), and not when it comes back within
+            // 3 s (the user insists, with Alt+Tab).
             // Minimizing makes Windows return focus to the window used before; no other program is touched.
             // This comes before placing windows, because placing can wait on Studio while it loads.
-            if (has) {
-                Win f;
-                if (!wins.TryGetValue(fg, out f)) { wins[fg] = f = new Win { Seen = now }; newest = now; }
+            if (has && !asked) {
+                asked = true;
                 POINT c; GetCursorPos(out c);
-                if (!f.GivenBack && (now - newest).TotalSeconds < 20 && !pids.Contains(Pid(WindowFromPoint(c)))) {
-                    f.GivenBack = true; f.Restore = true;
+                if ((now - gaveBack).TotalSeconds > 3 && !pids.Contains(Pid(WindowFromPoint(c)))) {
+                    Win f;
+                    if (!wins.TryGetValue(fg, out f)) wins[fg] = f = new Win { Seen = now };
+                    f.Restore = true; gaveBack = now;
                     Log("giving focus back");
                     ShowWindowAsync(fg, SW_MINIMIZE);
                     Thread.Sleep(100);
                     continue;
                 }
+                Log("left alone: the pointer is on Studio, or it was chosen again");
             }
             var live = new HashSet<IntPtr>();
             EnumWindows(delegate(IntPtr h, IntPtr p) {
                 if (!pids.Contains(Pid(h)) || !IsWindowVisible(h)) return true;
                 live.Add(h);
                 Win w;
-                if (!wins.TryGetValue(h, out w)) { wins[h] = w = new Win { Seen = now }; newest = now; }
+                if (!wins.TryGetValue(h, out w)) wins[h] = w = new Win { Seen = now };
                 if (w.Restore) { w.Restore = false; ShowWindowAsync(h, SW_SHOWNOACTIVATE); return true; }
                 // Only new windows are placed; after 20 s the user can move them freely.
                 if ((now - w.Seen).TotalSeconds < 20) Place(h, w);
