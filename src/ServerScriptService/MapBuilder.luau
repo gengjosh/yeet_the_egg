@@ -11,7 +11,6 @@ local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local Kit = require(script.Parent.MapKit)
 local Biomes = require(ReplicatedStorage.Modules.BiomeConfig)
 local BiomeBuilder = require(script.Parent.BiomeBuilder)
-local MeadowBuilder = require(script.Parent.MeadowBuilder)
 local PenBuilder = require(script.Parent.PenBuilder)
 local ShopBuilder = require(script.Parent.ShopBuilder)
 local StationBuilder = require(script.Parent.StationBuilder)
@@ -29,8 +28,11 @@ local PLASTIC = Enum.Material.SmoothPlastic
 
 local MapBuilder = {}
 local MAP_NAME = "YeetMap"
--- Biomes with a builder of their own. The others come from BiomeBuilder.
-local BUILDERS: { [number]: any } = { [1] = MeadowBuilder }
+-- One builder per biome, in the order of GameConfig.Biomes: MeadowBuilder and so on.
+local BUILDERS: { any } = {}
+for index, biome in GameConfig.Biomes do
+	BUILDERS[index] = (require :: any)(script.Parent[biome.Name .. "Builder"])
+end
 
 local function buildHub(map: Instance)
 	local hub = persistentModel("Hub")
@@ -83,10 +85,11 @@ end
 -- AMBIENCE: slow particles in big boxes over the runway -----------------------
 local AIR: { any } = {
 	{ Texture = "SquareParticle.png", Colors = ColorSequence.new(rgb(255, 180, 215), rgb(255, 235, 245)), Size = 0.55, Velocity = Vector3.new(3, -3, 2), Height = 46, Light = 0.1 },
-	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(0, 235, 255), rgb(255, 60, 220)), Size = 0.9, Velocity = Vector3.new(0, 3, 0), Height = 26, Light = 0.9 },
-	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(255, 210, 70), rgb(255, 60, 20)), Size = 1, Velocity = Vector3.new(4, 8, 0), Height = 14, Light = 0.9 },
+	{ Texture = "SquareParticle.png", Colors = ColorSequence.new(rgb(150, 220, 80), rgb(255, 190, 70)), Size = 0.6, Velocity = Vector3.new(4, -4, 2), Height = 46, Light = 0.1 },
+	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(255, 226, 150)), Size = 0.8, Velocity = Vector3.new(7, 1, 0), Height = 18, Light = 0.4 },
 	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(WHITE), Size = 0.8, Velocity = Vector3.new(-6, -9, 3), Height = 60, Light = 0.3 },
-	{ Texture = "SquareParticle.png", Colors = ColorSequence.new(PINK, CYAN), Size = 0.9, Velocity = Vector3.new(0, 4, 0), Height = 30, Light = 0.9 },
+	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(255, 150, 220), rgb(150, 220, 255)), Size = 0.9, Velocity = Vector3.new(0, 4, 0), Height = 30, Light = 0.7 },
+	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(150, 220, 255), rgb(200, 140, 255)), Size = 0.9, Velocity = Vector3.new(-3, 1, 0), Height = 40, Light = 0.9 },
 }
 local function buildAir(zone: Instance, index: number, x0: number, x1: number)
 	local style = AIR[index]
@@ -143,12 +146,11 @@ local function buildRunway(map: Folder)
 		end
 		buildMarkers(zone, biome, index)
 		buildAir(zone, index, x0, x1)
-		local builder = BUILDERS[index]
-		zone.Parent = if builder then builder.build(map, scenery) else BiomeBuilder.build(map, scenery, index)
+		zone.Parent = BUILDERS[index].build(map, scenery)
 	end
 	scenery.Parent = ReplicatedStorage
 
-	-- The canyon ends in a stepped wall, with the planet behind it.
+	-- The canyon ends in a stepped wall, with the sky behind it.
 	local endX = GameConfig.MaxDistance / scale
 	local style = Biomes.getStyle(#GameConfig.Biomes)
 	local finish = persistentModel("Finish")
@@ -157,7 +159,7 @@ local function buildRunway(map: Folder)
 			local size = Vector3.new(12, 16 + step * 14, half / 3)
 			part(finish, "EndWall", size, Vector3.new(endX + 6 + step * 12, size.Y / 2 - 5, (index + 0.5) * half / 3), if (index + step) % 2 == 0 then style.WallA else style.WallB, nil, { MaterialVariant = Biomes.StudVariant })
 		end
-		part(finish, "EndGlow", Vector3.new(0.6, 1.2, half * 2), Vector3.new(endX - 0.2 + step * 12, 10 + step * 14, 0), PINK, NEON, { CanCollide = false })
+		part(finish, "EndGlow", Vector3.new(0.6, 1.2, half * 2), Vector3.new(endX - 0.2 + step * 12, 10 + step * 14, 0), CYAN, NEON, { CanCollide = false })
 	end
 	finish.Parent = map
 end

@@ -382,10 +382,11 @@ end
 -- FLIGHT WAKE: two orbiting ribbons plus particles that match the biome -------
 local WAKES = {
 	{ Texture = "Square", Size = 0.8, Speed = 10, Pull = -8, Colors = { Color3.fromRGB(255, 170, 210), Color3.fromRGB(150, 255, 120) } }, -- petals
-	{ Texture = "Spark", Size = 1.6, Speed = 26, Pull = 0, Colors = { Color3.fromRGB(0, 235, 255), Color3.fromRGB(255, 60, 220) } },
-	{ Texture = "Fire", Size = 3.2, Speed = 14, Pull = 16, Colors = { Color3.fromRGB(255, 210, 60), Color3.fromRGB(255, 60, 20) } },
+	{ Texture = "Square", Size = 0.9, Speed = 12, Pull = -10, Colors = { Color3.fromRGB(120, 220, 80), Color3.fromRGB(255, 190, 70) } }, -- leaves
+	{ Texture = "Smoke", Size = 2.4, Speed = 14, Pull = 4, Colors = { Color3.fromRGB(255, 226, 150), Color3.fromRGB(226, 150, 80) } }, -- dust
 	{ Texture = "Spark", Size = 1.4, Speed = 16, Pull = -14, Colors = { WHITE, Color3.fromRGB(110, 190, 255) } },
-	{ Texture = "Square", Size = 2, Speed = 34, Pull = 0, Colors = { Color3.fromRGB(255, 0, 200), Color3.fromRGB(0, 255, 220) } },
+	{ Texture = "Spark", Size = 1.6, Speed = 26, Pull = 0, Colors = { Color3.fromRGB(255, 130, 210), Color3.fromRGB(120, 220, 255) } },
+	{ Texture = "Spark", Size = 1.8, Speed = 34, Pull = 0, Colors = { Color3.fromRGB(190, 130, 255), Color3.fromRGB(120, 235, 255) } },
 }
 
 function VFX.wake(egg: BasePart, stage: Instance, colors: { Color3 }): any
@@ -465,9 +466,7 @@ function VFX.gate(position: Vector3, color: Color3, index: number, quality: numb
 	VFX.shards(position, { color, WHITE, color:Lerp(WHITE, 0.5) }, math.floor((36 + index * 6) * quality), 70, 4.5, {
 		Flat = true, Spread = Vector3.new(4, 40, 70), Drift = Vector3.new(170, 10, 0), Life = 1.1, Transparency = 0.25,
 	})
-	if index == 3 then
-		VFX.burst(position, Color3.fromRGB(255, 120, 30), 40 * quality, 60, 7, "Fire")
-	elseif index == 5 or index == 2 then
+	if index >= 5 then -- the last two biomes
 		for side = -1, 1, 2 do
 			VFX.lightning(position + Vector3.new(0, 45, side * 40), position, color, 0.9, 6)
 		end

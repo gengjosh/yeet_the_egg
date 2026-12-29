@@ -633,9 +633,6 @@ local function runFlight(info: any, stage: Folder)
 				ui.setBiome(biome)
 				ui.callout(string.upper(biome.Name) .. "!", biome.Glow, 0.55)
 				flash(biome.Glow, 0.35, 0.35)
-				if index == #GameConfig.Biomes then
-					VFX.glitch(0.55)
-				end
 				TweenService:Create(tint, TweenInfo.new(0.4), { TintColor = biome.Tint }):Play()
 				Audio.play("Boom", 0.9 + index * 0.12, 0.6)
 			end

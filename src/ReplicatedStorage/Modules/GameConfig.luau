@@ -10,7 +10,7 @@ GameConfig.MaxPlayers = 5
 -- WORLD LAYOUT ---------------------------------------------------------------
 -- The runway runs along +X. x = 0 is the launch line.
 GameConfig.MetersPerStud = 4
-GameConfig.MaxDistance = 20000 -- metres (end of the Glitch Void)
+GameConfig.MaxDistance = 20000 -- metres (end of the Cosmic biome)
 GameConfig.RunwayHalfWidth = 72
 
 GameConfig.Hub = {
@@ -123,27 +123,38 @@ GameConfig.Biomes = {
 		Loot = { Common = 75, Uncommon = 25 },
 	},
 	{
-		Name = "Neon City", Start = 500, End = 2000,
-		Floor = rgb(46, 40, 92), Side = rgb(32, 26, 66), Glow = rgb(0, 235, 255),
-		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(226, 226, 255), Egg = rgb(60, 235, 255),
+		Name = "Forest", Start = 500, End = 2000,
+		EggAsset = "EggBackyard",
+		Floor = rgb(64, 158, 62), Side = rgb(44, 112, 50), Glow = rgb(90, 255, 140),
+		FloorMaterial = Enum.Material.Grass, Tint = rgb(236, 255, 236), Egg = rgb(150, 214, 110),
 		Loot = { Uncommon = 40, Rare = 45, Epic = 15 },
 	},
 	{
-		Name = "Lava Canyon", Start = 2000, End = 5000,
-		Floor = rgb(104, 48, 38), Side = rgb(74, 34, 30), Glow = rgb(255, 110, 20),
-		FloorMaterial = Enum.Material.Basalt, Tint = rgb(255, 224, 204), Egg = rgb(255, 120, 40),
+		Name = "Savanna", Start = 2000, End = 5000,
+		EggAsset = "EggLavaCanyon",
+		Floor = rgb(226, 176, 84), Side = rgb(176, 116, 60), Glow = rgb(255, 186, 50),
+		FloorMaterial = Enum.Material.Sand, Tint = rgb(255, 244, 222), Egg = rgb(255, 170, 70),
 		Loot = { Rare = 60, Epic = 30, Legendary = 10 },
 	},
 	{
-		Name = "Cyber Tundra", Start = 5000, End = 12000,
-		Floor = rgb(176, 232, 255), Side = rgb(132, 200, 240), Glow = rgb(90, 160, 255),
-		FloorMaterial = Enum.Material.Ice, Tint = rgb(214, 238, 255), Egg = rgb(150, 215, 255),
+		Name = "Snow", Start = 5000, End = 9000,
+		EggAsset = "EggCyberTundra",
+		Floor = rgb(214, 236, 252), Side = rgb(146, 190, 238), Glow = rgb(120, 200, 255),
+		FloorMaterial = Enum.Material.Ice, Tint = rgb(224, 242, 255), Egg = rgb(170, 220, 255),
 		Loot = { Epic = 70, Legendary = 28, Mythic = 2 },
 	},
 	{
-		Name = "Glitch Void", Start = 12000, End = 20000,
-		Floor = rgb(26, 12, 44), Side = rgb(14, 6, 26), Glow = rgb(255, 0, 200),
-		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(255, 212, 250), Egg = rgb(255, 60, 220),
+		Name = "Rainbow", Start = 9000, End = 14000,
+		EggAsset = "EggNeonCity",
+		Floor = rgb(255, 176, 214), Side = rgb(196, 140, 240), Glow = rgb(255, 120, 210),
+		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(255, 236, 250), Egg = rgb(255, 140, 215),
+		Loot = { Epic = 30, Legendary = 62, Mythic = 8 },
+	},
+	{
+		Name = "Cosmic", Start = 14000, End = 20000,
+		EggAsset = "EggGlitchVoid",
+		Floor = rgb(64, 46, 134), Side = rgb(40, 28, 92), Glow = rgb(170, 110, 255),
+		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(232, 218, 255), Egg = rgb(150, 100, 255),
 		Loot = { Legendary = 80, Mythic = 19.5, Secret = 0.5 },
 	},
 } :: { any }

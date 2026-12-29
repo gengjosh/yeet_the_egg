@@ -1,6 +1,6 @@
 # YEET AN EGG FOR MYTHICS
 
-A Roblox game for up to 5 players. Train Strength on the yellow pad, launch an egg down a five-biome runway, and watch it hatch where it lands. A luck die is rolled on every launch, and each creature is three separate rolls: rarity, mutation and size. You come back holding it: place it in one of the 8 slots in your pen and it earns cash every second, or keep it in your backpack. Spend cash on Strength, better slingshots (distance and luck), Trails (more training XP) and Rebirths (permanent luck and distance).
+A Roblox game for up to 5 players. Train Strength on the yellow pad, launch an egg down a six-biome runway, and watch it hatch where it lands. A luck die is rolled on every launch, and each creature is three separate rolls: rarity, mutation and size. You come back holding it: place it in one of the 8 slots in your pen and it earns cash every second, or keep it in your backpack. Spend cash on Strength, better slingshots (distance and luck), Trails (more training XP) and Rebirths (permanent luck and distance).
 
 ## Open it
 
@@ -23,12 +23,12 @@ Each folder in `src/` has the same name as the place in Roblox its scripts go to
 | `DevService`, `DevConfig` | Dev panel and who may use it |
 | `MapBuilder`, `MapKit` | Put the map together; shared building helpers |
 | `PenBuilder`, `Surroundings`, `StationBuilder`, `ShopBuilder` | One part of the hub each |
-| `BiomeBuilder`, `MeadowBuilder` | The biomes; the Meadow has its own builder |
+| `BiomeBuilder`, `MeadowBuilder`, `ForestBuilder`... | Shared biome pieces, and one builder per biome |
 | **StarterPlayer/StarterPlayerScripts** | |
 | `ClientController` | Starts everything, charging, prompts |
 | `Flight`, `RevealUI` | Camera and egg of the reveal; its words and sounds |
 | `HoldController`, `GuideArrow` | Carrying and placing; the yellow ground arrows |
-| `SlingshotView`, `PadFX`, `MeadowLife`, `Animator`, `BiomeView` | Things that move |
+| `SlingshotView`, `PadFX`, `MeadowLife`, `ForestLife`..., `LifeKit`, `Animator`, `BiomeView` | Things that move |
 | `UI...` | The menus, one file per panel |
 | `Audio`, `VFX` | Sounds and effects |
 
@@ -98,8 +98,8 @@ with `tools/extract_assets.py`. The stud images' ids are in `build_place.py`.
 ## Biomes
 
 `BiomeConfig.luau` holds every biome's colours, models, spacing, landmark and sky.
-`BiomeBuilder.luau` builds them from it when the server starts, except the Meadow, which
-`MeadowBuilder.luau` builds and `MeadowLife.luau` brings to life. Small scenery is
+Each biome has a builder on the server (`ForestBuilder.luau`) and a script that moves its
+scenery on each player's screen (`ForestLife.luau`). Small scenery is
 stored in chunks in `ReplicatedStorage.YeetScenery`; `BiomeView.luau` shows only the
 chunks near each player's camera and blends the light and sky between biomes.
 

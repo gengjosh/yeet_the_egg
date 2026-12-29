@@ -140,6 +140,16 @@ local function placeModel(parent: Instance, style: Style, name: string, at: CFra
 	return parts
 end
 
+-- Any sculpted model by its full name, such as "CyberTundraPine", with parts
+-- recoloured by name: { Needles = Color3 }.
+local function placeNamed(parent: Instance, name: string, at: CFrame, scale: number, colors: { [string]: Color3 }?): { BasePart }
+	local parts = placeModel(parent, { Models = "" } :: any, name, at, scale)
+	for _, p in parts do
+		p.Color = colors and colors[p.Name] or p.Color
+	end
+	return parts
+end
+
 -- Animator moves these on each client. `seed` keeps parts of one thing together.
 local function animate(p: BasePart, motion: string, seed: number, hinge: Vector3?, spin: Vector3?)
 	p:SetAttribute("Motion", motion)
@@ -308,7 +318,7 @@ end
 
 -- Where two biomes meet: mixed bricks across the lane, and broken courses of
 -- both colours up the walls.
-local function buildSeam(ground: Instance, chunkAt: Chunks, before: Style, style: Style, x: number)
+local function buildSeam(ground: Instance, before: Style, style: Style, x: number)
 	local tile = Config.SeamTile
 	for _, row in gridCells(-WALL_Z, WALL_Z, tile) do
 		for column = -2, 1 do
@@ -321,11 +331,6 @@ local function buildSeam(ground: Instance, chunkAt: Chunks, before: Style, style
 		end
 	end
 	for _, side in { -1, 1 } do
-		-- One face of the model for both walls: turning it would swap the biomes.
-		placeModel(chunkAt(x), style, "Gate", CFrame.new(x, LANE_Y, side * (WALL_Z - 3)), 1.3)
-		for step = 0, Config.TerraceSteps do
-			placeModel(chunkAt(x), style, "Gate", CFrame.new(x, terraceY(step), side * (WALL_Z + step * Config.TerraceDepth + 3)), 1.3)
-		end
 		-- Interlocking bricks on the wall itself
 		local rows = 6
 		local height = Config.WallHeight / rows
@@ -389,7 +394,7 @@ function BiomeBuilder.build(parent: Instance, scenery: Instance, biomeIndex: num
 	checkerboard(ground, laneStart, x1, WALL_Z, LANE_Y, style, style.Tile)
 	solid(ground, "Floor", Vector3.new(laneStart, LANE_Y - 4, -WALL_Z - 1), Vector3.new(x1, LANE_Y, WALL_Z + 1))
 	if biomeIndex > 1 then
-		buildSeam(ground, chunkAt, Config.getStyle(biomeIndex - 1), style, x0)
+		buildSeam(ground, Config.getStyle(biomeIndex - 1), style, x0)
 	end
 
 	local clear: { Vector3 } = {}
@@ -444,5 +449,7 @@ BiomeBuilder.brick, BiomeBuilder.box, BiomeBuilder.solid, BiomeBuilder.persisten
 BiomeBuilder.zRange, BiomeBuilder.gridCells, BiomeBuilder.checkerboard = zRange, gridCells, checkerboard
 BiomeBuilder.placeModel, BiomeBuilder.animate, BiomeBuilder.breathe = placeModel, animate, breathe
 BiomeBuilder.chunkMaker, BiomeBuilder.buildSeam = chunkMaker, buildSeam
+BiomeBuilder.placeNamed, BiomeBuilder.terraceY = placeNamed, terraceY
+BiomeBuilder.buildCliff, BiomeBuilder.buildTerraces = buildCliff, buildTerraces
 
 return BiomeBuilder

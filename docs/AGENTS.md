@@ -22,7 +22,12 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 | 7 | Shop stall and launch stations | `ServerScriptService/ShopBuilder.luau`, `StationBuilder.luau` | `YeetMap.Shop`, `YeetMap.Station` |
 | 8 | Slingshot shop panel | `StarterPlayerScripts/UISlingshots.luau` | - |
 | 9 | Meadow | `ServerScriptService/MeadowBuilder.luau`, `StarterPlayerScripts/MeadowLife.luau` | `YeetMap.Biome1_Meadow` |
-| Lead | Everything else | GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub`, other biomes |
+| 10 | Forest | `ServerScriptService/ForestBuilder.luau`, `StarterPlayerScripts/ForestLife.luau` | `YeetMap.Biome2_Forest` |
+| 11 | Savanna | `ServerScriptService/SavannaBuilder.luau`, `StarterPlayerScripts/SavannaLife.luau` | `YeetMap.Biome3_Savanna` |
+| 12 | Snow | `ServerScriptService/SnowBuilder.luau`, `StarterPlayerScripts/SnowLife.luau` | `YeetMap.Biome4_Snow` |
+| 13 | Rainbow | `ServerScriptService/RainbowBuilder.luau`, `StarterPlayerScripts/RainbowLife.luau` | `YeetMap.Biome5_Rainbow` |
+| 14 | Cosmic | `ServerScriptService/CosmicBuilder.luau`, `StarterPlayerScripts/CosmicLife.luau` | `YeetMap.Biome6_Cosmic` |
+| Lead | Everything else | GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, LifeKit, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub` |
 
 ## Style
 Original designs only. The reference pictures are for style, layout and pacing: never copy their characters, logos, names or UI art.
@@ -46,12 +51,41 @@ Phones matter. Scenery Parts: Anchored, CanCollide/CanTouch/CanQuery false, Cast
 - Eggs and cameras fly inside |z| < 62, y < 90 over the lane. Nothing solid or visible goes in that box, except a bridge deck whose underside is y >= 95 with pillars outside |z| 64. Moving things never collide.
 - StreamingEnabled is on. What a player must always see goes in a Persistent model (`MapKit.persistentModel`, `BiomeBuilder.persistent`). Small biome scenery goes in chunks (`BiomeBuilder.chunkMaker`), which BiomeView shows near the camera. Client scripts find map things by CollectionService tag, and must cope with them arriving late or leaving.
 
-Helpers: `MapKit` (part, deco, drum, orb, bar, billboard, signText...), `BiomeBuilder` (brick, box, solid, zRange, gridCells, checkerboard, placeModel, animate, breathe...). Animator already moves things tagged by `BiomeBuilder.animate(part, "Bob"|"Spin", seed, hinge?, spin?)`.
+Helpers: `BiomeBuilder` also has placeNamed, terraceY, buildCliff, buildTerraces. `MapKit` (part, deco, drum, orb, bar, billboard, signText...), `BiomeBuilder` (brick, box, solid, zRange, gridCells, checkerboard, placeModel, animate, breathe...). Animator already moves things tagged by `BiomeBuilder.animate(part, "Bob"|"Spin", seed, hinge?, spin?)`.
+
+## Biomes (jobs 9-14)
+| Index | Name | Lane, studs X | Length | Checker tile |
+|---|---|---|---|---|
+| 1 | Meadow (done, the quality bar) | -30..125 | 155 | 10 |
+| 2 | Forest | 125..500 | 375 | 15 |
+| 3 | Savanna | 500..1250 | 750 | 25 |
+| 4 | Snow | 1250..2250 | 1000 | 25 |
+| 5 | Rainbow | 2250..3500 | 1250 | 25 |
+| 6 | Cosmic | 3500..5000 | 1500 | 25 |
+
+**Builder.** `XBuilder.build(map, scenery): Folder` returns the folder `Biome{index}_{Name}` parented to `map`. MapBuilder parents the distance signs to it. Read positions from GameConfig and BiomeConfig, don't type them in. `MeadowBuilder` is the example to learn from; copy small helpers from it into your own file instead of requiring it. Its look is the bar, its layout is not: every biome needs its own silhouette, so don't hand in a recoloured Meadow.
+
+**What each biome has**
+- The ground: `checkerboard(ground, x0, x1, WALL_Z, LANE_Y, style, style.Tile)` and an invisible `solid` floor, in a persistent model. `buildSeam(ground, Config.getStyle(index - 1), style, x0)` mixes the bricks where your biome begins; the next biome does its own. In the first 40 studs a gateway of your own design on both sides of the lane marks the start.
+- Walls at |z| 75 and hills behind them, closed: no gaps, no view under or behind the map from the lane at any height up to 90. In the first and last 15 studs keep the standard profile, so neighbours join: wall top `terraceY(0)` = 29, then four steps of 10 up and 14 deep to `terraceY(4)` = 69, hill to |z| 340. In between, shape it freely. The hills are `solid`; props are not.
+- Three layers each side. Near: things against the wall and on its top. Middle: landmarks on the terraces, each clearly different and spread along the length. Far: big, simple, paler silhouettes.
+- One big moving feature, and several small moving things.
+- The biome is long and the egg flies through at up to 400 studs a second, but it can also land anywhere and be filmed from the lane for ten seconds. So: big readable shapes, a new sight at least every 250 studs, and no bare stretch longer than 60 studs.
+
+**Budgets.** Per biome: at most 2,200 parts in persistent models (ground, terrain, landmarks, the big feature), and at most 260 parts and 12,000 triangles per 125-stud chunk (`chunkMaker`, everything small). The big feature: at most 10,000 triangles per landmark. A sculpted model part is one part of 300-1,500 triangles. At most 90 moving parts near the camera at once.
+
+**Sculpted models you may reuse** with `placeNamed(parent, fullName, cframe, scale, { PartName = Color3 }?)`; they stand on y = 0 and face -Z:
+MeadowOak, MeadowTower, MeadowLean (Trunk, LeavesLow, Leaves, LeavesTop), MeadowBush (LeavesLow, LeavesTop), MeadowRock (RockLow, Rock), MeadowFlower (Stems, Petals, Hearts), MeadowFence (Posts, Rails), MeadowCaveArch (ArchLow, Arch), MeadowWallDrip (DripLow, Drip); LavaCanyonFlatTree (Trunk, CanopyLow, Canopy), LavaCanyonHoodoo and LavaCanyonSpike (RockLow, Rock, RockTop), LavaCanyonRock (RockLow, Rock), LavaCanyonBones (Bone, BoneLow), LavaCanyonWallDrip (Drip, DripLow), LavaCanyonCaveArch (ArchLow, Arch, ArchKey); CyberTundraPine (Trunk, NeedlesLow, Needles, Snow), CyberTundraIceSpire (IceDeep, Ice, IceLight, Snow), CyberTundraCrystal (IceDeep, IceLight, Snow), CyberTundraSnowRock (RockLow, Rock, Snow), CyberTundraDrift (SnowShade, Snow), CyberTundraFrozenFall (RockLow, Rock, Snow, IceDeep, Ice, IceLight), CyberTundraWallDrip (SnowShade, Snow, Ice), CyberTundraCaveArch (IceDeep, Ice, IceLight, Snow); GlitchVoidCrystalTree (TrunkLow, Trunk, Crown, Glow), GlitchVoidCrystal (Base, Shell, Glow), GlitchVoidFloatRock (Base, FloatRock, FloatTop, FloatGlow), GlitchVoidPlanet (CrustLow, Crust, CrustTop, Magma, Ring), GlitchVoidShard (StoneLow, Stone, Glow), GlitchVoidWallDrip (DripLow, Drip). WallDrip models are about 10 wide with a flat top at y 14 (CyberTundra: y 0). Your landmarks and your main plants should still be your own.
+
+**Life.** Tag moving parts `"{Name}Mover"` with `CollectionService:AddTag` and describe them with attributes (`Motion`, `Seed`, your own). A thing of several parts is welded to one anchored root, which alone is tagged. In `XLife.start()` call `LifeKit.run(tag, minX, maxX, reach, pose)` once; `pose(mover, now, calm) -> CFrame` must follow from `now` alone and allocate no tables. `mover.Data` holds the attributes. Set `Always = true` on things that travel further than `reach`. Movers in chunks arrive and leave all the time: LifeKit copes. Read LifeKit first. Nothing that moves may enter the camera box (|z| < 62 and y < 90) or hang lower than y 95 over the lane, at any moment, and nothing moving is solid.
+For colour changes or anything else, keep to a few parts and at most 10 updates a second.
+
+**Streaming.** Persistent models only for what the skyline needs. Chunks are shown within 750 studs of the camera.
 
 ## Contracts
 
 **Launch** (server to every client; all of it is decided before the animation, clients only play it):
-`{ UserId, Origin: Vector3, Trail, Slingshot: id, Grade, Charge 0..1, First, Total, Bounced, FlightTime, FirstThrow: bool, NewBest: bool, Biome: 1..5, Pet: { Uid, Name, Tier, Mutation, Size, OneIn }, Stages: { { Label, OneIn, Scale } }, Income: $/s, Luck = { Base, Die, Total } }`. Distances are metres; divide by `GameConfig.MetersPerStud`.
+`{ UserId, Origin: Vector3, Trail, Slingshot: id, Grade, Charge 0..1, First, Total, Bounced, FlightTime, FirstThrow: bool, NewBest: bool, Biome: 1..6, Pet: { Uid, Name, Tier, Mutation, Size, OneIn }, Stages: { { Label, OneIn, Scale } }, Income: $/s, Luck = { Base, Die, Total } }`. Distances are metres; divide by `GameConfig.MetersPerStud`.
 - `Luck.Die` is the die result (1, 2, 3, 5, 10, 25). `Stages[1]` is the egg as it lands; each later stage is one growth step (labels BIG, LARGE, HUGE, TITANIC) with its true odds and the egg's scale. Not every egg gets far: 1 to 5 stages. `Pet.OneIn` is the final odds. Never show a number that isn't in here.
 - Our own client fires `Remotes.RevealDone` when the show is over (Flight.play does it). The server then puts the creature in the player's hands at X -66 and restores control. It finishes by itself after 45 s, so the show must be shorter than that even if the player never clicks (auto-continue after 20 s).
 
