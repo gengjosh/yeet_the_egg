@@ -1,5 +1,6 @@
 --!strict
--- Animator: brings pets and the map to life on each client.
+-- Animator: brings pets and the map to life on each client. It is the only file
+-- that moves a creature's joints; PenLife decides where the ones in a pen walk.
 -- Pets are welded models (see PetFactory). This swings each part around its
 -- "Pivot" attribute (in the space of the part it is welded to), so part-built
 -- and Blender-built pets animate the same way. Pivots are in natural studs and
@@ -15,6 +16,8 @@ local Animator = {}
 
 -- Called when a new giant slams down: where its feet are, and how tall it is.
 Animator.onGiantLanded = nil :: ((position: Vector3, height: number) -> ())?
+-- PenLife's step. Runs first in every frame, so bodies and legs always agree.
+Animator.before = nil :: ((now: number, view: CFrame, frame: number, calm: boolean) -> ())?
 
 local PET_RANGE = 170
 local NEAR_RANGE = 70 -- pets past this update every other frame
@@ -23,13 +26,32 @@ local MAP_RANGE = 700
 local POP_TIME = 0.7
 local POP_STEP = 1 / 30 -- rescaling a whole model is too costly for every frame
 local POP_FRESH = 8 -- seconds after the server placed it that a giant still pops
+local TAU = math.pi * 2
+local HOP_GROUND = 0.4 -- share of each hop spent on the ground
 
-type Joint = { Weld: Weld, Base: CFrame, Pivot: Vector3, Name: string }
+-- Kind is what the part is: Body, Head, Ear, Wing, Foot, Leg, Tail, Halo, or
+-- Rooted (held by the root, so it has to be told to ride along with the body).
+-- C0 is always To * turn * From. Side is -1 left, 1 right. The rest is for legs:
+-- Beat, when in the step it lands (0 or 0.5); Length, from hip to ground.
+type Joint = { Weld: Weld, Base: CFrame, To: CFrame, From: CFrame, Kind: string, Side: number, Beat: number, Length: number, Front: boolean, OnRoot: boolean }
 -- A giant growing to full size. Home is where the server put its root.
 type Pop = { Start: number, Next: number, Home: CFrame, Set: CFrame, FullScale: number }
-type Pet = {
+-- How a creature in a pen moves right now. PenLife writes it, animateWalk reads it.
+export type Walk = {
+	Gait: string, -- "Hop", "Waddle", "Walk" or "Hover"
+	Frame: number, -- the frame it was last updated in: only then are the joints moved
+	Phase: number, -- 0 to 1 through one full step, tied to the distance moved
+	Go: number, -- 0 standing, 1 walking
+	Step: number, -- 0 to 1, how high the feet lift: also when only turning
+	Stride: number, -- studs per full step
+	Stance: number, -- share of the step a foot stays on the ground
+	Turn: number, -- -1 to 1, how hard it is turning
+	Still: boolean, -- the legs are already at rest, so leave them alone
+}
+export type Pet = {
 	Root: BasePart, Joints: { Joint }, Scale: number, Height: number, Feet: number, Rank: number, Seed: number, Born: number,
-	NextTrick: number, TrickAt: number, Glitchy: boolean, Giant: boolean, Pop: Pop?, BodyBase: CFrame,
+	NextTrick: number, TrickAt: number, Glitchy: boolean, Giant: boolean, Pop: Pop?, BodyBase: CFrame, BodyBack: CFrame,
+	Legs: number, Length: number, Walk: Walk?,
 }
 
 local pets: { [Model]: Pet | false } = {}
@@ -37,7 +59,13 @@ local startedAt = os.clock()
 local calm = false -- refreshed while running; see VFX.calm
 
 -- Only these parts move by themselves; the rest ride along with their parent.
-local MOVING = { Body = true, Head = true, EarL = true, EarR = true, WingL = true, WingR = true, FootL = true, FootR = true, Tail = true, Halo = true }
+local MOVING: { [string]: { any } } = {
+	Body = { "Body", 0 }, Head = { "Head", 0 }, Tail = { "Tail", 0 }, Halo = { "Halo", 0 },
+	EarL = { "Ear", -1 }, EarR = { "Ear", 1 }, WingL = { "Wing", -1 }, WingR = { "Wing", 1 },
+	-- Two legs take turns; four move in diagonal pairs.
+	FootL = { "Foot", -1, 0 }, FootR = { "Foot", 1, 0.5 },
+	LegFL = { "Leg", -1, 0, true }, LegBR = { "Leg", 1, 0 }, LegFR = { "Leg", 1, 0.5, true }, LegBL = { "Leg", -1, 0.5 },
+}
 
 -- Rest poses, remembered so re-tagged pets and map pieces never start from a
 -- half-animated position.
@@ -46,6 +74,63 @@ local function getRest(item: Instance, current: CFrame): CFrame
 	local rest = restPose[item] or current
 	restPose[item] = rest
 	return rest
+end
+
+local function newJoint(weld: Weld, pivot: Vector3, kind: string, side: number): Joint
+	local base = getRest(weld, weld.C0)
+	return {
+		Weld = weld, Base = base, To = CFrame.new(pivot), From = CFrame.new(-pivot) * base, Kind = kind, Side = side,
+		Beat = 0, Length = 0, Front = false, OnRoot = false,
+	}
+end
+
+-- The part-built mythics have legs made of several loose parts called "Leg",
+-- held by the root. Sorts them into two or four legs, each with a hip.
+local function sortLegs(welds: { Weld }, height: number, feet: number): { Joint }
+	local joints: { Joint } = {}
+	for _, side in { -1, 1 } do
+		local mine: { Weld } = {}
+		local top = -math.huge
+		for _, weld in welds do
+			local at = getRest(weld, weld.C0).Position
+			if at.X * side > 0 then
+				table.insert(mine, weld)
+				top = math.max(top, at.Y)
+			end
+		end
+		-- The highest parts are the thighs: one on each side, or a front and a back one.
+		local front, back = math.huge, -math.huge
+		for _, weld in mine do
+			local at = getRest(weld, weld.C0).Position
+			if at.Y > top - height * 0.08 then
+				front, back = math.min(front, at.Z), math.max(back, at.Z)
+			end
+		end
+		local four = back - front > height * 0.12
+		for _, isFront in if four then { true, false } else { true } do
+			local hip: Vector3? = nil
+			local group: { Weld } = {}
+			for _, weld in mine do
+				local at = getRest(weld, weld.C0).Position
+				if not four or (math.abs(at.Z - front) < math.abs(at.Z - back)) == isFront then
+					table.insert(group, weld)
+					local size = (weld.Part1 :: BasePart).Size
+					local tip = Vector3.new(at.X, at.Y + math.max(size.X, size.Y, size.Z) * 0.4, at.Z)
+					if not hip or tip.Y > hip.Y then
+						hip = tip
+					end
+				end
+			end
+			for _, weld in group do
+				local joint = newJoint(weld, hip :: Vector3, "Leg", side)
+				joint.Beat = if (side < 0) == isFront then 0 else 0.5
+				joint.Length = (hip :: Vector3).Y + feet
+				joint.Front, joint.OnRoot = four and isFront, true
+				table.insert(joints, joint)
+			end
+		end
+	end
+	return joints
 end
 
 -- Returns nil until every part of the model has replicated.
@@ -57,50 +142,163 @@ local function bind(model: Model): Pet?
 	end
 	local scale: number = model:GetAttribute("Scale") or 1
 	local height: number = model:GetAttribute("Height") or 4
+	local feet: number = model:GetAttribute("Feet") or 0
 	local giant = model:GetAttribute("Giant") == true
 	local joints: { Joint } = {}
+	local loose: { Weld } = {}
 	local found, bodyBase = 0, CFrame.identity
 	for _, item in model:GetDescendants() do
 		if item:IsA("Weld") and item.Name == "Joint" and item.Part1 then
 			found += 1
 			-- A wing made of several meshes: every piece swings like the main one.
 			local name = item.Part1:GetAttribute("Joint") or item.Part1.Name
-			-- Legs held by the root stay put on a giant. On a small pet they
-			-- have to hop and flip along with the body.
+			local moves = MOVING[name]
 			if item.Part0 == root and name ~= "Body" then
 				if not giant then
-					table.insert(joints, { Weld = item, Base = getRest(item, item.C0), Pivot = Vector3.zero, Name = "Rooted" })
+					-- On a small pet these have to hop and flip along with the body.
+					table.insert(joints, newJoint(item, Vector3.zero, "Rooted", 0))
+				elseif name == "Leg" then
+					table.insert(loose, item)
 				end
-			elseif MOVING[name] then
-				if name == "Body" then
-					bodyBase = getRest(item, item.C0)
-				end
+			elseif moves then
 				local pivot: Vector3 = item:GetAttribute("Pivot") or Vector3.zero
-				table.insert(joints, { Weld = item, Base = getRest(item, item.C0), Pivot = pivot * scale, Name = name })
+				local joint = newJoint(item, pivot * scale, moves[1], moves[2])
+				joint.Beat, joint.Front = moves[3] or 0, moves[4] == true
+				if name == "Body" then
+					bodyBase = joint.Base
+				end
+				table.insert(joints, joint)
 			end
 		end
 	end
 	if found < total then
 		return nil
 	end
+	for _, joint in sortLegs(loose, height, feet) do
+		table.insert(joints, joint)
+	end
+	local legs, length = 0, 0
+	for _, joint in joints do
+		if joint.Kind == "Leg" or joint.Kind == "Foot" then
+			if not joint.OnRoot then
+				joint.Length = (bodyBase * joint.To.Position).Y + feet
+			end
+			-- Never next to nothing: the angle of a step is divided by it.
+			joint.Length = math.max(joint.Length, height * 0.08)
+			legs += 1
+			length = math.max(length, joint.Length)
+		end
+	end
 	local now = os.clock()
 	return {
 		-- Scale sizes the hops here. Custom looks are drawn larger, so go by height.
-		Root = root, Joints = joints, Scale = math.max(scale, height / 6), Height = height, Feet = model:GetAttribute("Feet") or 0, Rank = model:GetAttribute("Rank") or 1,
+		Root = root, Joints = joints, Scale = math.max(scale, height / 6), Height = height, Feet = feet, Rank = model:GetAttribute("Rank") or 1,
 		Seed = math.random() * 10, Born = now, NextTrick = now + 2 + math.random() * 5, TrickAt = -10,
-		Glitchy = model:GetAttribute("Mutation") == "Glitch", Giant = giant, Pop = nil, BodyBase = bodyBase,
+		Glitchy = model:GetAttribute("Mutation") == "Glitch", Giant = giant, Pop = nil, BodyBase = bodyBase, BodyBack = bodyBase:Inverse(),
+		Legs = legs, Length = length, Walk = nil,
 	}
 end
 
 local function swing(joint: Joint, rotation: CFrame)
-	joint.Weld.C0 = CFrame.new(joint.Pivot) * rotation * CFrame.new(-joint.Pivot) * joint.Base
+	joint.Weld.C0 = joint.To * rotation * joint.From
 end
 
+-- POSES: one-offs on top of whatever the creature is doing. ----------------------
+type Pose = { Kind: string, Start: number, Seconds: number }
+local poses: { [Model]: Pose } = setmetatable({}, { __mode = "k" }) :: any
+local KINDS = { Land = true, Signature = true, Look = true, Nibble = true, Joy = true, Shake = true }
+
+-- What the pose adds in this frame; all 0 without one. Lift is in studs, the
+-- rest in radians. Rear tips a giant up on its hind legs, Open spreads wings
+-- and ears. Kept in locals, so no frame makes a table.
+local pLift, pSpin, pPitch, pRoll, pHeadUp, pHeadTurn, pOpen, pRear = 0, 0, 0, 0, 0, 0, 0, 0
+local posing = false
+
+local function smooth(s: number): number
+	s = math.clamp(s, 0, 1)
+	return s * s * (3 - 2 * s)
+end
+
+local function readPose(model: Model, pet: Pet, now: number)
+	pLift, pSpin, pPitch, pRoll, pHeadUp, pHeadTurn, pOpen, pRear = 0, 0, 0, 0, 0, 0, 0, 0
+	local pose = poses[model]
+	posing = pose ~= nil
+	if not pose then
+		return
+	end
+	local age = now - pose.Start
+	local s = age / pose.Seconds
+	if s >= 1 then
+		poses[model] = nil
+		posing = false
+		return
+	end
+	local kind, height = pose.Kind, pet.Height
+	local ends = smooth(s * 6) * smooth((1 - s) * 5) -- eases in and out
+	local amount = if calm then 0.4 else 1
+	if kind == "Land" then
+		-- Down hard, a bounce up, then still.
+		local left = math.exp(-5 * s) * (1 - s)
+		pLift = -height * 0.15 * left * math.cos(s * 13)
+		pHeadUp = -0.5 * left * math.cos(s * 13 - 0.6)
+		pOpen = 0.9 * left
+	elseif kind == "Signature" and pet.Giant then
+		pRear = 0.34 * ends * (if calm then 0.6 else 1)
+		pHeadUp = ends * 0.45 + math.sin(age * 26) * 0.025 * ends * amount
+		pHeadTurn = math.sin(age * 2.4) * 0.18 * ends
+		pOpen = ends * (0.85 + math.sin(age * 9) * 0.15 * amount)
+	elseif kind == "Signature" then
+		local air = math.clamp((s - 0.16) / 0.42, 0, 1)
+		local crouch = math.sin(math.clamp(s / 0.16, 0, 1) * math.pi) + math.sin(math.clamp((s - 0.58) / 0.14, 0, 1) * math.pi)
+		pLift = (4 * air * (1 - air) * 0.55 * amount - 0.12 * crouch) * height
+		pSpin = if calm then 0 else smooth(air) * TAU
+		pOpen = smooth(s * 5) * smooth((1 - s) * 5)
+		local shout = smooth((s - 0.6) * 9) * smooth((1 - s) * 7)
+		pHeadUp = 0.6 * shout + math.sin(age * 34) * 0.05 * shout * amount
+		pPitch = 0.14 * shout
+	elseif kind == "Look" then
+		pHeadTurn = math.sin(s * TAU) * 0.75 * ends
+		pHeadUp = 0.12 * ends
+	elseif kind == "Nibble" then
+		pHeadUp = (-0.6 + math.max(math.sin(age * 11), 0) * 0.22) * ends
+		pPitch = -0.12 * ends
+	elseif kind == "Joy" then
+		pLift = math.abs(math.sin(s * TAU)) * height * 0.22 * amount
+		pOpen = math.abs(math.sin(age * 12)) * 0.7 * ends
+		pHeadUp = 0.2 * ends
+	elseif kind == "Shake" then
+		pRoll = math.sin(age * 32) * 0.09 * ends * amount
+		pHeadTurn = math.sin(age * 32 - 0.8) * 0.22 * ends * amount
+		pOpen = 0.35 * ends
+	end
+end
+
+-- A one-off on top of the idle or the walk: "Land", "Signature" or "Look", and
+-- for creatures in a pen also "Nibble", "Joy" and "Shake".
+function Animator.pose(model: any, kind: string, seconds: number?)
+	if typeof(model) ~= "Instance" or not model:IsA("Model") or not model:HasTag("Pet") or not KINDS[kind] then
+		return
+	end
+	local length = if type(seconds) == "number" and seconds > 0 then seconds else 1
+	poses[model] = { Kind = kind, Start = os.clock(), Seconds = length }
+end
+
+-- The creature's record once it is complete and not busy growing, or nil. PenLife
+-- calls this to take it over: from then on only its Walk moves it.
+function Animator.get(model: Model): Pet?
+	local pet = pets[model]
+	return if pet and not pet.Pop then pet else nil
+end
+
+-- IDLE: small ones that are not in a pen, such as one that just hatched. -----------
 local function animatePet(pet: Pet, now: number)
 	local t = now + pet.Seed
 	local s = pet.Scale
 	local hop = math.abs(math.sin(t * 3.4))
 	local lift, spin, tilt = hop * 0.55 * s, 0, math.sin(t * 3.4) * 0.09
+	if posing then
+		lift, tilt, hop = 0, 0, 0 -- the pose does the jumping
+	end
 
 	-- Drops in with a twirl when it first appears.
 	local age = now - pet.Born
@@ -110,7 +308,10 @@ local function animatePet(pet: Pet, now: number)
 		spin += left * left * math.pi * 2
 	end
 	-- Every few seconds: a backflip, bigger for rarer pets.
-	if now >= pet.NextTrick then
+	if posing then
+		pet.NextTrick = math.max(pet.NextTrick, now + 1.5)
+		pet.TrickAt = -10
+	elseif now >= pet.NextTrick then
 		pet.TrickAt = now
 		pet.NextTrick = now + 4 + math.random() * 5
 		if pet.Rank >= 4 then
@@ -129,66 +330,205 @@ local function animatePet(pet: Pet, now: number)
 		jerk = Vector3.new(math.noise(t * 40, 1), math.noise(t * 40, 2), math.noise(t * 40, 3)) * 1.6 * s
 	end
 
-	local body = CFrame.new(jerk + Vector3.new(0, lift, 0)) * CFrame.Angles(flip, spin, tilt)
+	local body = CFrame.new(jerk + Vector3.new(0, lift + pLift, 0)) * CFrame.Angles(flip + pPitch, spin + pSpin, tilt + pRoll)
 	for _, joint in pet.Joints do
-		local name = joint.Name
-		if name == "Body" then
+		local kind, side = joint.Kind, joint.Side
+		if kind == "Body" then
 			joint.Weld.C0 = joint.Base * body
-		elseif name == "Rooted" then
-			joint.Weld.C0 = pet.BodyBase * body * pet.BodyBase:Inverse() * joint.Base
-		elseif name == "Head" then
-			swing(joint, CFrame.Angles(math.sin(t * 3.4 + 0.8) * 0.12, math.sin(t * 0.9) * 0.35, 0))
-		elseif name == "EarL" or name == "EarR" then
-			local side = if name == "EarL" then -1 else 1
-			swing(joint, CFrame.Angles(math.sin(t * 6.8 - 0.9) * 0.22, 0, side * hop * -0.25))
-		elseif name == "WingL" or name == "WingR" then
-			local side = if name == "WingL" then -1 else 1
-			local flap = math.sin(t * (if trick < 1 then 24 else 9)) * 0.6
-			swing(joint, CFrame.Angles(0, 0, side * flap))
-		elseif name == "FootL" or name == "FootR" then
-			local side = if name == "FootL" then -1 else 1
-			swing(joint, CFrame.Angles(side * math.sin(t * 6.8) * 0.4, 0, 0))
-		elseif name == "Tail" then
+		elseif kind == "Rooted" then
+			joint.Weld.C0 = pet.BodyBase * body * pet.BodyBack * joint.Base
+		elseif kind == "Head" then
+			swing(joint, CFrame.Angles(math.sin(t * 3.4 + 0.8) * 0.12 + pHeadUp, math.sin(t * 0.9) * 0.35 + pHeadTurn, 0))
+		elseif kind == "Ear" then
+			swing(joint, CFrame.Angles(math.sin(t * 6.8 - 0.9) * 0.22, 0, side * (hop * -0.25 - pOpen * 0.5)))
+		elseif kind == "Wing" then
+			local flap = math.sin(t * (if trick < 1 then 24 else 9)) * 0.6 * (1 - pOpen * 0.7)
+			swing(joint, CFrame.Angles(0, 0, side * (flap + pOpen)))
+		elseif kind == "Foot" or kind == "Leg" then
+			swing(joint, CFrame.Angles((if joint.Beat == 0 then -1 else 1) * math.sin(t * 6.8) * (if posing then 0.1 else 0.4), 0, 0))
+		elseif kind == "Tail" then
 			swing(joint, CFrame.Angles(0, math.sin(t * 8) * 0.5, 0))
-		elseif name == "Halo" then
+		elseif kind == "Halo" then
 			swing(joint, CFrame.Angles(0, t * 1.8, 0))
 		end
 	end
 end
 
--- GIANTS: slow and heavy. No hops, no flips, feet planted.
+-- Tips a body of this height back over its hind feet, nose up.
+local function rearUp(pet: Pet): CFrame
+	local hind = Vector3.new(0, -pet.Height * 0.3, pet.Height * 0.16)
+	return CFrame.new(hind) * CFrame.Angles(pRear, 0, 0) * CFrame.new(-hind)
+end
+
+-- GIANTS standing still: slow and heavy. No hops, no flips, feet planted.
 local function animateGiant(pet: Pet, now: number)
 	local t = now + pet.Seed
 	local amount = if calm then 0.35 else 1
 	local breath = math.sin(t * 1.57) -- 0.25 Hz
-	local body = CFrame.new(0, breath * pet.Height * 0.006 * amount, 0) * CFrame.Angles(math.sin(t * 1.57 - 0.7) * 0.012 * amount, 0, 0)
+	local body = CFrame.new(0, breath * pet.Height * 0.006 * amount + pLift, 0) * CFrame.Angles(math.sin(t * 1.57 - 0.7) * 0.012 * amount + pPitch, pSpin, pRoll)
+	if pRear > 0 then
+		body = rearUp(pet) * body
+	end
 	local planted = body:Inverse()
-	local head = CFrame.Angles(math.sin(t * 1.57 - 1.1) * 0.04 * amount, math.sin(t * 0.5) * 0.16 * amount, math.sin(t * 0.37) * 0.03 * amount)
+	local head = CFrame.Angles(math.sin(t * 1.57 - 1.1) * 0.04 * amount + pHeadUp, math.sin(t * 0.5) * 0.16 * amount + pHeadTurn, math.sin(t * 0.37) * 0.03 * amount)
 	local ear = math.sin(t * 1.9) * 0.07 * amount
-	local flap = math.sin(t * 2.2) * 0.35 * amount -- 20 degrees at 0.35 Hz
+	local flap = math.sin(t * 2.2) * 0.35 * amount * (1 - pOpen * 0.7) -- 20 degrees at 0.35 Hz
 	local tail = CFrame.Angles(math.sin(t * 0.8) * 0.04 * amount, math.sin(t * 1.1) * 0.16 * amount, 0)
 	local orbit = CFrame.Angles(0, t * 0.3 * amount, 0)
 
 	for _, joint in pet.Joints do
-		local name = joint.Name
-		if name == "Body" then
+		local kind = joint.Kind
+		if kind == "Body" then
 			joint.Weld.C0 = joint.Base * body
-		elseif name == "Head" then
+		elseif kind == "Head" then
 			swing(joint, head)
-		elseif name == "EarL" or name == "EarR" then
-			swing(joint, CFrame.Angles(ear, 0, 0))
-		elseif name == "WingL" then
-			swing(joint, CFrame.Angles(0, 0, -flap))
-		elseif name == "WingR" then
-			swing(joint, CFrame.Angles(0, 0, flap))
-		elseif name == "FootL" or name == "FootR" then
-			joint.Weld.C0 = planted * joint.Base -- cancels the breathing
-		elseif name == "Tail" then
+		elseif kind == "Ear" then
+			swing(joint, CFrame.Angles(ear, 0, joint.Side * pOpen * -0.4))
+		elseif kind == "Wing" then
+			swing(joint, CFrame.Angles(0, 0, joint.Side * (flap + pOpen * 0.75)))
+		elseif kind == "Foot" or kind == "Leg" then
+			if joint.Front and pRear > 0 then
+				-- The front legs come up with the chest, tucked in a little.
+				local lifted = joint.To * CFrame.Angles(pRear * 1.6, 0, 0) * joint.From
+				joint.Weld.C0 = if joint.OnRoot then pet.BodyBase * body * pet.BodyBack * lifted else lifted
+			else
+				joint.Weld.C0 = if joint.OnRoot then joint.Base else planted * joint.Base -- cancels the breathing
+			end
+		elseif kind == "Tail" then
 			swing(joint, tail)
-		elseif name == "Halo" then
+		elseif kind == "Halo" then
 			swing(joint, orbit)
 		end
 	end
+end
+
+-- IN A PEN: standing, walking, hopping or hovering, as PenLife says. ---------------
+local function animateWalk(pet: Pet, walk: Walk, now: number)
+	local t = now + pet.Seed
+	local height, giant, gait = pet.Height, pet.Giant, walk.Gait
+	local amount = if calm then 0.35 else 1
+	local go, phase = walk.Go, walk.Phase
+	local slow = if giant then 1 else 2.2 -- small ones breathe and look round faster
+	local hops, hovers = gait == "Hop", gait == "Hover"
+
+	local lift = math.sin(t * 1.57 * slow) * height * 0.007 * amount + pLift
+	local side, pitch, roll = 0, pPitch, pRoll
+	local nod, flap = 0, math.sin(t * 2.2 * slow) * 0.2 * amount
+	local airborne = false
+	local kick = 0 -- how far the legs swing in the air
+	if hops then
+		if go > 0 and phase >= HOP_GROUND then
+			local a = (phase - HOP_GROUND) / (1 - HOP_GROUND)
+			airborne = true
+			lift += 4 * a * (1 - a) * walk.Stride * 0.42 * go
+			pitch += 0.32 * math.cos(a * math.pi) * go
+			kick = -1.1 * math.cos(a * math.pi) * math.sin(a * math.pi) * go -- back, then ahead to land
+			nod = -0.2 * math.cos(a * math.pi) * go
+			flap = math.sin(now * 26) * 0.5 * go
+		elseif go > 0 then
+			local g = phase / HOP_GROUND
+			lift -= math.sin(g * math.pi) * height * 0.07 * go -- soaks up the landing
+			pitch -= 0.32 * math.cos(g * math.pi) * go
+			nod = 0.2 * math.cos(g * math.pi) * go
+		end
+	elseif hovers then
+		lift += height * (if giant then 0.07 else 0.13) + math.sin(t * 1.9 * (if giant then 0.6 else 1)) * height * 0.025 * amount
+		pitch -= 0.16 * go
+		roll += walk.Turn * 0.14
+		flap = math.sin(t * (if giant then 3.4 else 11) * (1 + go * 0.25)) * 0.55 * (if calm then 0.6 else 1)
+		airborne = true
+		kick = -0.3 - go * 0.2
+	elseif walk.Step > 0 then
+		-- The weight goes over the foot that stands, and drops as each one lands.
+		local over = math.cos((phase - walk.Stance / 2) * TAU) * walk.Step
+		local sway = if gait == "Waddle" then 1 else 0.4
+		roll += over * (if giant then 0.045 else 0.12) * sway
+		side = -over * height * (if giant then 0.016 else 0.022) * sway
+		lift += (math.cos(phase * TAU * 2 - 1.9) - 1) * height * (if giant then 0.009 else 0.014) * walk.Step
+		nod = math.sin(phase * TAU * 2) * 0.05 * walk.Step
+	end
+	-- Drops in with a twirl when it is put down.
+	local spin, age = pSpin, now - pet.Born
+	if age < 0.6 and not giant then
+		local left = 1 - age / 0.6
+		lift += left * left * 7 * pet.Scale
+		spin += left * left * TAU
+		airborne = true
+	end
+	if posing and pLift > height * 0.02 then
+		airborne = true
+	end
+
+	local body = CFrame.new(side, lift, 0) * CFrame.Angles(pitch, spin, roll)
+	if pRear > 0 then
+		body = rearUp(pet) * body
+	end
+	if pet.Glitchy and math.noise(t * 7, 3) > 0.36 and not calm then
+		body += Vector3.new(math.noise(t * 40, 1), math.noise(t * 40, 2), math.noise(t * 40, 3)) * height * 0.12
+	end
+	local planted = body:Inverse()
+	local head = CFrame.Angles(math.sin(t * 1.57 * slow - 1.1) * 0.04 * amount + nod + pHeadUp, math.sin(t * 0.5 * slow) * 0.2 * (1 - go * 0.6) + walk.Turn * 0.3 + pHeadTurn, -roll * 0.6)
+	local earSwing = math.sin(t * 1.9 * slow) * 0.07 * amount + (if hops and airborne then kick * 0.5 else nod)
+	local wing = flap * (1 - pOpen * 0.7) + pOpen * 0.75
+	local tail = CFrame.Angles(math.sin(t * 0.8 * slow) * 0.05 * amount, math.sin(t * 1.3 * slow) * 0.2 * amount * (1 + go * 0.5) - walk.Turn * 0.25, 0)
+	local reach = walk.Stride * walk.Stance / 2 * go -- how far a foot gets in front of its hip
+
+	for _, joint in pet.Joints do
+		local kind = joint.Kind
+		if kind == "Body" then
+			joint.Weld.C0 = joint.Base * body
+		elseif kind == "Foot" or kind == "Leg" then
+			local set: CFrame
+			local free = airborne
+			if joint.Front and pRear > 0 then
+				free = true
+				set = joint.To * CFrame.Angles(pRear * 1.6, 0, 0) * joint.From
+			elseif airborne then
+				set = joint.To * CFrame.Angles(kick, 0, 0) * joint.From
+			elseif walk.Step > 0 and not hops then
+				-- On the ground the foot goes back exactly as fast as the body goes
+				-- forward, so it stays where it is. Then it lifts and swings ahead.
+				local p = (phase - joint.Beat) % 1
+				local ahead, up = 0, 0
+				if p < walk.Stance then
+					ahead = reach * (1 - 2 * p / walk.Stance)
+				else
+					local q = (p - walk.Stance) / (1 - walk.Stance)
+					ahead = -reach * math.cos(q * math.pi)
+					up = math.sin(q * math.pi) * joint.Length * (if giant then 0.22 else 0.3) * walk.Step
+				end
+				-- Long legs swing from the hip. Stubby feet mostly slide forward, or
+				-- their toes would dig in. What the turn leaves over is moved.
+				local length = joint.Length
+				local angle = math.asin(math.clamp(ahead / length, -0.8, 0.8)) * (if kind == "Leg" then 0.9 else 0.45)
+				set = CFrame.new(0, up - length * (1 - math.cos(angle)), length * math.sin(angle) - ahead) * joint.To * CFrame.Angles(angle, 0, 0) * joint.From
+			else
+				set = joint.Base
+			end
+			if joint.OnRoot then
+				if free then
+					joint.Weld.C0 = pet.BodyBase * body * pet.BodyBack * set
+				elseif walk.Step > 0 or not walk.Still or posing then
+					joint.Weld.C0 = set
+				end
+			else
+				joint.Weld.C0 = if free then set else planted * set
+			end
+		elseif kind == "Head" then
+			swing(joint, head)
+		elseif kind == "Wing" then
+			swing(joint, CFrame.Angles(0, 0, joint.Side * wing))
+		elseif kind == "Tail" then
+			swing(joint, tail)
+		elseif kind == "Ear" then
+			swing(joint, CFrame.Angles(earSwing, 0, joint.Side * pOpen * -0.45))
+		elseif kind == "Rooted" then
+			joint.Weld.C0 = pet.BodyBase * body * pet.BodyBack * joint.Base
+		elseif kind == "Halo" then
+			swing(joint, CFrame.Angles(0, t * (if giant then 0.3 else 1.2) * amount, 0))
+		end
+	end
+	walk.Still = walk.Step <= 0 and not posing and not airborne
 end
 
 -- Grows a giant out of the ground. The last step restores exactly what the
@@ -233,6 +573,9 @@ local function updateGiant(model: Model, pet: Pet, now: number, view: CFrame, fr
 		updatePop(model, pet, pet.Pop, now)
 		return
 	end
+	if pet.Walk then
+		return
+	end
 	local offset = pet.Root.Position - view.Position
 	local distance = offset.Magnitude
 	if distance > GIANT_RANGE then
@@ -246,6 +589,7 @@ local function updateGiant(model: Model, pet: Pet, now: number, view: CFrame, fr
 	end
 	local every = if distance > 500 then 4 elseif distance > 250 then 2 else 1
 	if (frame + math.floor(pet.Seed)) % every == 0 then
+		readPose(model, pet, now)
 		animateGiant(pet, now)
 	end
 end
@@ -258,6 +602,7 @@ end
 CollectionService:GetInstanceAddedSignal("Pet"):Connect(track)
 CollectionService:GetInstanceRemovedSignal("Pet"):Connect(function(model)
 	pets[model :: Model] = nil
+	poses[model :: Model] = nil
 end)
 for _, model in CollectionService:GetTagged("Pet") do
 	track(model)
@@ -300,8 +645,12 @@ local function updatePet(model: Model, state: Pet | false, now: number, view: CF
 				end
 				return
 			end
-			-- Skip the fanfare for pets that were already here when we joined.
-			if joined and (bound.Root.Position - view.Position).Magnitude < PET_RANGE then
+			-- Skip the fanfare for pets that were already here when we joined, and for
+			-- those in a pen that only streamed in now.
+			local penned = model:GetAttribute("Pen") ~= nil
+			if penned and not (joined and isFresh(model)) then
+				bound.Born = -10
+			elseif joined and (bound.Root.Position - view.Position).Magnitude < PET_RANGE then
 				local color = GameConfig.Tiers[GameConfig.TierOrder[bound.Rank]].Color
 				VFX.shock(CFrame.new(bound.Root.Position - Vector3.new(0, bound.Feet - 0.2, 0)), color, 7 * bound.Scale, 0.45, 0.9)
 				VFX.streaks(bound.Root.Position, color, 10, 30, 1.4)
@@ -311,6 +660,16 @@ local function updatePet(model: Model, state: Pet | false, now: number, view: CF
 	end
 	if state.Giant then
 		updateGiant(model, state, now, view, frame)
+	end
+	local walk = state.Walk
+	if walk then
+		-- PenLife has already left out what is too far away or off screen.
+		if walk.Frame == frame and not state.Pop then
+			readPose(model, state, now)
+			animateWalk(state, walk, now)
+		end
+		return
+	elseif state.Giant then
 		return
 	end
 	local offset = state.Root.Position - view.Position
@@ -319,18 +678,28 @@ local function updatePet(model: Model, state: Pet | false, now: number, view: CF
 		return -- too far away, or behind the camera
 	end
 	if distance < NEAR_RANGE or (frame + math.floor(state.Seed)) % 2 == 0 then
+		readPose(model, state, now)
 		animatePet(state, now)
 	end
 end
 
 function Animator.start()
 	local frame = 0
+	local parts: { BasePart }, goals: { CFrame } = {}, {} -- reused every frame
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		local view = (workspace.CurrentCamera :: Camera).CFrame
 		frame += 1
 		if frame % 60 == 1 then
 			calm = VFX.calm()
+		end
+		local before = Animator.before
+		if before then
+			local ok, problem = pcall(before, now, view, frame, calm)
+			if not ok then
+				Animator.before = nil -- the creatures stand still; everything else goes on
+				warn("[PenLife] " .. tostring(problem))
+			end
 		end
 		for model, state in pets do
 			local ok, problem = pcall(updatePet, model, state, now, view, frame)
@@ -342,7 +711,8 @@ function Animator.start()
 
 		-- The map moves at half rate; nobody can tell at this speed.
 		if frame % 2 == 0 then
-			local parts: { BasePart }, goals: { CFrame } = {}, {}
+			table.clear(parts)
+			table.clear(goals)
 			for part, mover in movers do
 				if math.abs(mover.Base.X - view.X) < MAP_RANGE then
 					local t = now + mover.Seed

@@ -1,7 +1,8 @@
 --!strict
--- UIPanels: the Shop, Rebirth and Odds panels, and the tabs beside them.
+-- UIPanels: the Shop, Rebirth, Odds and Settings panels, and the tabs beside them.
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -299,6 +300,28 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	plain(rebirth, 20, { Name = "Note", Text = "Resets Cash and Strength. You keep your creatures, trails and slingshots.", Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 4, TextColor3 = rgb(255, 190, 200) }, 3)
 	local rebirthBuy = button(rebirth, { Name = "Buy", Size = UDim2.new(1, 0, 0, 82), LayoutOrder = 5 }, "REBIRTH!", buyColors.Buy)
 	rebirthBuy.Activated:Connect(function() ui.onPurchase("Rebirth") end)
+
+	-- SETTINGS: each is a saved switch. The server answers through the attribute.
+	local settings = panel("Settings", "Settings", rgb(70, 130, 240))
+	local function switch(order: number, attribute: string, title: string, note: string)
+		local item = cardFrame(settings, order, UDim2.new(1, 0, 0, 118), rgb(64, 70, 150), rgb(44, 42, 96))
+		plain(item, 30, { Text = title, Position = UDim2.fromOffset(22, 16), Size = UDim2.new(1, -230, 0, 38), TextXAlignment = LEFT, ZIndex = 2 }, 4)
+		plain(item, 20, { Text = note, TextWrapped = true, TextColor3 = SOFT, Position = UDim2.fromOffset(22, 56), Size = UDim2.new(1, -230, 0, 50), TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
+		local flip, caption = button(item, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.5, 0), Size = UDim2.fromOffset(160, 78), ZIndex = 3 }, "", WHITE)
+		local me = Players.LocalPlayer
+		local function show()
+			local on = me:GetAttribute(attribute) == true
+			caption.Text = if on then "ON" else "OFF"
+			tint(flip, if on then rgb(70, 215, 50) else rgb(128, 122, 156))
+		end
+		show()
+		me:GetAttributeChangedSignal(attribute):Connect(show)
+		flip.Activated:Connect(function()
+			ReplicatedStorage.Remotes.SetSetting:FireServer(attribute, me:GetAttribute(attribute) ~= true)
+		end)
+	end
+	switch(1, "ReduceEffects", "Reduce shake and flashes", "Calmer camera, no bright flashes, fewer particles.")
+	switch(2, "FastReveal", "Fast hatching", "Plays the egg hatch at more than double speed.")
 
 	-- ODDS
 	local odds = panel("Odds", "Your Odds", rgb(165, 85, 255))

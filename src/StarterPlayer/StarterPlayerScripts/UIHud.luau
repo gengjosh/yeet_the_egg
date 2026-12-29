@@ -34,6 +34,14 @@ return function(ui: any, screen: ScreenGui)
 	menuTile("Odds", 3, rgb(255, 146, 24))
 	ui.BackpackTile = menuTile("Backpack", 4, rgb(120, 200, 60))
 
+	-- SETTINGS: a small gear, top right under the leaderboard's corner.
+	local GEAR_HOME = UDim2.new(1, -12, 0, 156)
+	local gear = button(screen, { Name = "Settings", AnchorPoint = Vector2.new(1, 0.5), Position = GEAR_HOME, Size = UDim2.fromOffset(84, 56), ZIndex = 5 }, "", rgb(70, 130, 240))
+	UIIcons.make("Settings", 44, { ZIndex = 4 }, gear:FindFirstChild("Face"))
+	gear.Activated:Connect(function()
+		ui.togglePanel("Settings")
+	end)
+
 	-- STATS (bottom left): an icon and a big coloured number, no box.
 	local stats = make("Frame", { Name = "Stats", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Size = UDim2.fromOffset(300, 150) }, screen)
 	make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, stats)
@@ -219,6 +227,7 @@ return function(ui: any, screen: ScreenGui)
 		local side = UDim2.fromOffset(if away then -460 else 0, 0)
 		TweenService:Create(menu, info, { Position = menuHome + side }):Play()
 		TweenService:Create(stats, info, { Position = statsHome + side }):Play()
+		TweenService:Create(gear, info, { Position = GEAR_HOME - side }):Play()
 		TweenService:Create(xp, info, { Position = XP_HOME + UDim2.fromOffset(0, if away then 120 else 0) }):Play()
 	end
 	local menuScale = make("UIScale", {}, menu)

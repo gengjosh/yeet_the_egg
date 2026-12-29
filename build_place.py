@@ -50,8 +50,10 @@ LIGHTING = """<token name="Technology">3</token><token name="LightingStyle">0</t
 # tools/models/sculpt.py; the ids are what Roblox gave them on upload.
 STUD_COLOR, STUD_NORMAL = "120385720247730", "99779075224486"
 content = lambda name, i: f'<Content name="{name}"><uri>rbxassetid://{i}</uri></Content>'
-STUD = item("MaterialVariant", "Stud", props='<token name="BaseMaterial">272</token>'
-            '<float name="StudsPerTile">2</float>' + content("ColorMapContent", STUD_COLOR) + content("NormalMapContent", STUD_NORMAL))
+# Stud4, Stud8 and Stud16 are the same pattern, larger, for the giant creatures.
+STUD = "".join(item("MaterialVariant", "Stud" + (str(k) if k > 1 else ""), props='<token name="BaseMaterial">272</token>'
+               f'<float name="StudsPerTile">{2 * k}</float>' + content("ColorMapContent", STUD_COLOR) + content("NormalMapContent", STUD_NORMAL))
+               for k in (1, 4, 8, 16))
 
 # Blender models imported in Studio, saved by tools/extract_assets.py.
 ASSETS = HERE / "assets" / "Assets.rbxmx"

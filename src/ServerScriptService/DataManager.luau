@@ -47,7 +47,7 @@ local function newData(): any
 		Backpack = {}, -- creatures not in the pen. The held one stays in here too
 		Held = false, -- Uid of the creature in the player's hands, or false
 		Slingshot = "Wooden", OwnedSlingshots = { "Wooden" },
-		Settings = { FastReveal = false },
+		Settings = { FastReveal = false, ReduceEffects = false },
 		LastSeen = 0,
 	}
 end
@@ -84,13 +84,36 @@ local function migrate(data: any, saved: any)
 	if type(data.Slots) ~= "table" then
 		data.Slots = {}
 	end
-	for index = 1, count do
-		slots[index] = check(data.Slots[index]) or false
-	end
+	-- A pen that holds too many keeps its best earners; the rest go to the
+	-- backpack, even past its limit. Nothing is ever thrown away.
+	local penned: { any } = {}
 	for index, pet in data.Slots do
-		if type(index) == "number" and index > count then
-			keep(pet) -- the pen has no such slot
+		local good = check(pet)
+		if good then
+			table.insert(penned, { Pet = good, Index = tonumber(index) or math.huge, Income = GameConfig.getPetIncome(good) })
 		end
+	end
+	table.sort(penned, function(a, b)
+		if a.Income ~= b.Income then
+			return a.Income > b.Income
+		end
+		return a.Index < b.Index
+	end)
+	for index = 1, count do
+		slots[index] = false
+	end
+	local homeless = {}
+	for order, entry in penned do
+		if order > count then
+			table.insert(backpack, entry.Pet)
+		elseif slots[entry.Index] == false then
+			slots[entry.Index] = entry.Pet
+		else
+			table.insert(homeless, entry.Pet) -- its slot number no longer exists
+		end
+	end
+	for _, pet in homeless do
+		slots[table.find(slots, false) :: number] = pet
 	end
 	for _, list in { data.Backpack, saved.Pending } :: { any } do
 		if type(list) == "table" then

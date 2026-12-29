@@ -1,8 +1,10 @@
 --!strict
 -- CreatureService: every creature in the world outside the reveal. Decides what
--- a player holds, what is in the backpack and what stands in the pen.
--- All creatures that aren't in a slot are in data.Backpack, the held one too:
+-- a player holds, what is in the backpack and what lives in the pen.
+-- All creatures that aren't in the pen are in data.Backpack, the held one too:
 -- data.Held only names it. So leaving at any moment can't lose one.
+-- A slot is only a place in the save (data.Slots, 10 long). Where a creature in
+-- the pen walks is worked out by each client (PenLife); here it just has a home.
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,19 +13,19 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local PetFactory = require(ReplicatedStorage.Modules.PetFactory)
 local DataManager = require(ServerScriptService.DataManager)
+local PenBuilder = require(ServerScriptService.PenBuilder)
 
 local Remotes = ReplicatedStorage.Remotes
 local Hub = GameConfig.Hub
 
 local CreatureService = {}
 
--- Given by GameService. Session fields used here: Pen, InFlight, PlacedAt,
--- Models and Markers.
+-- Given by GameService. Session fields used here: Pen, InFlight, Busy,
+-- ChargeStart, PlacedAt and Models.
 type Session = any
 export type Context = {
 	getSession: (Player) -> Session?,
 	getRoot: (Player) -> BasePart?,
-	getPenModel: (number) -> Model,
 	publish: (Player) -> (),
 	notify: (Player, string, boolean?) -> (),
 }
@@ -32,16 +34,17 @@ local petFolder = Instance.new("Folder")
 petFolder.Name = "Pets"
 petFolder.Parent = workspace
 
+-- The giants on the field behind the pens, everybody's, by Uid. X and Z are the
+-- middle of the ground they cover. Row is the place they are drawn to.
+type Giant = { Model: Model, Pen: number, Height: number, Reach: number, Half: number, X: number?, Z: number?, RowX: number, RowZ: number }
+local field: { [string]: Giant } = {}
+
 local function destroyModel(session: Session, uid: string)
 	local model = session.Models[uid]
 	if model then
 		model:Destroy()
 		session.Models[uid] = nil
-	end
-	local marker = session.Markers[uid]
-	if marker then
-		marker:Destroy()
-		session.Markers[uid] = nil
+		field[uid] = nil
 	end
 end
 
@@ -78,28 +81,6 @@ local ARMS_HEIGHT = 5
 local TAKE_WAIT = 0.25 -- seconds between two takes: each one builds a model
 local lastTake: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
 local poses: { [Player]: () -> () } = {} -- puts the arms back
-
--- What E does on a slot. With full hands it never sells: it places or swaps.
-local function writePrompt(player: Player, slotIndex: number)
-	local data, session = DataManager.get(player), context.getSession(player)
-	if not data or not session or not session.Pen then
-		return
-	end
-	local slot = context.getPenModel(session.Pen :: number):FindFirstChild("Slot" .. slotIndex) :: BasePart
-	local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
-	local pet = data.Slots[slotIndex]
-	local kind = if not pet then "Place" elseif data.Held then "Swap" else "Sell"
-	prompt.ActionText = if kind == "Place" then "Place pet" elseif kind == "Swap" then "Swap" else "Sell for $" .. GameConfig.format(GameConfig.getSellValue(pet))
-	prompt.ObjectText = if pet then pet.Name else "Slot " .. slotIndex
-	prompt.HoldDuration = if kind == "Place" then 0.15 elseif kind == "Swap" then 0.4 elseif GameConfig.Tiers[pet.Tier].Rank >= 5 then 2.5 else 1.2 -- hard to sell a Legendary by accident
-	prompt:SetAttribute("Kind", kind)
-end
-
-local function writePrompts(player: Player)
-	for slotIndex = 1, Hub.SlotsPerPen do
-		writePrompt(player, slotIndex)
-	end
-end
 
 local function relax(player: Player)
 	local undo = poses[player]
@@ -162,7 +143,6 @@ local function letGo(player: Player)
 	end
 	relax(player)
 	player:SetAttribute("Carrying", false)
-	writePrompts(player)
 end
 
 -- Where the creature's feet go and where the right hand goes, from the root.
@@ -228,7 +208,6 @@ local function hold(player: Player, uid: string): boolean
 	data.Held = uid
 	pose(player, root, hands, overhead)
 	player:SetAttribute("Carrying", true)
-	writePrompts(player)
 	return true
 end
 
@@ -249,105 +228,167 @@ end
 -- PEN --------------------------------------------------------------------------
 local FACE_RUNWAY = CFrame.Angles(0, math.rad(-90), 0)
 
--- Lines the giants up behind the pen, smallest in front, facing the runway.
-local function layoutGiants(player: Player)
+-- The sign shows how many live here.
+local function refreshCount(player: Player)
 	local data, session = DataManager.get(player), context.getSession(player)
-	if not data or not session or not session.Pen then
-		return
+	if data and session and session.Pen then
+		local count = 0
+		for _, pet in data.Slots do
+			if pet then
+				count += 1
+			end
+		end
+		PenBuilder.setCount(session.Pen, count)
 	end
-	local penIndex = session.Pen :: number
-	local row: { any } = {}
-	for slotIndex, pet in data.Slots do
-		if pet and GameConfig.isGiant(pet) and session.Models[pet.Uid] then
-			local _, depth, height, front = PetFactory.getFootprint(pet)
-			table.insert(row, { Model = session.Models[pet.Uid], Slot = slotIndex, Depth = depth, Height = height, Front = front, Start = 0 })
+end
+
+local function findFree(data: any): number?
+	for slotIndex = 1, Hub.SlotsPerPen do
+		if not data.Slots[slotIndex] then
+			return slotIndex
 		end
 	end
-	if #row == 0 then
-		return
+	return nil
+end
+
+local function findPenned(data: any, uid: any): (any, number?)
+	for slotIndex, pet in data.Slots do
+		if pet and pet.Uid == uid then
+			return pet, slotIndex
+		end
 	end
-	table.sort(row, function(a, b)
+	return nil, nil
+end
+
+-- Keeps something this wide inside; one that is too big goes in the middle.
+local function keep(at: number, from: number, to: number, half: number): number
+	if to - from <= half * 2 then
+		return (from + to) / 2
+	end
+	return math.clamp(at, from + half, to - half)
+end
+
+-- Gives every giant a place on the field: behind its own pen, small ones in
+-- front and the biggest at the back, spread out so they stand clear of each
+-- other as far as there is room. Those already there move as little as possible.
+local function spreadGiants()
+	local low, high = PenBuilder.getField()
+	local list: { Giant } = {}
+	for _, giant in field do
+		table.insert(list, giant)
+	end
+	table.sort(list, function(a, b)
 		if a.Height ~= b.Height then
 			return a.Height < b.Height
 		end
-		return a.Slot < b.Slot
+		return a.Pen < b.Pen
 	end)
-	local length = 0
-	for _, giant in row do
-		giant.Start = length -- how far back its front edge is
-		length += giant.Depth + Hub.GiantGap
-	end
-	local rowX = Hub.GiantRowX - (if penIndex % 2 == 0 then Hub.GiantStagger else 0)
-	local last = row[#row]
-	-- A row too long for the lawn is squeezed; giants may overlap a little.
-	local room = math.max(rowX - Hub.GiantLawnEndX - last.Depth, 0)
-	local squeeze = if last.Start > room then room / last.Start else 1
-	for _, giant in row do
-		local x = rowX - giant.Start * squeeze - giant.Front
-		PetFactory.placeOnGround(giant.Model, CFrame.new(x, 1, GameConfig.getLaneZ(penIndex)) * FACE_RUNWAY)
-		if not giant.Model.Parent then
-			giant.Model.Parent = petFolder
+	for penIndex = 1, GameConfig.MaxPlayers do
+		local length, last = 0, 0
+		for _, giant in list do
+			if giant.Pen == penIndex then
+				giant.RowX = length + giant.Reach -- first how far back, then where
+				length += giant.Reach * 2 + Hub.GiantGap
+				last = giant.Reach
+			end
+		end
+		local front = high.X - (if penIndex % 2 == 0 then Hub.GiantStagger else 0)
+		local room = front - low.X
+		local squeeze = if length > room then math.max(room - last, 0) / math.max(length - last, 1) else 1
+		for _, giant in list do
+			if giant.Pen == penIndex then
+				giant.RowX = keep(front - giant.RowX * squeeze, low.X, high.X, giant.Half)
+				giant.RowZ = keep(GameConfig.getLaneZ(penIndex), low.Z, high.Z, giant.Half)
+				giant.X, giant.Z = giant.X or giant.RowX, giant.Z or giant.RowZ
+			end
 		end
 	end
-end
-
--- Shows which slot belongs to which giant.
-local function createMarker(pet: any, top: Vector3): Model
-	local color = GameConfig.Tiers[pet.Tier].Color
-	local marker = Instance.new("Model")
-	marker.Name = "GiantMarker"
-	local function add(name: string, size: Vector3, at: CFrame, material: Enum.Material): Part
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.CFrame = at
-		part.Color = color
-		part.Material = material
-		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
-		part.Parent = marker
-		return part
-	end
-	local upright = CFrame.Angles(0, 0, math.rad(90))
-	add("Base", Vector3.new(0.4, 4, 4), CFrame.new(top + Vector3.new(0, 0.2, 0)) * upright, Enum.Material.SmoothPlastic).Shape = Enum.PartType.Cylinder
-	add("Stand", Vector3.new(0.8, 2, 2), CFrame.new(top + Vector3.new(0, 0.8, 0)) * upright, Enum.Material.SmoothPlastic).Shape = Enum.PartType.Cylinder
-	local egg = add("Egg", Vector3.new(1.5, 2, 1.5), CFrame.new(top + Vector3.new(0, 2.3, 0)), Enum.Material.Neon)
-	if pet.Mutation ~= "Normal" then
-		egg.Color = GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Color
-	end
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = egg
-	return marker
-end
-
--- `isNew` plays the landing on every client. Call layoutGiants afterwards: it
--- is what puts a giant into the world.
-local function showSlot(player: Player, slotIndex: number, isNew: boolean?)
-	local data, session = DataManager.get(player), context.getSession(player)
-	if not session or not session.Pen then
-		return
-	end
-	local slot = context.getPenModel(session.Pen :: number):FindFirstChild("Slot" .. slotIndex) :: BasePart
-	local pet = data and data.Slots[slotIndex]
-	if pet then
-		destroyModel(session, pet.Uid)
-		local top = slot.Position + Vector3.new(0, slot.Size.Y / 2, 0)
-		local model = PetFactory.createPet(pet)
-		PetFactory.addLabel(model, pet, true)
-		if isNew then
-			model:SetAttribute("PlacedAt", workspace:GetServerTimeNow())
+	for _ = 1, 40 do
+		for index, a in list do
+			for other = index + 1, #list do
+				local b = list[other]
+				local x, z = (b.X :: number) - (a.X :: number), (b.Z :: number) - (a.Z :: number)
+				local need = a.Reach + b.Reach + 3
+				local apart = math.sqrt(x * x + z * z)
+				if apart < need then
+					if apart < 0.1 then
+						x, z, apart = -1, 0, 1
+					end
+					-- The small one gives way more.
+					local push = (need - apart) / apart * 0.5
+					local share = a.Height / (a.Height + b.Height)
+					a.X = (a.X :: number) - x * push * (1 - share)
+					a.Z = (a.Z :: number) - z * push * (1 - share)
+					b.X = (b.X :: number) + x * push * share
+					b.Z = (b.Z :: number) + z * push * share
+				end
+			end
 		end
-		if GameConfig.isGiant(pet) then
-			local marker = createMarker(pet, top)
-			marker.Parent = petFolder
-			session.Markers[pet.Uid] = marker
-		else
-			PetFactory.placeOnGround(model, CFrame.new(top) * FACE_RUNWAY)
+		for _, giant in list do
+			local x, z = giant.X :: number, giant.Z :: number
+			giant.X = keep(x + (giant.RowX - x) * 0.04, low.X, high.X, giant.Half)
+			giant.Z = keep(z + (giant.RowZ - z) * 0.04, low.Z, high.Z, giant.Half)
+		end
+	end
+	for _, giant in list do
+		local home = Vector3.new(giant.X :: number, low.Y, giant.Z :: number)
+		local model = giant.Model
+		local old = model:GetAttribute("Home")
+		if not old or (old - home).Magnitude > 2 then
+			model:SetAttribute("Home", home) -- it walks there on every client
+		end
+		if not model.Parent then
+			local shift = (model:GetAttribute("Front") :: number) - (model:GetAttribute("Depth") :: number) / 2
+			PetFactory.placeOnGround(model, CFrame.new(home - Vector3.new(shift, 0, 0)) * FACE_RUNWAY)
 			model.Parent = petFolder
 		end
-		session.Models[pet.Uid] = model
 	end
-	writePrompt(player, slotIndex)
+end
+
+-- Builds one creature of the pen. `at` is where it is put down; without it, it
+-- gets a square of its own. isNew plays the landing on every client.
+-- Call spreadGiants afterwards: it is what puts a giant into the world.
+local function showPet(player: Player, slotIndex: number, at: Vector3?, isNew: boolean?)
+	local data, session = DataManager.get(player), context.getSession(player)
+	local pet = data and data.Slots[slotIndex]
+	if not session or not session.Pen or not pet then
+		return
+	end
+	local penIndex = session.Pen :: number
+	destroyModel(session, pet.Uid)
+	local model = PetFactory.createPet(pet)
+	PetFactory.addLabel(model, pet, true)
+	local width, depth, height, front = PetFactory.getFootprint(pet)
+	-- PenLife reads all of these.
+	model:SetAttribute("Uid", pet.Uid)
+	model:SetAttribute("OwnerUserId", player.UserId)
+	model:SetAttribute("Pen", penIndex)
+	model:SetAttribute("Slot", slotIndex)
+	model:SetAttribute("Width", width)
+	model:SetAttribute("Depth", depth)
+	model:SetAttribute("Front", front)
+	if isNew then
+		model:SetAttribute("PlacedAt", workspace:GetServerTimeNow())
+	end
+	session.Models[pet.Uid] = model
+	if GameConfig.isGiant(pet) then
+		local roam = math.clamp(height * 0.25, 7, 18)
+		model:SetAttribute("Roam", roam)
+		field[pet.Uid] = { Model = model, Pen = penIndex, Height = height, Reach = (width + depth) / 4 * 0.85, Half = math.max(width, depth) / 2, X = nil, Z = nil, RowX = 0, RowZ = 0 }
+		return
+	end
+	local low, high = PenBuilder.getRoom(penIndex)
+	local x, z
+	if at then
+		x, z = at.X, at.Z
+	else
+		x = low.X + ((slotIndex - 1) % 4 + 0.5) / 4 * (high.X - low.X)
+		z = low.Z + (math.floor((slotIndex - 1) / 4) + 0.5) / 3 * (high.Z - low.Z)
+	end
+	-- It looks at the runway, so its depth lies along X. x and z are its middle.
+	x, z = keep(x, low.X, high.X, depth / 2), keep(z, low.Z, high.Z, width / 2)
+	PetFactory.placeOnGround(model, CFrame.new(x - (front - depth / 2), low.Y, z) * FACE_RUNWAY)
+	model.Parent = petFolder
 end
 
 local function sellPet(player: Player, pet: any)
@@ -359,11 +400,12 @@ local function sellPet(player: Player, pet: any)
 end
 
 -- Shows a creature that was just put into data.Slots.
-local function startEarning(player: Player, slotIndex: number, pet: any, old: any)
+local function startEarning(player: Player, slotIndex: number, pet: any, old: any, at: Vector3?)
 	local session = context.getSession(player) :: Session
 	session.PlacedAt = os.clock()
-	showSlot(player, slotIndex, true)
-	layoutGiants(player)
+	showPet(player, slotIndex, at, true)
+	spreadGiants()
+	refreshCount(player)
 	context.publish(player)
 	local extra = if old then ` {old.Name} is in your backpack` else ""
 	context.notify(player, `{pet.Name} is earning ${GameConfig.format(GameConfig.getPetIncome(pet))}/sec!{extra}`, true)
@@ -373,43 +415,117 @@ end
 -- What the client may ask for, through Remotes.Creature. Each returns ok, message.
 local actions: { [string]: (Player, any, Session, any) -> (boolean, string) } = {}
 
-local PLACE_RANGE = 80 -- studs. The preview works from a little outside the pen
-
-local function isSlot(value: any): boolean
-	return type(value) == "number" and value % 1 == 0 and value >= 1 and value <= Hub.SlotsPerPen
-end
+local PEN_RANGE = 60 -- studs from the middle of the pen. The preview works from a little outside
 
 local function isInFlight(session: any, uid: string): boolean
 	return session.InFlight ~= nil and session.InFlight.Uid == uid
 end
 
--- Puts the held creature into a slot. A full slot swaps: the old one comes out.
-function actions.Place(player, data, session, slotIndex)
-	if not isSlot(slotIndex) then
-		return false, "Pick a slot"
-	elseif not session.Pen then
-		return false, "You don't have a pen yet"
+-- Close enough to touch what lives here. A giant may be far back on the field:
+-- for those, being on that side of the pens is enough.
+local function isNear(session: any, root: BasePart, pet: any): boolean
+	local x, z = root.Position.X - Hub.PenCenterX, root.Position.Z - GameConfig.getLaneZ(session.Pen)
+	if x * x + z * z <= PEN_RANGE * PEN_RANGE then
+		return true
+	end
+	return pet ~= nil and GameConfig.isGiant(pet) and x < 0 and math.abs(root.Position.Z) < 130
+end
+
+-- A position a client may send. NaN isn't equal to itself.
+local function readSpot(value: any): Vector3?
+	if typeof(value) == "Vector3" and value == value and value.Magnitude < 1e5 then
+		return value
+	end
+	return nil
+end
+
+-- What is in the player's hands, if they are at their pen.
+local function getHeld(player: Player, data: any, session: any): (any, number?, string)
+	if not session.Pen then
+		return nil, nil, "You don't have a pen yet"
 	end
 	local pet, index = find(data, data.Held)
 	local root = context.getRoot(player)
 	if not pet or not index or not root or not session.Models[pet.Uid] then
-		return false, "You aren't holding a creature"
+		return nil, nil, "You aren't holding a creature"
+	elseif not isNear(session, root, nil) then
+		return nil, nil, "Go to your pen first"
 	end
-	local slot = context.getPenModel(session.Pen):FindFirstChild("Slot" .. slotIndex) :: BasePart
-	if (root.Position - slot.Position).Magnitude > PLACE_RANGE then
-		return false, "Go to your pen first"
+	return pet, index, ""
+end
+
+-- Puts the held creature into the pen. value: a slot, a position on the floor
+-- (Vector3), or nil. A slot that is taken means the first free one.
+function actions.Place(player, data, session, value)
+	local pet, index, problem = getHeld(player, data, session)
+	if not pet or not index then
+		return false, problem
+	end
+	local slotIndex = findFree(data)
+	if not slotIndex then
+		return false, `Your pen is full ({Hub.SlotsPerPen}/{Hub.SlotsPerPen})! Swap it, sell it or put it in your backpack`
+	end
+	if type(value) == "number" and data.Slots[value] == false then
+		slotIndex = value
 	end
 	letGo(player)
 	-- The save changes in one go, before anything is drawn: a creature is never
 	-- in two places, and never in none.
-	local old = data.Slots[slotIndex]
 	table.remove(data.Backpack, index)
-	data.Slots[slotIndex] = pet
-	if old then
-		table.insert(data.Backpack, old)
-		destroyModel(session, old.Uid)
+	data.Slots[slotIndex :: number] = pet
+	startEarning(player, slotIndex :: number, pet, nil, readSpot(value))
+	return true, ""
+end
+
+-- Trades the held creature for one in the pen, which goes to the backpack.
+-- value: the Uid of that one, or { Uid, At } to say where the new one stands.
+function actions.Swap(player, data, session, value)
+	local pet, index, problem = getHeld(player, data, session)
+	if not pet or not index then
+		return false, problem
 	end
-	startEarning(player, slotIndex, pet, old)
+	local uid, at = value, nil :: Vector3?
+	if type(value) == "table" then
+		uid, at = value.Uid, readSpot(value.At)
+	end
+	local old, slotIndex = findPenned(data, uid)
+	if not old or not slotIndex then
+		return false, "Pick a creature in your pen"
+	end
+	letGo(player)
+	data.Backpack[index] = old
+	data.Slots[slotIndex] = pet
+	destroyModel(session, old.Uid)
+	startEarning(player, slotIndex, pet, old, at)
+	return true, ""
+end
+
+-- From the pen into the hands.
+function actions.PickUp(player, data, session, uid)
+	local pet, slotIndex = findPenned(data, uid)
+	local root = context.getRoot(player)
+	if not pet or not slotIndex or not root or not session.Pen or session.Busy or session.ChargeStart then
+		return false, "You can't pick that up right now"
+	elseif data.Held then
+		return false, "Your hands are full!"
+	elseif #data.Backpack >= GameConfig.MaxBackpack then
+		return false, "Your backpack is full! Sell a creature first" -- the held one counts too
+	elseif not isNear(session, root, pet) then
+		return false, "Get closer first"
+	end
+	local now = os.clock()
+	if now - (lastTake[player] or 0) < TAKE_WAIT then
+		return false, "Not so fast!"
+	end
+	lastTake[player] = now
+	data.Slots[slotIndex] = false
+	table.insert(data.Backpack, pet)
+	destroyModel(session, pet.Uid)
+	refreshCount(player)
+	context.publish(player)
+	if not hold(player, pet.Uid) then
+		return true, "It is in your backpack"
+	end
 	return true, ""
 end
 
@@ -440,10 +556,24 @@ function actions.Take(player, data, session, uid)
 	return true, ""
 end
 
--- Sells a creature from the backpack, or the held one.
+-- Sells a creature: from the pen, the backpack or the hands.
 function actions.Sell(player, data, session, uid)
 	if type(uid) ~= "string" or isInFlight(session, uid) then
 		return false, "You can't sell that"
+	end
+	local penned, slotIndex = findPenned(data, uid)
+	if penned and slotIndex then
+		local root = context.getRoot(player)
+		if not root or not session.Pen or not isNear(session, root, penned) then
+			return false, "Go to your pen first"
+		elseif os.clock() - session.PlacedAt < 1 then
+			return false, "Not so fast!" -- a laggy double tap must not sell what it just placed
+		end
+		data.Slots[slotIndex] = false
+		destroyModel(session, uid)
+		refreshCount(player)
+		sellPet(player, penned)
+		return true, ""
 	end
 	local pet, index = find(data, uid)
 	if not pet or not index then
@@ -469,65 +599,25 @@ Remotes.Creature.OnServerInvoke = function(player: Player, action: unknown, valu
 	return ok, message
 end
 
--- PROMPTS on the slots: the keyboard and gamepad way to place, swap and sell.
--- True when hands were full as the button went down. Emptying them before it
--- triggers must not turn that press into a sale.
-local pressedFull: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-
-local function useSlot(player: Player, penIndex: number, slotIndex: number)
-	local data, session, root = DataManager.get(player), context.getSession(player), context.getRoot(player)
-	local slot = context.getPenModel(penIndex):FindFirstChild("Slot" .. slotIndex) :: BasePart
-	if not data or not session or not root or session.Pen ~= penIndex or (root.Position - slot.Position).Magnitude > 24 then
-		return
-	end
-	if data.Held or not data.Slots[slotIndex] then
-		actions.Place(player, data, session, slotIndex)
-	elseif not pressedFull[player] and os.clock() - session.PlacedAt >= 1 then -- a laggy double tap must not sell what it just placed
-		local pet = data.Slots[slotIndex]
-		data.Slots[slotIndex] = false
-		destroyModel(session, pet.Uid)
-		sellPet(player, pet)
-		showSlot(player, slotIndex)
-		layoutGiants(player)
-	end
-	sync(player)
-end
-
 -- FOR GAMESERVICE ------------------------------------------------------------------
 function CreatureService.start(given: Context)
 	context = given
-	for index = 1, GameConfig.MaxPlayers do
-		for slotIndex = 1, Hub.SlotsPerPen do
-			local slot = given.getPenModel(index):FindFirstChild("Slot" .. slotIndex) :: BasePart
-			local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
-			prompt:SetAttribute("OwnerUserId", 0)
-			prompt.PromptButtonHoldBegan:Connect(function(who)
-				local data = DataManager.get(who)
-				pressedFull[who] = data ~= nil and data.Held ~= false
-			end)
-			prompt.Triggered:Connect(function(who)
-				useSlot(who, index, slotIndex)
-			end)
-		end
-	end
 end
 
--- Whose prompts these are. Runs when a pen gets or loses its owner.
+-- Runs when a pen gets or loses its owner. PenBuilder has cleared its sign.
 function CreatureService.setPenOwner(index: number, player: Player?)
-	for slotIndex = 1, Hub.SlotsPerPen do
-		local slot = context.getPenModel(index):FindFirstChild("Slot" .. slotIndex) :: BasePart
-		local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
-		prompt:SetAttribute("OwnerUserId", if player then player.UserId else 0)
-		prompt:SetAttribute("Kind", "Place")
+	if player then
+		PenBuilder.setCount(index, 0)
 	end
 end
 
 -- Draws the whole pen again: after getting one, or after a data reset.
 function CreatureService.showPen(player: Player)
 	for slotIndex = 1, Hub.SlotsPerPen do
-		showSlot(player, slotIndex)
+		showPet(player, slotIndex)
 	end
-	layoutGiants(player)
+	spreadGiants()
+	refreshCount(player)
 	resume(player)
 	sync(player)
 end
@@ -590,24 +680,23 @@ function CreatureService.clear(player: Player)
 	player:SetAttribute("Carrying", false)
 end
 
--- Dev panel and tests: a new creature in the first open slot.
+-- Dev panel and tests: a new creature, small or giant, in the first free place.
 function CreatureService.spawn(player: Player, name: string, tier: string, size: string, mutation: string?): (boolean, string)
 	local data, session = DataManager.get(player), context.getSession(player)
 	if not data or not session or not session.Pen then
 		return false, "No pen yet"
 	end
-	for slotIndex = 1, Hub.SlotsPerPen do
-		if not data.Slots[slotIndex] then
-			local pet = {
-				Uid = HttpService:GenerateGUID(false), Name = name, Tier = tier, Mutation = mutation or "Normal", Size = size, OneIn = 1,
-			}
-			data.Slots[slotIndex] = pet
-			startEarning(player, slotIndex, pet, nil)
-			sync(player)
-			return true, `{size} {name} is in slot {slotIndex}`
-		end
+	local slotIndex = findFree(data)
+	if not slotIndex then
+		return false, "Your pen is full - sell a creature first"
 	end
-	return false, "Your pen is full - sell a creature first"
+	local pet = {
+		Uid = HttpService:GenerateGUID(false), Name = name, Tier = tier, Mutation = mutation or "Normal", Size = size, OneIn = 1,
+	}
+	data.Slots[slotIndex] = pet
+	startEarning(player, slotIndex, pet, nil)
+	sync(player)
+	return true, `{size} {name} is in your pen`
 end
 
 return CreatureService

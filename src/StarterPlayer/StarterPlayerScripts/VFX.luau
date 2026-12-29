@@ -52,6 +52,9 @@ local function run(job: (number) -> boolean)
 end
 
 function VFX.calm(): boolean
+	if Players.LocalPlayer:GetAttribute("ReduceEffects") then
+		return true -- "Reduce shake and flashes" in Settings
+	end
 	local ok, reduced = pcall(function(): boolean
 		return GuiService.ReducedMotionEnabled
 	end)

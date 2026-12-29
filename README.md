@@ -1,6 +1,6 @@
 # YEET AN EGG FOR MYTHICS
 
-A Roblox game for up to 5 players. Train Strength on the yellow pad, launch an egg down a six-biome runway, and watch it hatch where it lands. A luck die is rolled on every launch, and each creature is three separate rolls: rarity, mutation and size. You come back holding it: place it in one of the 8 slots in your pen and it earns cash every second, or keep it in your backpack. Spend cash on Strength, better slingshots (distance and luck), Trails (more training XP) and Rebirths (permanent luck and distance).
+A Roblox game for up to 5 players. Train Strength on the yellow pad, launch an egg down a six-biome runway, and watch it hatch where it lands. A luck die is rolled on every launch, and each creature is three separate rolls: rarity, mutation and size. You come back holding it: put it in your pen (up to 10), where it wanders about and earns cash every second, or keep it in your backpack. Spend cash on Strength, better slingshots (distance and luck), Trails (more training XP) and Rebirths (permanent luck and distance).
 
 ## Open it
 
@@ -64,6 +64,7 @@ All of these are in `GameConfig`:
 | Training speed | `Training.BaseXP`, `getXPNeeded` |
 | Price of Strength | `getStrengthCost` |
 | Slingshot prices, power and luck | `Slingshots` |
+| Egg hatch: shake, timing, particles per rarity | `HatchConfig` (its own file) |
 | Luck die faces and odds | `LuckDie` |
 | Speed of the egg reveal | `Reveal` |
 | Backpack size | `MaxBackpack` |

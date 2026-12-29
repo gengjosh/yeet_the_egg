@@ -2,6 +2,7 @@
 -- UIKit: the look every screen shares. Heavy lettering, thick black outlines,
 -- squared-off corners, bright gradients, chunky buttons and springy motion.
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -31,7 +32,7 @@ local function make(className: string, props: any, parent: Instance?): any
 end
 
 local function calm(): boolean
-	return GuiService.ReducedMotionEnabled
+	return GuiService.ReducedMotionEnabled or Players.LocalPlayer:GetAttribute("ReduceEffects") == true
 end
 
 -- One RenderStepped loop (in build) runs all of these.

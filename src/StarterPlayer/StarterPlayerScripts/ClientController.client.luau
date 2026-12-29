@@ -21,6 +21,7 @@ local Flight = require(script.Parent:WaitForChild("Flight"))
 local GuideArrow = require(script.Parent:WaitForChild("GuideArrow"))
 local HoldController = require(script.Parent:WaitForChild("HoldController"))
 local PadFX = require(script.Parent:WaitForChild("PadFX"))
+local PenLife = require(script.Parent:WaitForChild("PenLife"))
 local SlingshotView = require(script.Parent:WaitForChild("SlingshotView"))
 local BiomeView = require(script.Parent:WaitForChild("BiomeView"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -35,6 +36,7 @@ for _, biome in GameConfig.Biomes do
 end
 Flight.start(ui)
 HoldController.start(ui)
+PenLife.start(ui)
 GuideArrow.start()
 
 local Launch = GameConfig.Launch
@@ -185,35 +187,18 @@ Remotes.Rep.OnClientEvent:Connect(function(gained: number, levels: number)
 	end
 end)
 
--- PROMPTS: only your own pen and pets, and only when they would do something --
-local function refreshPrompt(prompt: Instance)
-	if not prompt:IsA("ProximityPrompt") then
-		return
-	end
-	local mine = prompt:GetAttribute("OwnerUserId") == player.UserId
-	local carrying = player:GetAttribute("Carrying") == true
-	local kind = prompt:GetAttribute("Kind")
-	if kind == "Place" then
-		prompt.Enabled = mine and carrying
-	else
-		prompt.Enabled = mine
-	end
-end
+-- PROMPTS: only your own ----------------------------------------------------
 local function watchPrompt(prompt: Instance)
-	refreshPrompt(prompt)
-	prompt.AttributeChanged:Connect(function()
-		refreshPrompt(prompt)
-	end)
+	local function refresh()
+		(prompt :: ProximityPrompt).Enabled = prompt:GetAttribute("OwnerUserId") == player.UserId
+	end
+	refresh()
+	prompt:GetAttributeChangedSignal("OwnerUserId"):Connect(refresh)
 end
 CollectionService:GetInstanceAddedSignal("OwnerPrompt"):Connect(watchPrompt)
 for _, prompt in CollectionService:GetTagged("OwnerPrompt") do
 	watchPrompt(prompt)
 end
-player:GetAttributeChangedSignal("Carrying"):Connect(function()
-	for _, prompt in CollectionService:GetTagged("OwnerPrompt") do
-		refreshPrompt(prompt)
-	end
-end)
 
 -- The shop stall's prompt opens the slingshot shop.
 local function watchShop(prompt: Instance)

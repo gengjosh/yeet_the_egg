@@ -37,28 +37,29 @@ local PLASTIC, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
 local ON_HEAD = { Eyes = true, EarL = true, EarR = true, Horns = true, Beak = true }
 
 -- MUTATIONS ------------------------------------------------------------------
+-- Every mutation recolours by how light the part was, from Dark over Mid to
+-- Light, so feathers, belly and studs still stand out from each other.
+type Dress = { Dark: Color3, Mid: Color3, Light: Color3, Glow: Color3, Shine: number }
+local DRESSES: { [string]: Dress } = {
+	Golden = { Dark = rgb(112, 58, 6), Mid = rgb(240, 160, 20), Light = rgb(255, 232, 130), Glow = rgb(255, 212, 70), Shine = 0.12 },
+	Diamond = { Dark = rgb(24, 84, 176), Mid = rgb(76, 194, 250), Light = rgb(226, 250, 255), Glow = rgb(150, 240, 255), Shine = 0.22 },
+	Void = { Dark = rgb(14, 6, 28), Mid = rgb(50, 20, 92), Light = rgb(112, 66, 176), Glow = rgb(170, 70, 255), Shine = 0.05 },
+	Glitch = { Dark = rgb(20, 10, 38), Mid = rgb(74, 40, 128), Light = rgb(226, 220, 255), Glow = rgb(0, 255, 220), Shine = 0 },
+}
+
 -- Returns the colour, material and reflectance a part should wear.
 local function dress(mutation: string, color: Color3, glows: boolean, index: number): (Color3, Enum.Material, number)
-	if mutation == "Golden" then
-		if glows then
-			return rgb(255, 244, 170), NEON, 0
-		end
-		local _, _, value = color:ToHSV()
-		return rgb(170, 105, 10):Lerp(rgb(255, 214, 60), 0.35 + value * 0.65), Enum.Material.Foil, 0.15
-	elseif mutation == "Diamond" then
-		if glows then
-			return rgb(225, 252, 255), NEON, 0
-		end
-		return rgb(110, 220, 255):Lerp(color, 0.18), Enum.Material.Glass, 0.3
-	elseif mutation == "Void" then
-		if glows then
-			return rgb(170, 70, 255), NEON, 0
-		end
-		return rgb(24, 10, 44):Lerp(color, 0.1), PLASTIC, 0.05
-	elseif mutation == "Glitch" then
-		return if index % 3 == 0 then rgb(0, 255, 220) elseif index % 3 == 1 then rgb(255, 0, 200) else rgb(40, 20, 70), if index % 3 == 2 and not glows then PLASTIC else NEON, 0
+	local look = DRESSES[mutation]
+	if not look then
+		return color, if glows then NEON else PLASTIC, 0
+	elseif mutation == "Glitch" and (glows or index % 6 == 3) then
+		return if index % 2 == 0 then look.Glow else rgb(255, 0, 200), NEON, 0
+	elseif glows then
+		return look.Glow, NEON, 0
 	end
-	return color, if glows then NEON else PLASTIC, 0
+	local light = color.R * 0.3 + color.G * 0.59 + color.B * 0.11
+	local tone = if light < 0.45 then look.Dark:Lerp(look.Mid, light / 0.45) else look.Mid:Lerp(look.Light, math.min((light - 0.45) / 0.45, 1))
+	return tone, PLASTIC, look.Shine
 end
 
 -- `s` is the pet's scale. Sparkles stop growing before they hide a giant.
@@ -659,7 +660,6 @@ end
 export type Form = "Full" | "Small"
 
 local function assemble(pet: any): (Model, BasePart)
-	local tier = GameConfig.Tiers[pet.Tier]
 	local model = Instance.new("Model")
 	model.Name = pet.Name
 	local root = Instance.new("Part")
@@ -674,13 +674,7 @@ local function assemble(pet: any): (Model, BasePart)
 	model.PrimaryPart = root
 
 	local body = buildFromMesh(model, root, pet)
-	if body then
-		if tier.Rank >= 5 then
-			local k = newKit(model, root, pet, { Glow = tier.Color })
-			k.Body = body
-			halo(k, 5, "Ball", 0.5)
-		end
-	else
+	if not body then
 		body = buildFromParts(model, root, pet)
 		if LOOKS[pet.Name] and LOOKS[pet.Name].Custom then
 			centreRoot(model, root)
@@ -727,7 +721,7 @@ function PetFactory.placeOnGround(model: Model, ground: CFrame)
 end
 
 -- Part names that cast a shadow, from what size (longest side, natural studs).
-local GIANT_SHADOWS: { [string]: number } = { Body = 1, BodySkin = 1, Head = 1, HeadSkin = 1, Leg = 1, FootL = 1, FootR = 1, WingL = 1, WingR = 1, WingPart = 3, Extra = 3 }
+local GIANT_SHADOWS: { [string]: number } = { Body = 1, BodySkin = 1, Head = 1, HeadSkin = 1, Leg = 1, FootL = 1, FootR = 1, LegFL = 1, LegFR = 1, LegBL = 1, LegBR = 1, Tail = 1, WingL = 1, WingR = 1, WingPart = 3, Extra = 3 }
 local SMALL_SHADOWS: { [string]: number } = { Body = 0, BodySkin = 0 }
 
 -- Attributes: Scale, Height, Feet (all final), Giant, Rank, Mutation, Joints.
@@ -745,6 +739,15 @@ function PetFactory.createPet(pet: any, form: Form?): Model
 		end
 	end
 	model:ScaleTo(scale)
+	-- The stud pattern keeps its size when a part grows, so giants wear a larger one.
+	local stud = if scale < 2.5 then "Stud" elseif scale < 6 then "Stud4" elseif scale < 12 then "Stud8" else "Stud16"
+	if stud ~= "Stud" then
+		for _, part in model:GetChildren() do
+			if part:IsA("BasePart") and part.MaterialVariant == "Stud" then
+				part.MaterialVariant = stud
+			end
+		end
+	end
 	-- Custom looks are drawn larger than the rest, so go by height for those.
 	local height = (bounds.Max.Y - bounds.Min.Y) * scale
 	local effects = math.max(scale, height / 6)

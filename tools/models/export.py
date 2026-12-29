@@ -1,7 +1,8 @@
 """Exports sculpted models as one FBX plus the data import_assets.luau needs.
 
-Usage: python tools/models/export.py chick | launch_pad | ...
+Usage: python tools/models/export.py chick | launch_pad | pets | ...
 Writes assets/<name>/<name>.fbx and assets/<name>/<name>_data.luau
+"pets" is every tools/models/pet_*.py in one file.
 """
 import importlib
 import pathlib
@@ -9,6 +10,7 @@ import sys
 
 import numpy as np
 
+from pet_kit import limb_of
 from fbx import write_fbx
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -18,6 +20,10 @@ JOINTS = {"WingMidR": "WingR", "WingTipR": "WingR", "WingMidL": "WingL", "WingTi
 
 def assets_of(name):
     """(kind, {asset: meshes}) of a model file."""
+    if name == "pets":
+        files = sorted(p.stem for p in pathlib.Path(__file__).parent.glob("pet_*.py") if p.stem != "pet_kit")
+        models = [importlib.import_module(f) for f in files]
+        return "Pets", {m.NAME.replace(" ", "").replace("_", ""): m.build() for m in models}
     model = importlib.import_module(name)
     if name == "chick":
         return "Pets", {"YolkChick": model.build()}
@@ -58,14 +64,15 @@ def export(name):
             info = {"World": centre + shift, "Size": high - low, "Offset": centre - origin, "Pivot": (centre if m.pivot is None else m.pivot) - origin,
                     "Color": "%02X%02X%02X" % tuple(int(c) for c in m.color), "Glow": m.material == "Neon", "OnHead": bool(m.on_head),
                     "Stud": m.material == "Stud", "Eye": kind == "Pets" and m.material == "Gloss", "Moves": m.pivot is not None}
-            if m.name in JOINTS:
-                info["Joint"] = JOINTS[m.name]
+            joint = JOINTS.get(m.name) or (kind == "Pets" and limb_of(m.name))
+            if joint:
+                info["Joint"] = joint
             lines.append(f"\t\t\t{m.name} = {{ " + ", ".join(f"{k} = {lua(v)}" for k, v in info.items()) + " },")
         lines.append("\t\t},")
     # Simple invisible boxes to walk on; the detailed meshes never collide.
     boxes = {}
     for attribute, asset in (("COLLISION", next(iter(assets))), ("CATAPULT_COLLISION", "Catapult")):
-        found = getattr(importlib.import_module(name), attribute, None)
+        found = name != "pets" and getattr(importlib.import_module(name), attribute, None)
         if found:
             boxes[asset] = found
     colliders = "".join(f"\t\t{a} = {{\n" + "".join(f"\t\t\t{{ At = {lua(at)}, Size = {lua(size)} }},\n" for at, size in b) + "\t\t},\n" for a, b in boxes.items())

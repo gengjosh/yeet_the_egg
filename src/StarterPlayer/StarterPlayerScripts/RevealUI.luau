@@ -1,7 +1,7 @@
 --!strict
 -- RevealUI: every word, number and sound of the luck roll and the egg reveal.
--- Flight owns the clock and the 3D scene and calls these in order. Everything
--- here moves on reveal.step, so it always keeps up with the camera.
+-- Flight and Hatch own the clock and the 3D scene and call these in order. Their
+-- timing is in HatchConfig. Everything here moves on reveal.step, so it always keeps up with the camera.
 -- See docs/AGENTS.md.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local GameConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("GameConfig"))
+local HatchConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("HatchConfig"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UIIcons = require(script.Parent:WaitForChild("UIIcons"))
@@ -21,14 +22,14 @@ local INK, WHITE = Kit.INK, Kit.WHITE
 local make, calm, text, plain = Kit.make, Kit.calm, Kit.text, Kit.plain
 local rgb = Color3.fromRGB
 local player = Players.LocalPlayer
-local Timing = GameConfig.Reveal.Timing
+local DIE_TIME = GameConfig.Reveal.Timing.Die
+local Timing, Words = HatchConfig.Timing, HatchConfig.Words
 
 local BAR = 0.085 -- height of a cinema bar, as a share of the screen
 local BAR_TIME = 0.3
 local DIM = 0.4 -- how dark the world gets behind the die
 local HURRY_TIME = 0.6 -- real seconds one click speeds the show up for
 local CONTINUE_GUARD = 0.4 -- a press this soon after the show still meant "hurry"
-local AUTO_CONTINUE = 20
 
 local GREEN, MONEY = rgb(130, 255, 130), rgb(96, 240, 90)
 -- One per die result, calm to loud. false = rainbow.
@@ -216,24 +217,32 @@ return function(ui: any, screen: ScreenGui)
 
 	local dieFrame, dieScale, turnDie = makeDie(root)
 
-	-- Pooled cash that flies into the $/s. No outlines: that is 12 copies each.
+	-- Pooled cash that flies out of the $/s. No outlines: that is 12 copies each.
 	local cash: { Frame } = {}
 	for index = 1, ICONS do
 		cash[index] = UIIcons.make("Cash", 62, { Name = "FlyingCash", Visible = false, Position = CASH_HOME, ZIndex = 5 }, root, { Outline = 0 })
 	end
 
-	-- FAST MODE. Middle of the right side: clear of the jump button and leaderboard.
-	local fast, fastLabel = Kit.button(root, { Name = "FastMode", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(176, 76), ZIndex = 6 }, "", rgb(128, 122, 156))
-	local function showFast()
-		local on = player:GetAttribute("FastReveal") == true
-		fastLabel.Text = if on then "FAST: ON" else "FAST: OFF"
-		Kit.tint(fast, if on then rgb(70, 215, 50) else rgb(128, 122, 156))
+	-- SETTINGS. Middle of the right side: clear of the jump button and leaderboard.
+	-- 90 high, so they are still 45 pixels on the smallest phone.
+	local OFF, ON = rgb(128, 122, 156), rgb(70, 215, 50)
+	local buttons: { TextButton } = {}
+	local function settingButton(name: string, y: number, setting: string, words: { [boolean]: string })
+		local item, caption = Kit.button(root, { Name = name, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, y), Size = UDim2.fromOffset(196, 90), ZIndex = 6 }, "", OFF)
+		local function show()
+			local on = player:GetAttribute(setting) == true
+			caption.Text = words[on]
+			Kit.tint(item, if on then ON else OFF)
+		end
+		show()
+		player:GetAttributeChangedSignal(setting):Connect(show)
+		item.Activated:Connect(function()
+			Remotes.SetSetting:FireServer(setting, player:GetAttribute(setting) ~= true)
+		end)
+		table.insert(buttons, item)
 	end
-	showFast()
-	player:GetAttributeChangedSignal("FastReveal"):Connect(showFast)
-	fast.Activated:Connect(function()
-		Remotes.SetSetting:FireServer("FastReveal", player:GetAttribute("FastReveal") ~= true)
-	end)
+	settingButton("FastMode", -51, "FastReveal", { [true] = "FAST: ON", [false] = "FAST: OFF" })
+	settingButton("ReduceEffects", 51, "ReduceEffects", { [true] = "LESS SHAKE\nAND FLASH: ON", [false] = "LESS SHAKE\nAND FLASH: OFF" })
 
 	-- CLOCK: a list of small jobs, all run by reveal.step. Each gets 0 to 1 and
 	-- always ends with exactly 1, in the order added, however long a frame was.
@@ -303,10 +312,15 @@ return function(ui: any, screen: ScreenGui)
 		local chat = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
 		return UserInputService:GetFocusedTextBox() ~= nil or (chat ~= nil and chat.IsFocused)
 	end
-	local function onFastButton(position: Vector3): boolean
-		local corner, span, slack = fast.AbsolutePosition, fast.AbsoluteSize, 10
-		return position.X >= corner.X - slack and position.X <= corner.X + span.X + slack
-			and position.Y >= corner.Y - slack and position.Y <= corner.Y + span.Y + slack
+	local function onButton(position: Vector3): boolean
+		for _, item in buttons do
+			local corner, span, slack = item.AbsolutePosition, item.AbsoluteSize, 10
+			if position.X >= corner.X - slack and position.X <= corner.X + span.X + slack
+				and position.Y >= corner.Y - slack and position.Y <= corner.Y + span.Y + slack then
+				return true
+			end
+		end
+		return false
 	end
 	-- What to remember this press by, or nil if it isn't one of ours.
 	local function pressKey(input: InputObject): any
@@ -329,10 +343,11 @@ return function(ui: any, screen: ScreenGui)
 				return
 			end
 		elseif key == Enum.KeyCode.ButtonA then
-			if GuiService.SelectedObject == fast then
+			local selected = GuiService.SelectedObject
+			if selected and table.find(buttons, selected :: any) then
 				return
 			end
-		elseif onFastButton(input.Position) then
+		elseif onButton(input.Position) then
 			return
 		end
 		if waitingSince then
@@ -404,7 +419,7 @@ return function(ui: any, screen: ScreenGui)
 			return
 		end
 		settle()
-		local luck, T = info.Luck, Timing.Die
+		local luck, T = info.Luck, DIE_TIME
 		local face = 1
 		for index, side in GameConfig.LuckDie do
 			if side.Multiplier == luck.Die then
@@ -516,54 +531,56 @@ return function(ui: any, screen: ScreenGui)
 		write(label, stage.Label)
 		paint(label, color)
 		sound("Whoosh", 0.8 + index * 0.15, 0.3 + index * 0.1)
+		-- The word hits in the same moment as the egg slams down.
+		local hitAt, slamFor = T * Timing.StageHit, T * 0.4
 		local function hit()
 			sound("Boom", 0.9 + index * 0.17, 0.25 + index * 0.15)
 			sound("Land", 0.9 + index * 0.15, 0.4 + index * 0.12)
 		end
 		if stage.Label ~= "" then
-			slamWord(label, 0, T * 0.4, hit)
+			slamWord(label, math.max(hitAt - (if calm() then 0 else slamFor * 0.4), 0), slamFor, hit)
 		else
-			play(T * 0.1, 0, hit)
+			play(hitAt, 0, hit)
 		end
 	end
 
-	function reveal.crack()
+	-- One crack in the shell: the odds jump. Hatch makes the noise.
+	function reveal.crack(index: number)
 		if not info then
 			return
 		end
 		settle()
 		ui.hideFlight()
-		local tierName = info.Pet.Tier
-		local rank = GameConfig.Tiers[tierName].Rank
-		local T = Timing.Crack + Timing.RankCrack * rank
 		label.Frame.Visible = false
-		-- Cracks come faster, higher and louder until it gives.
-		local cracks = 4 + rank
-		for index = 1, cracks do
-			play(T * 0.58 * ((index - 1) / cracks) ^ 0.7, 0, function()
-				local s = index / cracks
-				sound("Land", 1.3 + s * 0.9, 0.3 + s * 0.6)
-				sound("Tick", 1.6 + s * 0.8, 0.3 + s * 0.4)
-			end)
-		end
-		-- The rarity takes over the size label's place.
-		play(T * 0.6, 0, function()
-			label.Base = 1.1 + 0.06 * rank
-			label.Frame.Rotation = 0
-			write(label, string.upper(tierName))
-			paint(label, if tierName == "Secret" then false else GameConfig.Tiers[tierName].Color)
+		play(0, 0.25, function(s)
+			setScale(odds, swell(s, 0.1 + 0.03 * index))
 		end)
-		slamWord(label, T * 0.6, T * 0.25, function()
-			sound("Boom", 1.35 - rank * 0.09, 0.45 + rank * 0.12)
+	end
+
+	-- The egg is open: its rarity slams on while the creature is in the air.
+	function reveal.burst()
+		if not info then
+			return
+		end
+		settle()
+		local tierName = info.Pet.Tier
+		local rank: number = GameConfig.Tiers[tierName].Rank
+		odds.Frame.Visible = false
+		label.Base = 1.1 + 0.06 * rank
+		label.Frame.Rotation = 0
+		write(label, string.upper(tierName))
+		paint(label, if tierName == "Secret" then false else GameConfig.Tiers[tierName].Color)
+		slamWord(label, 0, 0.36, function()
 			fanfare(rank)
 		end)
 		if rank >= 4 and not calm() then
-			play(T * 0.72, T * 0.25, function(s)
+			play(0.2, 0.4, function(s)
 				label.Frame.Rotation = math.sin(s * math.pi * 7) * (rank - 2) * (1 - s)
 			end)
 		end
 	end
 
+	-- The creature has landed: name, rarity, odds, size and what it earns.
 	function reveal.showCreature()
 		if not info then
 			return
@@ -574,43 +591,36 @@ return function(ui: any, screen: ScreenGui)
 		local tier = GameConfig.Tiers[pet.Tier]
 		local rank: number = tier.Rank
 		local tone: Color3 | false = if pet.Tier == "Secret" then false else tier.Color
-		local T = Timing.Creature + Timing.RankCreature * rank
+		local T: number = HatchConfig.Rarities[pet.Tier].Payoff
+		local slamFor = T * Words.Slam
 		label.Frame.Visible, odds.Frame.Visible, luckRow.Visible = false, false, false
 
-		-- NAME, letter by letter. The hidden letters already take their space.
-		local letters, typed = utf8.len(pet.Name) or #pet.Name, 0
+		-- NAME
 		write(name, string.upper(pet.Name))
 		paint(name, if rank >= 5 then tone else WHITE)
-		setScale(name, 1)
-		name.Back.MaxVisibleGraphemes, name.Front.MaxVisibleGraphemes = 0, 0
-		name.Frame.Visible = true
-		play(0, T * 0.26, function(s)
-			local count = math.floor(s * letters + 0.001)
-			if count > typed then
-				typed = count
-				name.Back.MaxVisibleGraphemes, name.Front.MaxVisibleGraphemes = count, count
-				sound("Tick", 1 + 0.5 * s, 0.7)
-			end
+		slamWord(name, T * Words.Name, math.max(slamFor, 0.3), function()
+			sound("Boom", 1.25 - rank * 0.07, 0.45 + rank * 0.08)
+			sound("Land", 1.2, 0.9)
 		end)
 
 		-- RARITY
 		write(rarity, pet.Tier)
 		paint(rarity, tone)
-		slamWord(rarity, T * 0.29, T * 0.1, function()
-			sound("Boom", 1.4 - rank * 0.08, 0.3 + rank * 0.1)
-			fanfare(rank + 2)
+		slamWord(rarity, T * Words.Rarity, slamFor, function()
+			sound("Land", 1.5, 0.7)
+			fanfare(rank + 1)
 		end)
 
 		-- FINAL ODDS, up from the last stage's
 		local last = info.Stages[#info.Stages]
 		paint(final, WHITE)
 		setScale(final, 1)
-		play(T * 0.4, 0, function()
+		play(T * Words.Odds, 0, function()
 			final.Frame.Visible = true
 		end)
 		-- Pet.OneIn is rounded, so it can be a hair under the last stage. Never go down.
 		local reached = if last then last.OneIn else 1
-		climb(final, T * 0.4, T * 0.13, reached, math.max(pet.OneIn, reached), 1.1)
+		climb(final, T * Words.Odds, T * 0.12, reached, math.max(pet.OneIn, reached), 1.1)
 
 		-- SIZE AND MUTATION, side by side when it has both
 		local sizeLabel = if last then last.Label else ""
@@ -625,7 +635,7 @@ return function(ui: any, screen: ScreenGui)
 			size.Frame.Position = UDim2.new(0.5, sizeX, 1, -120)
 			write(size, sizeLabel)
 			paint(size, STAGE_COLORS[math.min(#info.Stages, #STAGE_COLORS)])
-			slamWord(size, T * 0.55, T * 0.1, function()
+			slamWord(size, T * Words.Size, slamFor, function()
 				sound("Land", 0.8, 0.9)
 				sound("Boom", 1.6 - #info.Stages * 0.12, 0.2 + #info.Stages * 0.1)
 			end)
@@ -634,17 +644,17 @@ return function(ui: any, screen: ScreenGui)
 			mutation.Frame.Position = UDim2.new(0.5, mutationX, 1, -120)
 			write(mutation, string.upper(pet.Mutation))
 			paint(mutation, GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Color:Lerp(WHITE, 0.2))
-			slamWord(mutation, T * 0.62, T * 0.1, function()
+			slamWord(mutation, T * Words.Mutation, slamFor, function()
 				sound("Whoosh", 1.7, 0.8)
 				sound("Splat", 1.6, 0.6)
 			end)
 		end
 
-		-- $/s counts up while cash flies in
-		local from, span = T * 0.72, T * 0.2
-		local count = math.min(3 + rank, ICONS)
+		-- $/s counts up with ticks that climb, then cash flies out of it
+		local from, span = T * Words.Count, T * Words.CountFor
+		local ticks, ticked = 7 + rank, 0
 		local function perSecond(value: number)
-			write(income, `+${GameConfig.format(value)}/s`)
+			write(income, `+{GameConfig.format(value)}/s`)
 		end
 		perSecond(0)
 		paint(income, MONEY)
@@ -654,34 +664,38 @@ return function(ui: any, screen: ScreenGui)
 		play(from, span, function(s)
 			local value = info.Income * s
 			perSecond(if s < 1 and info.Income >= 20 then math.floor(value) else value)
-			-- A little bump each time a stack lands.
-			setScale(income, if s < 1 then swell(s * count % 1, 0.14) else 1)
+			-- It grows and bumps with every tick.
+			setScale(income, if s < 1 then (0.8 + 0.2 * s) * swell(s * ticks % 1, 0.12) else 1)
+			local step = math.floor(s * ticks)
+			if step > ticked then
+				ticked = step
+				sound("Tick", 0.8 + 1.4 * s, 0.6 + 0.4 * s)
+			end
 		end)
-		for index = 1, count do
-			local icon = cash[index]
-			local angle = index * 2.4 -- spreads any number of them evenly
-			local start = CASH_HOME + UDim2.fromOffset(math.cos(angle) * 380, math.sin(angle) * 130 - 50)
-			local arrive = from + span * index / count
-			local travel = T * 0.1
-			play(arrive - travel, travel, function(s)
-				icon.Visible = s < 1 and not calm()
-				icon.Position = start:Lerp(CASH_HOME, s * s)
-				icon.Rotation = (1 - s) * (if index % 2 == 0 then 140 else -140)
-				if s >= 1 then
-					sound("Tick", 1.1 + index * 0.09, 0.6 + rank * 0.05)
-				end
-			end)
-		end
-		play(from + span, T * 0.07, function(s)
-			setScale(income, swell(s, 0.2 + rank * 0.04))
+		play(from + span, T * 0.08, function(s)
+			setScale(income, swell(s, 0.3 + rank * 0.05))
 		end)
 		play(from + span, 0, function()
 			sound("Land", 1.7, 0.6 + rank * 0.07)
-			sound("Tick", 2.2, 1)
+			sound("Boom", 1.7, 0.3 + rank * 0.05)
+			sound("Tick", 2.4, 1)
+			fanfare(2 + rank)
 		end)
+		local count = math.min(3 + rank, ICONS)
+		for index = 1, count do
+			local icon = cash[index]
+			local angle = index * 2.4 -- spreads any number of them evenly
+			local farX, high = math.cos(angle) * 420, 90 + 70 * (index % 3)
+			play(from + span, 0.75, function(s)
+				icon.Visible = s < 1 and not calm()
+				-- Up and out, then down off the screen.
+				icon.Position = CASH_HOME + UDim2.fromOffset(farX * easeOut(s), -4 * high * s * (1 - s) + 260 * s * s)
+				icon.Rotation = s * (if index % 2 == 0 then 260 else -260)
+			end)
+		end
 	end
 
-	-- Yields until the player clicks, taps or presses a button, or 20 seconds.
+	-- Yields until the player clicks, taps or presses a button, or a while.
 	-- Only a new press counts: one that is still down from hurrying doesn't.
 	function reveal.waitForContinue()
 		if not info then
@@ -692,7 +706,7 @@ return function(ui: any, screen: ScreenGui)
 		prompt.TextTransparency = 0
 		setPrompt("CONTINUE")
 		local waited = 0
-		while info and not continued and waited < AUTO_CONTINUE do
+		while info and not continued and waited < Timing.AutoContinue do
 			-- Flight is waiting for us, so the clock is ours unless it still steps.
 			local before = stepCount
 			local dt = RunService.RenderStepped:Wait()

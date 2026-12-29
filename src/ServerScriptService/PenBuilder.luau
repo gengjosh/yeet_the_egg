@@ -18,7 +18,6 @@ local part, deco = Kit.part, Kit.deco
 
 local WOOD = { rgb(204, 136, 72), rgb(184, 116, 58), rgb(166, 100, 50) }
 local WOOD_DARK = rgb(122, 72, 42)
-local SLOT_TOP = rgb(226, 166, 98)
 local YELLOW, GREEN = rgb(255, 226, 60), rgb(60, 190, 70)
 local FONT = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
 
@@ -27,10 +26,27 @@ local FLOOR_Y = 1.3 -- top of the pen floor
 local FRONT_X, BACK_X = 13.4, -17.05
 local SIDE_Z = 12
 local GATE_Z = 5.6
-local SLOT_FRONT_X, SLOT_GAP, SLOT_Z = 9, 7.3, 7
+-- Where creatures walk and are put down: inside the fence, and clear of the gate.
+local ROOM_LOW, ROOM_HIGH = Vector3.new(-16.2, FLOOR_Y + 0.06, -11.2), Vector3.new(11.6, FLOOR_Y + 0.06, 11.2)
 local SIGN_SIDE = -1 -- on the right when you walk in; the flag is on the left
 
+-- The giants' field: a fence around the lawn behind the pens
+local FIELD_FRONT, FIELD_BACK, FIELD_Z = -133, -476, 103 -- the hills start at |z| 115 and x -480
+local FIELD_INSIDE = 2.5 -- studs giants keep away from its middle line
+
 local PenBuilder = {}
+
+-- The corners of the floor where creatures may be, in world studs. Y is what
+-- their feet stand on.
+function PenBuilder.getRoom(index: number): (Vector3, Vector3)
+	local middle = Vector3.new(Hub.PenCenterX, 0, GameConfig.getLaneZ(index))
+	return middle + ROOM_LOW, middle + ROOM_HIGH
+end
+
+-- The same for the giants' field.
+function PenBuilder.getField(): (Vector3, Vector3)
+	return Vector3.new(FIELD_BACK + FIELD_INSIDE, 1, -FIELD_Z + FIELD_INSIDE), Vector3.new(FIELD_FRONT - FIELD_INSIDE, 1, FIELD_Z - FIELD_INSIDE)
+end
 
 -- Set by GameService. Called when a player buys the upgrade on their pen's sign.
 PenBuilder.onUpgrade = function(_player: Player) end
@@ -50,6 +66,7 @@ type View = {
 	Title: TextLabel,
 	Step: TextLabel,
 	Price: TextLabel,
+	Count: TextLabel,
 	Prompt: ProximityPrompt,
 }
 local views: { [number]: View } = {}
@@ -177,7 +194,7 @@ local function buildFlag(pen: Model, middle: Vector3, color: Color3)
 	end
 end
 
--- FLOOR AND SLOTS ------------------------------------------------------------------
+-- FLOOR ------------------------------------------------------------------
 local function buildFloor(pen: Model, middle: Vector3)
 	-- A brighter green than the hub around it.
 	local style, lime = Biomes.getStyle(1), rgb(176, 240, 70)
@@ -194,26 +211,34 @@ local function buildFloor(pen: Model, middle: Vector3)
 	end
 end
 
-local function buildSlots(pen: Model, middle: Vector3, color: Color3)
-	for slotIndex = 1, Hub.SlotsPerPen do
-		local column, row = (slotIndex - 1) % 2, math.floor((slotIndex - 1) / 2)
-		local at = middle + Vector3.new(SLOT_FRONT_X - row * SLOT_GAP, 0, if column == 0 then -SLOT_Z else SLOT_Z)
-		part(pen, "SlotBase", Vector3.new(6.6, 0.6, 6.6), at + Vector3.new(0, 1.6, 0), WOOD_DARK)
-		deco(pen, "SlotRim", Vector3.new(6.3, 0.3, 6.3), CFrame.new(at + Vector3.new(0, 1.95, 0)), color)
-		local slot = part(pen, "Slot" .. slotIndex, Vector3.new(6, 0.5, 6), at + Vector3.new(0, 2.05, 0), SLOT_TOP)
-		-- A hair above the slot's top (2.3), just enough not to flicker
-		deco(pen, "SlotInner", Vector3.new(4.6, 0.06, 4.6), CFrame.new(at + Vector3.new(0, 2.31, 0)), SLOT_TOP:Lerp(color, 0.4))
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Place pet"
-		prompt.ObjectText = "Slot " .. slotIndex
-		prompt.HoldDuration = 0.15
-		prompt.MaxActivationDistance = 9
-		prompt.RequiresLineOfSight = false
-		prompt:SetAttribute("OwnerUserId", 0)
-		prompt:SetAttribute("Kind", "Place")
-		CollectionService:AddTag(prompt, "OwnerPrompt")
-		prompt.Parent = slot
+-- GIANTS' FIELD -------------------------------------------------------------------
+-- A big, simple fence around the lawn behind the pens. Players walk under its
+-- rails, so it keeps nobody out and nothing gets stuck.
+local function buildField(parent: Instance)
+	local field = Kit.persistentModel("GiantFence")
+	local rng = Random.new(900)
+	local corners = {
+		Vector3.new(FIELD_FRONT, 1, -FIELD_Z), Vector3.new(FIELD_BACK, 1, -FIELD_Z), Vector3.new(FIELD_BACK, 1, FIELD_Z), Vector3.new(FIELD_FRONT, 1, FIELD_Z),
+	}
+	for index, from in corners do
+		local to = corners[index % #corners + 1]
+		local bays = math.round((to - from).Magnitude / 36)
+		for bay = 0, bays - 1 do
+			local a, b = from:Lerp(to, bay / bays), from:Lerp(to, (bay + 1) / bays)
+			local frame = CFrame.new(a) * CFrame.Angles(0, math.rad(rng:NextNumber(-5, 5)), math.rad(rng:NextNumber(-1.5, 1.5)))
+			deco(field, "FieldFoot", Vector3.new(4.8, 3.4, 4.8), frame * CFrame.new(0, 1.4, 0), WOOD_DARK)
+			deco(field, "FieldPost", Vector3.new(3.6, 13, 3.6), frame * CFrame.new(0, 9, 0), WOOD[rng:NextInteger(1, #WOOD)], nil, nil, true)
+			deco(field, "FieldCap", Vector3.new(4.8, 1.4, 4.8), frame * CFrame.new(0, 16.2, 0), YELLOW)
+			for _, y in { 8.6, 12.8 } do
+				local left, right = a + Vector3.new(0, y + rng:NextNumber(-0.4, 0.4), 0), b + Vector3.new(0, y + rng:NextNumber(-0.4, 0.4), 0)
+				deco(field, "FieldRail", Vector3.new(1.5, 2.1, (right - left).Magnitude), CFrame.lookAt((left + right) / 2, right), WOOD[rng:NextInteger(1, #WOOD)])
+			end
+		end
 	end
+	local low, high = PenBuilder.getField()
+	field:SetAttribute("RoomLow", low)
+	field:SetAttribute("RoomHigh", high)
+	field.Parent = parent
 end
 
 -- SIGN AND BILLBOARD ---------------------------------------------------------------
@@ -243,16 +268,28 @@ local function buildView(pen: Model, middle: Vector3, color: Color3, index: numb
 	padding.PaddingTop, padding.PaddingBottom = UDim.new(0.08, 0), UDim.new(0.08, 0)
 	padding.Parent = price
 
-	-- Above the sign, so it doesn't cover the words.
+	-- HOW MANY LIVE HERE: a plate of its own on top of the sign, "7/10".
+	local plate = deco(pen, "CountBoard", Vector3.new(0.5, 2.7, 5.1), frame * CFrame.new(0, 4.05, 0), color:Lerp(INK, 0.15))
+	deco(pen, "CountTop", Vector3.new(0.8, 0.45, 5.5), frame * CFrame.new(0, 5.6, 0), WOOD_DARK)
+	local countGui = Instance.new("SurfaceGui")
+	countGui.Name = "CountGui"
+	countGui.Face = Enum.NormalId.Right
+	countGui.LightInfluence = 0
+	countGui.MaxDistance = 200
+	countGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	countGui.PixelsPerStud = 50
+	countGui.Parent = plate
+
+	-- Above both, so it doesn't cover the words.
 	local spot = Instance.new("Attachment")
 	spot.Name = "PromptSpot"
-	spot.Position = Vector3.new(0.5, 4.2, 0)
+	spot.Position = Vector3.new(0.5, 7.2, 0)
 	spot.Parent = sign
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Upgrade"
 	prompt.ObjectText = `+{GameConfig.StrengthPerLevel} Strength`
 	prompt.HoldDuration = 0.15
-	prompt.MaxActivationDistance = 8
+	prompt.MaxActivationDistance = 11 -- measured from up there
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("OwnerUserId", 0)
 	prompt:SetAttribute("Kind", "Upgrade")
@@ -301,6 +338,7 @@ local function buildView(pen: Model, middle: Vector3, color: Color3, index: numb
 		Title = text(surface, "Title", 0.04, 0.2, 0.96, `+{GameConfig.StrengthPerLevel} STRENGTH`, WHITE),
 		Step = text(surface, "Step", 0.26, 0.37, 0.96, "", YELLOW),
 		Price = price,
+		Count = text(countGui, "Count", 0.05, 0.9, 0.96, "", WHITE),
 		Prompt = prompt,
 	}
 end
@@ -334,6 +372,7 @@ function PenBuilder.setOwner(index: number, player: Player?)
 	view.OwnerName.Text = if player then player.DisplayName else ""
 	view.Avatar.Image = ""
 	view.Free.Visible = player == nil
+	view.Count.Text = "" -- setCount brings the new owner's
 	view.Title.Visible = player ~= nil
 	-- The last owner's numbers go; setUpgrade brings the new ones.
 	view.Step.Visible, view.Price.Visible = false, false
@@ -365,6 +404,13 @@ function PenBuilder.setUpgrade(index: number, strength: number, nextStrength: nu
 	view.Step.Visible, view.Price.Visible = true, true
 end
 
+-- "7/10" on the plate above the sign. Yellow when the pen is full.
+function PenBuilder.setCount(index: number, count: number)
+	local label = views[index].Count
+	label.Text = `{count}/{Hub.SlotsPerPen}`
+	label.TextColor3 = if count >= Hub.SlotsPerPen then YELLOW else WHITE
+end
+
 function PenBuilder.build(map: Instance)
 	local pens = Instance.new("Folder")
 	pens.Name = "Pens"
@@ -375,11 +421,15 @@ function PenBuilder.build(map: Instance)
 		buildFence(pen, middle, color, Random.new(400 + index))
 		buildGate(pen, middle, color)
 		buildFlag(pen, middle, color)
-		buildSlots(pen, middle, color)
+		-- PenLife and HoldController read these on the client.
+		local low, high = PenBuilder.getRoom(index)
+		pen:SetAttribute("RoomLow", low)
+		pen:SetAttribute("RoomHigh", high)
 		views[index] = buildView(pen, middle, color, index)
 		PenBuilder.setOwner(index, nil)
 		pen.Parent = pens
 	end
+	buildField(pens)
 	pens.Parent = map
 end
 

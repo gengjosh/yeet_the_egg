@@ -32,7 +32,6 @@ type Session = {
 	InFlight: any?, -- the egg that has not been revealed yet; see the Launch section
 	PlacedAt: number,
 	Models: { [string]: Model },
-	Markers: { [string]: Model }, -- on the slots of giants, which stand behind the pen
 	Barbell: Model?,
 	ToldHands: boolean?, -- told that full hands can't train
 	NextRep: number,
@@ -93,6 +92,7 @@ local function publish(player: Player)
 	player:SetAttribute("BestDistance", data.BestDistance)
 	player:SetAttribute("OwnedSlingshots", table.concat(data.OwnedSlingshots, ","))
 	player:SetAttribute("FastReveal", data.Settings.FastReveal == true)
+	player:SetAttribute("ReduceEffects", data.Settings.ReduceEffects == true)
 	local slingshot = getSlingshot(player)
 	local session = sessions[player]
 	if session and session.Pen then
@@ -112,10 +112,6 @@ local function publish(player: Player)
 		(stats:FindFirstChild("Strength") :: IntValue).Value = strength;
 		(stats:FindFirstChild("Rebirths") :: IntValue).Value = data.Rebirths
 	end
-end
-
-local function getPenModel(index: number): Model
-	return map.Pens:FindFirstChild("Pen" .. index) :: Model
 end
 
 -- PENS -----------------------------------------------------------------------
@@ -326,8 +322,8 @@ end)
 
 Remotes.SetSetting.OnServerEvent:Connect(function(player: Player, name: unknown, value: unknown)
 	local data = DataManager.get(player)
-	if data and sessions[player] and name == "FastReveal" and type(value) == "boolean" then
-		data.Settings.FastReveal = value
+	if data and sessions[player] and (name == "FastReveal" or name == "ReduceEffects") and type(value) == "boolean" then
+		data.Settings[name] = value
 		publish(player)
 	end
 end)
@@ -626,7 +622,7 @@ local function onPlayer(player: Player)
 	if not data then
 		return
 	end
-	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, InFlight = nil, PlacedAt = 0, Models = {}, Markers = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, DevSlingshot = nil, ForceLuck = nil, ForceTier = nil }
+	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, InFlight = nil, PlacedAt = 0, Models = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, DevSlingshot = nil, ForceLuck = nil, ForceTier = nil }
 	sessions[player] = session
 	player:SetAttribute("Pen", 0)
 	player:SetAttribute("Carrying", false)
@@ -800,7 +796,7 @@ CreatureService.start({
 	getSession = function(player: Player): any
 		return sessions[player]
 	end,
-	getRoot = getRoot, getPenModel = getPenModel, publish = publish, notify = notify,
+	getRoot = getRoot, publish = publish, notify = notify,
 })
 for index = 1, GameConfig.MaxPlayers do
 	setPenOwner(index, nil)

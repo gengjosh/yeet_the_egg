@@ -25,8 +25,7 @@ GameConfig.Hub = {
 	ShopStall = Vector3.new(-54, 1, 92), -- faces -Z; its box is X -70..-36, Z 76..106
 	PenFrontX = -78,
 	ReturnX = -66, -- where you stand after a reveal, in your own lane, facing your pen
-	SlotsPerPen = 8,
-	GiantRowX = -136, -- giants stand in a row behind their pen, from here toward -X
+	SlotsPerPen = 10, -- the most creatures a pen holds; the server enforces it
 	GiantGap = 6, -- studs between one giant and the next
 	GiantStagger = 16, -- every other pen's row starts this much further back
 	GiantLawnEndX = -480,
@@ -287,16 +286,9 @@ GameConfig.Reveal = {
 	MaxSeconds = 45, -- then it finishes the reveal by itself
 	FastSpeed = 2.5, -- playback speed of the fast mode setting
 	ClickSpeed = 3, -- and while the player clicks to hurry
-	-- Seconds each part of the show takes at normal speed. Camera and words both
-	-- read these, so they always agree. The flight itself adds 1.5 to 7.
+	-- Seconds at normal speed. The flight adds 1.5 to 7; the hatch has its own file, HatchConfig.
 	Timing = {
 		Die = 2.2, -- light burst, tumbling die, the multiplier
-		Settle = 0.5, -- after the landing, before the egg grows
-		Stage = 0.85, -- each size stage
-		Crack = 1.1, -- cracks spread and the rarity slams on
-		RankCrack = 0.18, -- more of that per rarity rank, Common = 1
-		Creature = 2.6, -- name, rarity, odds, size and $/s
-		RankCreature = 0.2,
 	},
 }
 
@@ -372,11 +364,6 @@ GameConfig.Launch = {
 	WindVolume = 0.9,
 	WindIdle = 0.35, -- share of the wind heard even on slow throws
 	WindPitchMin = 0.7, WindPitchMax = 1.5,
-
-	-- LANDING
-	LandHold = 0.1, -- frozen beat on impact
-	LandShake = 3.4,
-	CraterSize = 6,
 }
 
 -- charge is 0..1. Returns a result table; Exploded means zero distance.
