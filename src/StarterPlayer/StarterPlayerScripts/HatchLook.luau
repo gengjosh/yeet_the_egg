@@ -15,6 +15,12 @@ local PLASTIC, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
 local GROW = 0.35 -- seconds a new piece takes to pop out of the shell
 local GOLDEN = 2.399 -- the angle that spreads any number of things evenly
 local LOOSE = 1.3 -- seconds a piece that came loose keeps falling
+-- Runes on a Mythical's egg: three strokes each { across, along, degrees, long }, in shares of the rune.
+local RUNES = {
+	{ { 0, 0, 0, 1 }, { 0.22, 0.2, 45, 0.6 }, { 0.22, -0.2, -45, 0.6 } },
+	{ { -0.2, 0, 14, 0.9 }, { 0.2, 0, -14, 0.9 }, { 0, 0.05, 90, 0.4 } },
+	{ { 0, 0, 0, 1 }, { -0.2, 0.3, 60, 0.5 }, { 0.2, -0.3, 60, 0.5 } },
+}
 
 -- Radius of the shell at height t (-1 foot, 1 tip), as a share of its widest.
 -- Fitted to the egg meshes: their volume and centre of mass match it.
@@ -40,6 +46,9 @@ end
 
 -- Dresses `egg`. amount (0 to 1) thins out the particles.
 --   look.set(name)   wear that rarity     look.step(dt)   after the egg has moved
+--   look.omen(color) Mythical and up: from now on the shell is dark, its pattern and
+--                    its runes glow in this colour, whatever rarity it wears
+--   look.pulse(0..1) how bright they are
 --   look.shed(hit)   drops what sits where hit(position) says so: a crack opened there
 --   look.still()     freezes the sparkles
 --   look.scatter()   the egg has burst: everything flies off
@@ -55,6 +64,9 @@ function HatchLook.new(egg: BasePart, parent: Instance, amount: number): any
 	local pieces: { any } = {}
 	local parts: { BasePart }, places: { CFrame } = {}, {}
 	local age = 0
+	local ownShell = egg.Color
+	local omen: Color3? = nil
+	local runes: { BasePart } = {}
 
 	local sparkles = Instance.new("ParticleEmitter")
 	sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
@@ -75,6 +87,7 @@ function HatchLook.new(egg: BasePart, parent: Instance, amount: number): any
 		table.clear(pieces)
 		table.clear(parts)
 		table.clear(places)
+		table.clear(runes)
 	end
 	-- Offset is where it sits on the egg; Orbit, instead, how it flies around it.
 	local function add(part: BasePart, item: any)
@@ -105,6 +118,42 @@ function HatchLook.new(egg: BasePart, parent: Instance, amount: number): any
 		-- A cube on its corner, sunk halfway in.
 		local part = prop(Vector3.one * size, color, if neon then NEON else PLASTIC)
 		add(part, { Offset = place * CFrame.Angles(math.rad(45), 0, math.rad(35)) })
+	end
+
+	local function glow(color: Color3)
+		if layer then
+			layer.Color = color
+		end
+		for _, rune in runes do
+			rune.Color = color
+		end
+	end
+	function look.pulse(amount: number)
+		if omen then
+			glow(omen:Lerp(BLACK, Config.Mythic.Egg.Dim * (1 - amount)))
+		end
+	end
+	local function darken(shell: Color3)
+		local Omen = Config.Mythic.Egg
+		egg.Color = shell:Lerp(Omen.Shell, Omen.Dark)
+		if layer then
+			layer.Material = NEON
+		end
+		local size = Omen.RuneSize * tall
+		for index = 1, Omen.Runes do
+			local place = onShell(half, if index % 2 == 0 then 0.3 else -0.26, index / Omen.Runes * math.pi * 2)
+			for _, stroke in RUNES[(index - 1) % #RUNES + 1] do
+				local part = prop(Vector3.new(size * 0.17, size * 0.2, size * stroke[4]), WHITE, NEON)
+				add(part, { Offset = place * CFrame.new(stroke[1] * size, -size * 0.03, stroke[2] * size) * CFrame.Angles(0, math.rad(stroke[3]), 0) })
+				table.insert(runes, part)
+			end
+		end
+		look.pulse(0)
+	end
+	function look.omen(color: Color3)
+		omen = color
+		darken(ownShell)
+		age = 0
 	end
 
 	function look.set(name: string)
@@ -163,6 +212,9 @@ function HatchLook.new(egg: BasePart, parent: Instance, amount: number): any
 				Orbit = CFrame.Angles(math.sin(index * 1.7) * 0.35, 0, math.cos(index * 2.3) * 0.35), Radius = tall * (0.72 + 0.34 * (index * 0.38 % 1)),
 				Angle = index * GOLDEN, Speed = 1.3 + 0.5 * (index % 3), Bob = tall * 0.12, Spin = 2,
 			})
+		end
+		if omen then
+			darken(wear.Shell or ownShell)
 		end
 		sparkles.Rate, sparkles.TimeScale = wear.Sparkles * amount, 1
 		sparkles.Color = ColorSequence.new(WHITE, orbit.Colors[1])

@@ -6,7 +6,7 @@
 -- already decided.
 --
 -- The server ends a launch by itself after GameConfig.Reveal.MaxSeconds (75), so
--- the whole show has to stay under 65 seconds, even when nobody clicks.
+-- the whole show has to stay under 70 seconds, even when nobody clicks.
 --
 -- HOW LONG IT TAKES from the landing, from the Meadow, where an egg climbs the most
 -- rarities (from other biomes it is shorter). A bigger size and a rarer skin take
@@ -17,13 +17,13 @@
 --   Rare             5.5             10.3                13.4
 --   Epic             7.2             13.0                16.8
 --   Legendary        9.0             16.6                20.8
---   Mythic          12.7             21.1                25.8
---   Secret          14.8             23.6                28.4
---   Celestial       16.2             25.4                30.4
---   Eternal         18.4             28.0                33.2
+--   Mythic          14.1             26.3                30.9
+--   Secret          16.1             28.8                33.6
+--   Celestial       17.6             30.6                35.6
+--   Eternal         19.8             33.2                38.4
 -- The dice take 3.4 (two of them) to 4.5 (seven) before that, and 0.7 more in a
--- meteor shower. The longest whole show, with the longest flight and no clicks at
--- all, is about 59 seconds.
+-- meteor shower. The longest whole show, with the longest flight (7), all four
+-- bounces (5.1) and no clicks at all (12), is about 68 seconds.
 local HatchConfig = {}
 
 local rgb = Color3.fromRGB
@@ -315,6 +315,153 @@ HatchConfig.Rarities = {
 		Arcs = 3, Bolts = 5, Burst = 6, Storm = 8, Rays = 1, Pillar = 0.55, Omen = 3, GroundCracks = 8, Glow = 22, Glitch = false,
 	},
 } :: { [string]: any }
+
+-- MYTHICAL AND RARER (rank 6 to 9): what comes on top of their row above.
+HatchConfig.Mythic = {
+	-- THE EGG from the moment it lands: a dark shell, its pattern and runes glowing
+	Egg = {
+		Shell = rgb(16, 10, 26), Dark = 0.82, -- the shell is this much of that colour
+		Dim = 0.6, -- how much darker the glow is between two heartbeats
+		Runes = 6, RuneSize = 0.2, -- how many, and their size in egg heights
+		Throb = 0.05, -- how much the egg swells with a beat
+	},
+	Sky = { Tint = 0.8, Dark = 0.5, Own = 0.4 }, -- Own: the entrance's colour in the sky, next to the rarity's
+	-- HEARTBEAT in beats a minute, at the landing and at the burst; Gap: never closer
+	-- together than this in real seconds, also when the player hurries
+	Heart = { Slow = 50, Fast = 115, Gap = 0.42 },
+
+	-- TIME SLOWS after the last shake and the ground splits; then silence, then the burst
+	Split = {
+		Time = 1.3, Slow = 0.16, -- how fast things still move
+		Grey = 0.45, -- how much colour the picture loses
+		Reach = 46, Arms = 2, Sections = 5, -- the cracks: studs from the egg, arms on top of GroundCracks, bends
+		Before = 0.55, -- share of them that is already open before
+		Rocks = 12, Push = 1.4, -- earth thrown up; how far the camera moves in
+	},
+	Hush = 0.45,
+
+	-- THE CIRCLE of the camera around the creature, once its size and skin are known
+	Circle = {
+		Time = 6.4, NameAt = 0.6, -- how far into it the name comes, 0 to 1
+		Turn = 205, CalmTurn = 90, -- degrees; what the camera itself moves comes on top
+		Widest = 34, -- degrees the camera goes to the side, if the lane has room
+		Close = 0.65, -- how close it starts, as a share of the usual distance
+		Low = 5, Top = 0.92, -- its height in studs at the start; at the top, in creature heights
+	},
+	-- THE NAME: size and place of the words, and what it does to the picture
+	Name = { Size = 1.2, Width = 1030, At = 62, RarityAt = 132, OddsAt = 178, Slam = 0.44, From = 2.6, Shake = 2.2, Flash = 0.22 },
+
+	-- THE BEAM in the sky that everybody sees when the show is over
+	Beam = { Seconds = 8, Rise = 1.6, Fall = 2.2, Width = 26, Reach = 550, MinWidth = 13, Most = 3 },
+	-- THE AURA of the ones in the pens
+	Aura = {
+		Rank = 6, Most = 6, Range = 420, -- only the nearest few, this many studs from the camera
+		Rays = 7, Size = 0.62, Clear = 0.62, Turn = 0.16, -- ground glow: rays, length in creature heights, how see-through, turns in radians a second
+		Motes = 9, MoteSize = 1.1, Rise = 5, -- particles a second (12 at most), their size, studs a second
+	},
+
+	-- ENTRANCES. Sizes are shares of the creature's height. Everything stands behind and
+	-- beside it, open to the camera. MythicEntrance builds them from:
+	--   Glow     the colour of the egg's veins, the aura and the lights
+	--   Colors   of all pieces             Tune  its melody in SoundMythic
+	--   Columns  rise from the ground. Shape: "Spike", "Block" or "Round"; Tall, Wide;
+	--            Lean outwards; Neon; Clear 0 to 1; Wave up and down; Float above the
+	--            ground; Thin: flat like a curtain; Core: colour of a glowing inside
+	--   Fall     pieces that fall: Speed in studs a second (below 0 they rise), Shape:
+	--            "Star", "Shard", "Flat" or "Ball"
+	--   Swirl    pieces that circle it: Speed in radians a second; Jump: they skip from
+	--            place to place, this many seconds apart
+	--   Motes    particles: Texture "Spark", "Smoke" or "Fire", Rate, Size in studs, Up, Side
+	--   Quake    strength of the rumbling    Bolts  more lightning during the circle (silent)
+	Columns = 0.45, -- how far they are up when it lands; the circle brings the rest
+	RingTime = 1, RingBricks = 18,
+	Default = { -- its colours come from the rarity
+		Columns = { Count = 8, Shape = "Spike", Tall = 0.55, Wide = 0.08, Lean = 0.2 },
+		Swirl = { Count = 10, Shape = "Star", Size = 0.022, Speed = 0.7 },
+		Motes = { Texture = "Spark", Rate = 14, Size = 1.6, Up = 9 },
+	},
+	Entrances = {
+		["Omega Yolk Dragon"] = { -- a golden sun
+			Tune = 1, Glow = rgb(255, 190, 40), Colors = { rgb(255, 196, 40), rgb(255, 236, 130), rgb(255, 140, 30) },
+			Columns = { Count = 11, Shape = "Spike", Tall = 0.72, Wide = 0.075, Lean = 0.42 },
+			Fall = { Count = 12, Shape = "Star", Size = 0.022, Speed = 9 },
+			Swirl = { Count = 10, Shape = "Star", Size = 0.028, Speed = 0.7 },
+			Motes = { Texture = "Spark", Rate = 16, Size = 1.8, Up = 10 },
+		},
+		["Cryo Leviathan"] = { -- ice
+			Tune = 2, Glow = rgb(90, 220, 255), Colors = { rgb(120, 214, 255), rgb(206, 244, 255), rgb(60, 140, 230) },
+			Columns = { Count = 11, Shape = "Spike", Tall = 0.78, Wide = 0.12, Lean = 0.24 },
+			Fall = { Count = 14, Shape = "Shard", Size = 0.03, Speed = 30 },
+			Motes = { Texture = "Smoke", Rate = 9, Size = 6, Up = 2 },
+		},
+		["Frostquake Mammoth"] = { -- a blizzard and an earthquake
+			Tune = 3, Glow = rgb(120, 200, 255), Colors = { rgb(236, 246, 255), rgb(150, 196, 240), rgb(84, 120, 190) },
+			Columns = { Count = 9, Shape = "Block", Tall = 0.36, Wide = 0.17, Lean = 0.3 },
+			Fall = { Count = 14, Shape = "Flat", Size = 0.02, Speed = 24 },
+			Swirl = { Count = 10, Shape = "Flat", Size = 0.02, Speed = 1.7 },
+			Motes = { Texture = "Smoke", Rate = 12, Size = 5, Up = -3, Side = 24 },
+			Quake = 1.3,
+		},
+		["Hellwing Dragon"] = { -- fire
+			Tune = 4, Glow = rgb(255, 84, 20), Colors = { rgb(255, 92, 20), rgb(255, 176, 40), rgb(214, 30, 24) },
+			Columns = { Count = 12, Shape = "Spike", Tall = 0.6, Wide = 0.1, Lean = 0.1, Neon = true, Clear = 0.12, Wave = 0.09 },
+			Swirl = { Count = 10, Shape = "Star", Size = 0.018, Speed = 1.2 },
+			Motes = { Texture = "Fire", Rate = 24, Size = 5, Up = 26 },
+		},
+		["Caldera Colossus"] = { -- an eruption
+			Tune = 5, Glow = rgb(255, 120, 20), Colors = { rgb(62, 50, 60), rgb(88, 66, 70), rgb(255, 120, 30) },
+			Columns = { Count = 9, Shape = "Block", Tall = 0.55, Wide = 0.14, Lean = 0.16, Core = rgb(255, 130, 30) },
+			Fall = { Count = 14, Shape = "Star", Size = 0.03, Speed = 38 },
+			Motes = { Texture = "Fire", Rate = 20, Size = 4, Up = 34 },
+			Quake = 1,
+		},
+		["Tidecrown Kraken"] = { -- water and bubbles
+			Tune = 6, Glow = rgb(60, 240, 225), Colors = { rgb(50, 170, 230), rgb(120, 236, 240), rgb(30, 100, 200) },
+			Columns = { Count = 9, Shape = "Round", Tall = 0.7, Wide = 0.13, Lean = 0, Clear = 0.3, Wave = 0.13 },
+			Fall = { Count = 18, Shape = "Ball", Size = 0.032, Speed = -13, Clear = 0.35 },
+			Motes = { Texture = "Spark", Rate = 12, Size = 1.4, Up = 14 },
+		},
+		["Aurora Qilin"] = { -- northern lights
+			Tune = 7, Glow = rgb(110, 255, 190), Colors = { rgb(90, 255, 170), rgb(80, 210, 255), rgb(190, 120, 255) },
+			Columns = { Count = 18, Shape = "Block", Tall = 0.8, Wide = 0.13, Lean = 0, Neon = true, Clear = 0.55, Wave = 0.1, Float = 0.16, Thin = true },
+			Swirl = { Count = 12, Shape = "Star", Size = 0.02, Speed = 0.6 },
+			Motes = { Texture = "Spark", Rate = 14, Size = 1.6, Up = 6 },
+		},
+		ERR_EGG_NOT_FOUND = { -- a glitch
+			Tune = 8, Glow = rgb(255, 0, 200), Colors = { rgb(255, 0, 200), rgb(0, 255, 220), rgb(24, 20, 40) },
+			Columns = { Count = 10, Shape = "Block", Tall = 0.6, Wide = 0.09, Lean = 0, Float = 0.06 },
+			Swirl = { Count = 18, Shape = "Block", Size = 0.035, Speed = 0.9, Jump = 0.42 },
+		},
+		["Eggsistential Dread"] = { -- the void
+			Tune = 9, Glow = rgb(150, 70, 255), Colors = { rgb(22, 12, 40), rgb(60, 26, 110), rgb(140, 70, 230) },
+			Columns = { Count = 10, Shape = "Spike", Tall = 0.85, Wide = 0.1, Lean = -0.2 },
+			Fall = { Count = 12, Shape = "Shard", Size = 0.03, Speed = -10 },
+			Swirl = { Count = 10, Shape = "Ball", Size = 0.03, Speed = -0.8 },
+			Motes = { Texture = "Smoke", Rate = 9, Size = 6, Up = 7 },
+		},
+		["Cosmic Stag"] = { -- stars and planets
+			Tune = 10, Glow = rgb(110, 200, 255), Colors = { rgb(255, 236, 150), rgb(150, 110, 255), rgb(110, 220, 255) },
+			Fall = { Count = 16, Shape = "Star", Size = 0.024, Speed = 26 },
+			Swirl = { Count = 9, Shape = "Ball", Size = 0.06, Speed = 0.5 },
+			Columns = { Count = 9, Shape = "Spike", Tall = 0.4, Wide = 0.07, Lean = 0.3 },
+			Motes = { Texture = "Spark", Rate = 18, Size = 2, Up = 5 },
+		},
+		["Stormfeather Phoenix"] = { -- a storm
+			Tune = 11, Glow = rgb(255, 220, 60), Colors = { rgb(60, 120, 240), rgb(150, 210, 255), rgb(255, 224, 60) },
+			Columns = { Count = 9, Shape = "Spike", Tall = 0.62, Wide = 0.06, Lean = 0.36 },
+			Swirl = { Count = 18, Shape = "Flat", Size = 0.032, Speed = 2 },
+			Motes = { Texture = "Smoke", Rate = 10, Size = 6, Up = 4, Side = 18 },
+			Bolts = 5,
+		},
+		["The Zeroth Hatchling"] = { -- creation, in every colour
+			Tune = 12, Glow = rgb(255, 236, 170), Colors = { rgb(255, 90, 130), rgb(255, 214, 70), rgb(110, 240, 130), rgb(80, 190, 255), rgb(190, 110, 255) },
+			Columns = { Count = 15, Shape = "Block", Tall = 0.7, Wide = 0.09, Lean = 0.12, Wave = 0.08 },
+			Fall = { Count = 14, Shape = "Star", Size = 0.024, Speed = -12 },
+			Swirl = { Count = 12, Shape = "Ball", Size = 0.045, Speed = 0.8 },
+			Motes = { Texture = "Spark", Rate = 18, Size = 2, Up = 10 },
+		},
+	} :: { [string]: any },
+}
 
 -- WHEN THE WORDS COME, as shares of a rarity's Payoff.
 HatchConfig.Words = {
