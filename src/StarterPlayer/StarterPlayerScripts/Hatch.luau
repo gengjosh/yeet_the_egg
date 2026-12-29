@@ -2,9 +2,10 @@
 -- Hatch: everything from the egg's landing to "Click to continue": the climb
 -- through the rarities, the cracks, the burst, the creature, its size and its skin.
 -- Flight plays the launch before it. The clock and camera are in HatchCamera, the
--- sky and the light rays behind it in HatchSky, what the egg wears in HatchLook, its
--- cracks and broken shell in HatchCracks, other pieces in HatchPieces, the words in
--- RevealUI and all amounts in HatchConfig. The server has already decided it all; this only plays it.
+-- sky and the light rays behind it in HatchSky, the clear view of giants in HatchClear,
+-- what the egg wears in HatchLook, its cracks and broken shell in HatchCracks, other
+-- pieces in HatchPieces, the words in RevealUI and all amounts in HatchConfig. The
+-- server has already decided it all; this only plays it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -21,6 +22,7 @@ local HatchCamera = require(script.Parent:WaitForChild("HatchCamera"))
 local HatchPieces = require(script.Parent:WaitForChild("HatchPieces"))
 local HatchLook = require(script.Parent:WaitForChild("HatchLook"))
 local HatchCracks = require(script.Parent:WaitForChild("HatchCracks"))
+local HatchClear = require(script.Parent:WaitForChild("HatchClear"))
 local HatchSky = require(script.Parent:WaitForChild("HatchSky"))
 
 local Hatch = {}
@@ -99,6 +101,11 @@ local function prepare(given: any): any
 	return show
 end
 
+-- Pets look along -Z; this turns them to the camera.
+local function facingOf(show: any): number
+	return math.atan2(show.Back * math.cos(show.Angle), -math.sin(show.Angle))
+end
+
 -- Puts the creature in the world, leaping out of the egg at `spot`. It lands at
 -- `first` of its full size (0 to 1); grow makes it larger. Animator only takes over
 -- at wake(), when it has its full size, so it never learns a half-grown pose.
@@ -106,11 +113,10 @@ end
 --   creature.Landed                       .step(dt)   every frame
 local function hatchCreature(show: any, spot: Vector3, first: number, tall: number, leap: number): any
 	local pet, height, home = show.Pet, show.Height, show.Home
-	local model = PetFactory.createPet(pet)
-	local setSkin = PetFactory.getPainter()
+	local model: Model = show.Model or PetFactory.createPet(pet)
+	local setSkin = show.SetSkin or PetFactory.getPainter()
 	local rise, fullScale = PetFactory.getHeight(pet), model:GetScale()
-	-- Pets look along -Z; this turns them to the camera.
-	local facing = math.atan2(show.Back * math.cos(show.Angle), -math.sin(show.Angle))
+	local facing = facingOf(show)
 	-- It starts small enough to have been in the egg.
 	local small = math.clamp(tall * 0.8 / height, 0.02, first)
 	model:RemoveTag("Pet")
@@ -298,9 +304,13 @@ local function playMine(show: any)
 		local feet = body.Ground + UP * body.Lift * 0.5
 		shoot(frame(feet, tall, size.X, back, angle, share, 0.02, Lens.Fov), Lens.Fov, dt, rate)
 	end
+	local stepClear: (() -> ())? = nil
 	-- One frame of the egg being alive.
 	local function live(dt: number)
 		stepLater(dt)
+		if stepClear then
+			stepClear()
+		end
 		tensionNow += (tension - tensionNow) * ease(dt, 3)
 		local k = ease(dt, 10)
 		body.Rock += (EggMoves.RockMin + (EggMoves.RockMax - EggMoves.RockMin) * wild - body.Rock) * k
@@ -442,6 +452,24 @@ local function playMine(show: any)
 		return true
 	end
 
+	-- A creature wider than the lane is made ahead of time, to see what will stand in
+	-- front of it.
+	local finishClear: (() -> ())? = nil
+	local share, fov = HatchCamera.creatureShare(show.Height), HatchCamera.creatureFov(show.Height)
+	local widest = HatchCamera.widestAngle(HatchCamera.standOff(show.Height, show.Width, share, fov))
+	local settled: number? = nil -- the angle it will be seen from
+	if show.Width / 2 > HatchCamera.SAFE_Z - 5 then
+		settled = -show.Side * math.min(widest * 0.6, 0.2) -- the way the camera is drifting
+		local model = PetFactory.createPet(show.Pet)
+		show.Model, show.SetSkin, show.Angle = model, PetFactory.getPainter(), settled
+		model:PivotTo(CFrame.new(show.Home + UP * PetFactory.getHeight(show.Pet)) * CFrame.Angles(0, facingOf(show), 0))
+		local eyes: { Vector3 } = {}
+		for index = -1, 1 do -- it sways this far to both sides
+			eyes[index + 2] = frame(show.Home, show.Height, show.Width, back, (settled :: number) + index * 0.1, share, 0.03, fov).Position
+		end
+		stepClear, finishClear = HatchClear.new(model, eyes)
+	end
+
 	-- 3. IT CRACKS, in the colour of its rarity: first two small ones, then all around
 	-- the egg. What the egg wears falls off where a crack runs through it.
 	cracks = HatchCracks.new(egg, show.BiomeIndex, stage, toCamera(), amount > Amounts.LowQuality or isCalm())
@@ -573,11 +601,15 @@ local function playMine(show: any)
 	-- 7. IT BURSTS: a flash, a ring, bolts all around, and one frozen blink in which the
 	-- shell only just comes apart.
 	local spot, middle = body.Ground, body.Ground + UP * (tall / 2)
+	angle = settled or math.clamp(angle, -widest, widest)
 	show.Angle = angle -- the creature faces the camera, wherever it drifted to
 	table.clear(later)
 	tone = show.Color
 	setSky(stage, show.Pet.Tier, 0.6) -- lighter again, so the creature shows
 	reveal.burst()
+	if finishClear then
+		finishClear() -- the flash hides the change
+	end
 	local stepShell = cracks.shatter(shellColors, 22 + tall * 2.6, tall * 0.04)
 	local stepCrumbs = HatchPieces.shellChunks(middle, size, shellColors, some(look.Shells), tall * 0.1, 24 + tall * 3, stage)
 	dress.scatter()
@@ -653,7 +685,9 @@ local function playMine(show: any)
 				hold(dt)
 			else
 				HatchCamera.setGrey(0.55 * math.min(s * 6, (1 - s) * 5, 1))
-				angle -= show.Side * dt * 0.22
+				if not settled then
+					angle = math.clamp(angle - show.Side * dt * 0.22, -widest, widest)
+				end
 				frameCreature(dt, 0, angle, 4)
 			end
 		end)

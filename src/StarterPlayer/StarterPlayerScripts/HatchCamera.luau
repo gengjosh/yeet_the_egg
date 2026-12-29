@@ -11,6 +11,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local GameConfig = require(Modules:WaitForChild("GameConfig"))
 local Config = require(Modules:WaitForChild("HatchConfig"))
 local VFX = require(script.Parent:WaitForChild("VFX"))
+local HatchClear = require(script.Parent:WaitForChild("HatchClear"))
 
 local HatchCamera = {}
 
@@ -179,6 +180,7 @@ function HatchCamera.take()
 end
 function HatchCamera.letGo()
 	owner = nil
+	HatchClear.restore()
 	reset()
 	grade.Brightness, grade.Saturation, grade.Enabled = 0, 0, false
 end
@@ -200,6 +202,12 @@ function HatchCamera.frame(feet: Vector3, height: number, width: number, back: n
 	local eye = feet + Vector3.new(-back * math.cos(angle) * away, math.max(4, height * 0.35), math.sin(angle) * away)
 	local drop = raise * away * 2 * math.tan(math.rad(fov / 2))
 	return CFrame.lookAt(keepClear(eye), feet + UP * (height / 2 - drop))
+end
+
+-- How far the camera may turn around something it stands `away` from before it would
+-- leave the lane. Giants need it: past this they would no longer look at the camera.
+function HatchCamera.widestAngle(away: number): number
+	return math.asin(math.min((SAFE_Z - 20) / away, 1))
 end
 
 -- Bigger creatures fill more of the screen, so growth shows although the camera

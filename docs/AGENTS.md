@@ -13,7 +13,7 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 ## Who owns what
 | # | Job | Files | Map folder |
 |---|---|---|---|
-| 1 | Reveal and hatch | `StarterPlayerScripts/Flight.luau`, `Hatch.luau`, `HatchCamera.luau`, `HatchPieces.luau`, `HatchLook.luau`, `HatchCracks.luau`, `HatchSky.luau`, `HatchProp.luau`, `DiceShow.luau`, `RevealUI.luau`, `UIReveal.luau`, `BiomeView.luau`, `ReplicatedStorage/Modules/HatchConfig.luau` | - |
+| 1 | Reveal and hatch | `StarterPlayerScripts/Flight.luau`, `Hatch.luau`, `HatchCamera.luau`, `HatchPieces.luau`, `HatchLook.luau`, `HatchCracks.luau`, `HatchSky.luau`, `HatchClear.luau`, `HatchProp.luau`, `DiceShow.luau`, `RevealUI.luau`, `UIReveal.luau`, `BiomeView.luau`, `ReplicatedStorage/Modules/HatchConfig.luau` | - |
 | 15 | Sound | `StarterPlayerScripts/Audio.luau`, `ReplicatedStorage/Modules/SoundConfig.luau` | - |
 | 16 | Meteor shower | `ServerScriptService/MeteorService.luau`, `StarterPlayerScripts/MeteorShower.luau` | - (client effects in a local folder) |
 | 2 | Creatures and pens | `ServerScriptService/CreatureService.luau`, `PenBuilder.luau`, `StarterPlayerScripts/HoldController.luau`, `UIBackpack.luau`, `Animator.luau`, `PenLife.luau` | `workspace.Pets`, `YeetMap.Pens` |
