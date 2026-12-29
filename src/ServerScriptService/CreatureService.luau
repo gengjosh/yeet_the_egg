@@ -67,18 +67,96 @@ local function sync(player: Player)
 			table.insert(backpack, pet)
 		end
 	end
-	Remotes.Pets:FireClient(player, { Backpack = backpack, Held = data.Held, Slots = data.Slots })
+	local held = if flight and flight.Uid == data.Held then false else data.Held
+	Remotes.Pets:FireClient(player, { Backpack = backpack, Held = held, Slots = data.Slots })
 end
 CreatureService.sync = sync
 
 -- HOLDING ----------------------------------------------------------------------
+-- Creatures up to ARMS_HEIGHT studs are hugged; taller ones go overhead.
+local ARMS_HEIGHT = 5
+local TAKE_WAIT = 0.25 -- seconds between two takes: each one builds a model
+local lastTake: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+local poses: { [Player]: () -> () } = {} -- puts the arms back
+
+local function relax(player: Player)
+	local undo = poses[player]
+	if undo then
+		poses[player] = nil
+		undo()
+	end
+end
+
+-- Raises the arms for everyone. `hands` is where the right hand goes, seen from
+-- the root. R15 arms reach with IK, which works on any kind of joint. R6 arms
+-- have no hands, so a still weld takes the place of the animated shoulder.
+local function pose(player: Player, root: BasePart, hands: Vector3, overhead: boolean)
+	local character = root.Parent :: Instance
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local torso = character:FindFirstChild("Torso")
+	local made: { Instance } = {}
+	local stilled: { Motor6D } = {}
+	for side, sign in { Left = -1, Right = 1 } do
+		local arm, hand = character:FindFirstChild(side .. "UpperArm"), character:FindFirstChild(side .. "Hand")
+		local shoulder = torso and torso:FindFirstChild(side .. " Shoulder")
+		if humanoid and arm and hand then
+			local target = Instance.new("Attachment")
+			target.Name = "HoldTarget"
+			target.Position = hands * Vector3.new(sign, 1, 1)
+			target.Parent = root
+			local ik = Instance.new("IKControl")
+			ik.Type = Enum.IKControlType.Position
+			ik.ChainRoot, ik.EndEffector, ik.Target = arm, hand, target
+			ik.Parent = humanoid
+			table.insert(made, target)
+			table.insert(made, ik)
+		elseif shoulder and shoulder:IsA("Motor6D") then
+			local weld = Instance.new("Weld")
+			weld.Name = "HoldArm"
+			weld.Part0, weld.Part1 = shoulder.Part0, shoulder.Part1
+			weld.C0 = shoulder.C0 * CFrame.Angles(0, 0, math.rad(if overhead then 175 else 70) * sign)
+			weld.C1 = shoulder.C1
+			weld.Parent = torso
+			shoulder.Enabled = false
+			table.insert(made, weld)
+			table.insert(stilled, shoulder)
+		end
+	end
+	poses[player] = function()
+		for _, shoulder in stilled do
+			shoulder.Enabled = true
+		end
+		for _, item in made do
+			item:Destroy()
+		end
+	end
+end
+
 local function letGo(player: Player)
 	local data, session = DataManager.get(player), context.getSession(player)
 	if data and session and data.Held then
 		destroyModel(session, data.Held)
 		data.Held = false
 	end
+	relax(player)
 	player:SetAttribute("Carrying", false)
+end
+
+-- Where the creature's feet go and where the right hand goes, from the root.
+local function getGrip(pet: any, root: BasePart): (CFrame, Vector3, boolean)
+	local width, depth, height, front = PetFactory.getFootprint(pet)
+	local k = root.Size.Y / 2 -- how big this avatar is
+	local handX = math.clamp(width * 0.3, 0.6, 1.1) * k
+	if height <= ARMS_HEIGHT then
+		-- A long tail may poke past the player, or the body would be out of reach.
+		local back = math.min(depth - front, height * 0.45)
+		local y = -0.4 * k - math.max(height - 3, 0) * 0.4
+		return CFrame.new(0, y, -0.5 * k - 0.1 - back), Vector3.new(handX, -0.3 * k, -1.5 * k), false
+	end
+	local isR15 = (root.Parent :: Instance):FindFirstChild("UpperTorso") ~= nil
+	local top = if isR15 then 3 * k else 2.1
+	-- Its middle, not its root, goes over the head, so it looks balanced.
+	return CFrame.new(0, top, front - depth / 2), Vector3.new(handX, top - 0.25 * k, -0.1), true
 end
 
 -- Puts a creature from the backpack into the player's hands.
@@ -88,20 +166,46 @@ local function hold(player: Player, uid: string): boolean
 	if not session or not pet or not root or not session.Pen then
 		return false
 	end
-	letGo(player)
+	local flight = session.InFlight
+	if flight and flight.Uid == uid then
+		return false -- its egg is still in the air
+	end
+	-- Built first: if this ever fails, nothing has changed yet.
 	local model = PetFactory.createPet(pet)
 	PetFactory.addLabel(model, pet, false)
+	local feet, hands, overhead = getGrip(pet, root)
+	letGo(player)
+
+	model:SetAttribute("HeldBy", player.UserId)
+	model:SetAttribute("Overhead", overhead)
+	-- Animator gives giants a calm idle with their feet planted. In someone's
+	-- hands that suits every size: the small ones would hop and flip out of them.
+	model:SetAttribute("Giant", true)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- it comes and goes with the character
+	CollectionService:AddTag(model, "HeldPet")
 	local primary = model.PrimaryPart :: BasePart
-	PetFactory.placeOnGround(model, root.CFrame * CFrame.new(0, 3.2, 0))
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0, weld.Part1 = root, primary
-	weld.Parent = primary
+	PetFactory.placeOnGround(model, root.CFrame * feet)
+	-- Every part is already massless, without collisions and out of raycasts.
 	primary.Anchored = false
+	local weld = Instance.new("Weld")
+	weld.Name = "Hold"
+	weld.Part0, weld.Part1 = root, primary
+	weld.C0 = root.CFrame:ToObjectSpace(primary.CFrame)
+	weld.Parent = primary
 	model.Parent = petFolder
 	session.Models[uid] = model
 	data.Held = uid
+	pose(player, root, hands, overhead)
 	player:SetAttribute("Carrying", true)
 	return true
+end
+
+-- Puts the creature the save names back into the hands, if they are empty.
+local function resume(player: Player)
+	local data, session = DataManager.get(player), context.getSession(player)
+	if data and session and data.Held and not session.Models[data.Held] then
+		hold(player, data.Held)
+	end
 end
 
 -- Back into the backpack. Also runs when the player starts another launch.
@@ -230,32 +334,29 @@ local function sellPet(player: Player, pet: any)
 	context.notify(player, `Sold {pet.Name} for ${GameConfig.format(value)}`, true)
 end
 
-local function fillSlot(player: Player, slotIndex: number, pet: any)
-	local data, session = DataManager.get(player), context.getSession(player) :: Session
-	data.Slots[slotIndex] = pet
+-- Shows a creature that was just put into data.Slots.
+local function startEarning(player: Player, slotIndex: number, pet: any, old: any)
+	local session = context.getSession(player) :: Session
 	session.PlacedAt = os.clock()
 	showSlot(player, slotIndex, true)
 	layoutGiants(player)
 	context.publish(player)
-	context.notify(player, `{pet.Name} is earning ${GameConfig.format(GameConfig.getPetIncome(pet))}/sec!`, true)
-end
-
-local function emptySlot(player: Player, slotIndex: number): any
-	local data, session = DataManager.get(player), context.getSession(player) :: Session
-	local pet = data.Slots[slotIndex]
-	data.Slots[slotIndex] = false
-	destroyModel(session, pet.Uid)
-	showSlot(player, slotIndex)
-	layoutGiants(player)
-	return pet
+	local extra = if old then ` {old.Name} is in your backpack` else ""
+	context.notify(player, `{pet.Name} is earning ${GameConfig.format(GameConfig.getPetIncome(pet))}/sec!{extra}`, true)
 end
 
 -- ACTIONS ------------------------------------------------------------------------
 -- What the client may ask for, through Remotes.Creature. Each returns ok, message.
 local actions: { [string]: (Player, any, Session, any) -> (boolean, string) } = {}
 
+local PLACE_RANGE = 80 -- studs. The preview works from a little outside the pen
+
 local function isSlot(value: any): boolean
 	return type(value) == "number" and value % 1 == 0 and value >= 1 and value <= Hub.SlotsPerPen
+end
+
+local function isInFlight(session: any, uid: string): boolean
+	return session.InFlight ~= nil and session.InFlight.Uid == uid
 end
 
 -- Puts the held creature into a slot. A full slot swaps: the old one comes out.
@@ -266,37 +367,62 @@ function actions.Place(player, data, session, slotIndex)
 		return false, "You don't have a pen yet"
 	end
 	local pet, index = find(data, data.Held)
-	if not pet then
+	local root = context.getRoot(player)
+	if not pet or not index or not root or not session.Models[pet.Uid] then
 		return false, "You aren't holding a creature"
 	end
+	local slot = context.getPenModel(session.Pen):FindFirstChild("Slot" .. slotIndex) :: BasePart
+	if (root.Position - slot.Position).Magnitude > PLACE_RANGE then
+		return false, "Go to your pen first"
+	end
+	letGo(player)
+	-- The save changes in one go, before anything is drawn: a creature is never
+	-- in two places, and never in none.
 	local old = data.Slots[slotIndex]
 	table.remove(data.Backpack, index)
-	letGo(player)
+	data.Slots[slotIndex] = pet
 	if old then
-		table.insert(data.Backpack, emptySlot(player, slotIndex))
+		table.insert(data.Backpack, old)
+		destroyModel(session, old.Uid)
 	end
-	fillSlot(player, slotIndex, pet)
-	return true, if old then `{old.Name} is in your backpack` else ""
+	startEarning(player, slotIndex, pet, old)
+	return true, ""
 end
 
-function actions.Stow(player)
+function actions.Stow(player, data)
+	if not data.Held then
+		return false, "You aren't holding a creature"
+	end
 	letGo(player)
 	return true, "Saved in your backpack"
 end
 
 function actions.Take(player, data, session, uid)
-	local flight = session.InFlight
-	if session.Busy or type(uid) ~= "string" or (flight and flight.Uid == uid) or not find(data, uid) then
+	if type(uid) ~= "string" or session.Busy or session.ChargeStart or not find(data, uid) or isInFlight(session, uid) then
+		return false, "You can't take that right now"
+	elseif not session.Pen then
+		return false, "You don't have a pen yet"
+	elseif data.Held == uid and session.Models[uid] then
+		return true, ""
+	end
+	local now = os.clock()
+	if now - (lastTake[player] or 0) < TAKE_WAIT then
+		return false, "Not so fast!"
+	end
+	lastTake[player] = now
+	if not hold(player, uid) then
 		return false, "You can't take that right now"
 	end
-	return hold(player, uid), ""
+	return true, ""
 end
 
 -- Sells a creature from the backpack, or the held one.
 function actions.Sell(player, data, session, uid)
-	local flight = session.InFlight
+	if type(uid) ~= "string" or isInFlight(session, uid) then
+		return false, "You can't sell that"
+	end
 	local pet, index = find(data, uid)
-	if type(uid) ~= "string" or not pet or (flight and flight.Uid == uid) then
+	if not pet or not index then
 		return false, "You can't sell that"
 	end
 	if data.Held == uid then
@@ -329,7 +455,12 @@ local function useSlot(player: Player, penIndex: number, slotIndex: number)
 	if not data.Slots[slotIndex] then
 		actions.Place(player, data, session, slotIndex)
 	elseif os.clock() - session.PlacedAt >= 1 then -- a laggy double tap must not sell what it just placed
-		sellPet(player, emptySlot(player, slotIndex))
+		local pet = data.Slots[slotIndex]
+		data.Slots[slotIndex] = false
+		destroyModel(session, pet.Uid)
+		sellPet(player, pet)
+		showSlot(player, slotIndex)
+		layoutGiants(player)
 	end
 	sync(player)
 end
@@ -365,16 +496,14 @@ function CreatureService.showPen(player: Player)
 		showSlot(player, slotIndex)
 	end
 	layoutGiants(player)
+	resume(player)
 	sync(player)
 end
 
 -- A new character: whatever was in the player's hands when they left, died or
 -- fell goes back into them.
 function CreatureService.onCharacter(player: Player)
-	local data, session = DataManager.get(player), context.getSession(player)
-	if data and session and data.Held and not session.Models[data.Held] then
-		hold(player, data.Held)
-	end
+	resume(player)
 	sync(player)
 end
 
@@ -384,6 +513,8 @@ function CreatureService.onCharacterGone(player: Player)
 	if data and session and data.Held then
 		destroyModel(session, data.Held)
 	end
+	relax(player)
+	player:SetAttribute("Carrying", false)
 end
 
 function CreatureService.isFull(player: Player): boolean
@@ -399,7 +530,14 @@ function CreatureService.finishReveal(player: Player, uid: string)
 		local character = player.Character :: Model
 		character:PivotTo(CFrame.lookAlong(at, -Vector3.xAxis))
 	end
-	hold(player, uid)
+	if not hold(player, uid) then
+		-- Dead or without a character right now: it is handed over with the next one.
+		letGo(player)
+		local data = DataManager.get(player)
+		if data and find(data, uid) then
+			data.Held = uid
+		end
+	end
 	sync(player)
 end
 
@@ -407,10 +545,16 @@ end
 function CreatureService.clear(player: Player)
 	local session = context.getSession(player)
 	if session then
+		-- Leaving mid-reveal: the new creature is in their hands when they return.
+		local data, flight = DataManager.get(player), session.InFlight
+		if data and flight and find(data, flight.Uid) then
+			data.Held = flight.Uid
+		end
 		for uid in table.clone(session.Models) do
 			destroyModel(session, uid)
 		end
 	end
+	relax(player)
 	player:SetAttribute("Carrying", false)
 end
 
@@ -422,9 +566,11 @@ function CreatureService.spawn(player: Player, name: string, tier: string, size:
 	end
 	for slotIndex = 1, Hub.SlotsPerPen do
 		if not data.Slots[slotIndex] then
-			fillSlot(player, slotIndex, {
+			local pet = {
 				Uid = HttpService:GenerateGUID(false), Name = name, Tier = tier, Mutation = mutation or "Normal", Size = size, OneIn = 1,
-			})
+			}
+			data.Slots[slotIndex] = pet
+			startEarning(player, slotIndex, pet, nil)
 			sync(player)
 			return true, `{size} {name} is in slot {slotIndex}`
 		end

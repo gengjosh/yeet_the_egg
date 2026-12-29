@@ -282,7 +282,7 @@ GameConfig.Reveal = {
 		Settle = 0.5, -- after the landing, before the egg grows
 		Stage = 0.85, -- each size stage
 		Crack = 1.1, -- cracks spread and the rarity slams on
-		RankCrack = 0.18, -- more of that per rarity rank above Common
+		RankCrack = 0.18, -- more of that per rarity rank, Common = 1
 		Creature = 2.6, -- name, rarity, odds, size and $/s
 		RankCreature = 0.2,
 	},
