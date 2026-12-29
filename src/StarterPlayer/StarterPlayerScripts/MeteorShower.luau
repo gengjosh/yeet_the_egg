@@ -522,7 +522,7 @@ end
 -- COUNTDOWN --------------------------------------------------------------------
 -- Under the offer card and the banner (both end at y 96), over the callouts, and
 -- narrow enough to fit between a phone's stats and the launch bar.
-local SMALL, BIG = UDim2.fromOffset(128, 42), UDim2.fromOffset(268, 70)
+local SMALL, BIG = UDim2.fromOffset(128, 42), UDim2.fromOffset(268, 94)
 local CALM_COLOR, SOON_COLOR, HOT_COLOR = rgb(92, 72, 190), rgb(214, 84, 70), rgb(255, 112, 20)
 local SOON = 30
 
@@ -553,7 +553,8 @@ local function buildCountdown(ui: any): (boolean, boolean, number) -> ()
 	local spring = Kit.spring(pill)
 	local icon, iconScale = meteorIcon(pill)
 	local title = Kit.plain(pill, 22, { Text = "METEOR SHOWER", Position = UDim2.fromOffset(42, 7), Size = UDim2.new(1, -50, 0, 27), ZIndex = 4 }, 3)
-	local boost = Kit.plain(pill, 26, { Text = `x{GameConfig.Meteor.Boost} LUCK`, Position = UDim2.fromOffset(42, 35), Size = UDim2.fromOffset(134, 29), TextColor3 = rgb(255, 238, 90), ZIndex = 4 }, 4)
+	-- As large as fits the width.
+	local boost = Kit.text(pill, { Text = `LUCK x{GameConfig.Meteor.Boost} - DISTANCE x{GameConfig.Meteor.Distance}`, Position = UDim2.fromOffset(10, 37), Size = UDim2.new(1, -20, 0, 22), TextColor3 = rgb(255, 238, 90), ZIndex = 4 }, 3)
 	local timer = Kit.plain(pill, 26, { Text = "", ZIndex = 4 }, 4)
 
 	local shown, mode, last = false, "", -1
@@ -575,10 +576,10 @@ local function buildCountdown(ui: any): (boolean, boolean, number) -> ()
 			paint.Color = ColorSequence.new(color:Lerp(WHITE, 0.3), color:Lerp(Color3.new(), 0.08))
 			pill.Size = if active then BIG else SMALL
 			title.Visible, boost.Visible = active, active
-			icon.Position = if active then UDim2.new(0, 14, 0.5, 0) else UDim2.new(0, 16, 0.5, 0)
+			icon.Position = if active then UDim2.fromOffset(16, 22) else UDim2.new(0, 16, 0.5, 0)
 			iconScale.Scale = if active then 1.35 else 1
-			timer.Position = if active then UDim2.new(1, -88, 0, 35) else UDim2.fromOffset(38, 0)
-			timer.Size = if active then UDim2.fromOffset(78, 29) else UDim2.new(1, -44, 1, 0)
+			timer.Position = if active then UDim2.fromOffset(0, 61) else UDim2.fromOffset(38, 0)
+			timer.Size = if active then UDim2.new(1, 0, 0, 28) else UDim2.new(1, -44, 1, 0)
 			Kit.springFrom(spring, 0.6)
 		end
 		if left ~= last then
