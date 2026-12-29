@@ -230,9 +230,17 @@ return function(ui: any, screen: ScreenGui)
 		end
 	end
 	-- Counts a "1 in X" up through the zeros, so huge odds feel huge. It never goes
-	-- past `to`, the real number.
+	-- past `to`, the real number. What is certain has no odds to show, so nothing ever
+	-- reads "1 in 1": the word stays hidden, and a count starts at the first real odds.
 	local function climb(word: Word, at: number, seconds: number, from: number, to: number, swellBy: number)
-		from = math.clamp(from, 1, math.max(to, 1))
+		local real = GameConfig.isChance(to)
+		play(at, 0, function()
+			word.Frame.Visible = real
+		end)
+		if not real then
+			return
+		end
+		from = if GameConfig.isChance(from) then math.min(from, to) else to
 		play(at, seconds, function(s)
 			write(word, GameConfig.oneIn(if s >= 1 then to else from * (to / from) ^ easeOut(s)))
 		end)
@@ -501,7 +509,6 @@ return function(ui: any, screen: ScreenGui)
 			paint(climbing, toneOf(step.Name))
 			paint(odds, toneOf(step.Name))
 			odds.Base = 0.8 + 0.035 * rank
-			odds.Frame.Visible = true
 			if index == 1 then
 				setScale(odds, 1)
 			end
@@ -556,7 +563,6 @@ return function(ui: any, screen: ScreenGui)
 		paint(answer, color)
 		slamWord(answer, 0, 0.26)
 		paint(odds, color)
-		odds.Frame.Visible = true
 		climb(odds, 0, 0.25, if index > 1 then info.Reveal.Sizes[index - 1].OneIn else info.Reveal.Creature, step.OneIn, 0.1 + 0.03 * index)
 	end
 
@@ -620,9 +626,11 @@ return function(ui: any, screen: ScreenGui)
 		slamWord(rarity, T * Words.Rarity, slamFor)
 
 		-- FINAL ODDS: creature, size and skin together
-		write(final, GameConfig.oneIn(info.Reveal.Skin))
-		paint(final, WHITE)
-		slamWord(final, T * Words.Odds, slamFor)
+		if GameConfig.isChance(info.Reveal.Skin) then
+			write(final, GameConfig.oneIn(info.Reveal.Skin))
+			paint(final, WHITE)
+			slamWord(final, T * Words.Odds, slamFor)
+		end
 
 		-- $/s counts up with ticks that climb, then cash flies out of it
 		local from, span = T * Words.Count, T * Words.CountFor

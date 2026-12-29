@@ -587,6 +587,11 @@ function GameConfig.oneIn(value: number): string
 	return ""
 end
 
+-- False for what always happens: that would read "1 in 1".
+function GameConfig.isChance(value: number): boolean
+	return GameConfig.oneIn(value) ~= "1 in 1"
+end
+
 function GameConfig.commas(value: number): string
 	local text = tostring(math.floor(value + 0.5))
 	local out = string.gsub(string.reverse(text), "(%d%d%d)", "%1,")
