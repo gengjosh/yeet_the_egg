@@ -1,8 +1,8 @@
 --!strict
 -- HatchCracks: the cracks in the egg, and the shell that breaks apart along them.
 -- Eight starting points lie evenly over the whole egg, like the corners of a box.
--- From each one three jagged arms, with a side branch each, grow toward its
--- neighbours. Stage 1 opens two of them, stage 2 four around the egg, stage 3 all
+-- From each one three thin jagged cracks, with side branches, grow toward its
+-- neighbours: dark cuts that end in a point, with light deep inside. Stage 1 opens two of them, stage 2 four around the egg, stage 3 all
 -- eight, and there the arms meet. The six areas between them are the six pieces of
 -- the broken shell.
 --
@@ -18,7 +18,7 @@ local HatchCracks = {}
 
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local UP = Vector3.yAxis
-local PLASTIC, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
+local PLASTIC = Enum.Material.SmoothPlastic
 
 -- THE SHELL'S REAL SURFACE, measured from the egg models (shell and raised pattern
 -- together), because the eggs are neither ellipsoids nor alike. Radius holds the
@@ -100,6 +100,8 @@ local STEPS = 4 -- straight stretches in a line from one start to the next
 local APART = math.rad(50) -- the least angle between two starts, seen from the middle
 -- How far an arm reaches at levels 0 to 3, by the stage its start opens in. At a
 -- half it meets the arm from the other side.
+local WIDE = 0.17 -- studs across a crack where it starts, on an egg as large as its model
+local GLOW = 0.5 -- and how much of that is light
 local REACH = { { 0, 0.27, 0.38, 0.5 }, { 0, 0, 0.36, 0.5 }, { 0, 0, 0, 0.5 } }
 
 local function spread(yaw: number, random: Random): { Vector3 }
@@ -148,28 +150,57 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 	folder.Parent = parent
 	local cracks: any = { Light = 0, Level = 0 }
 	local goal, speed, color = 0, 4, WHITE
-	local pieces: { any } = {}
-	local shown: { any } = {}
-	local parts: { BasePart }, places: { CFrame } = {}, {}
+	local arms: { any } = {}
 
-	-- A straight stretch of crack, from a to b on the shell. It is drawn while the
-	-- arm of `start` grows from `from` to `to`. The dark rim is wider but lower, so
-	-- the bright core always lies on top. Both are sunk in: no gap, no floating.
-	local function stretch(a: Vector3, b: Vector3, start: number, from: number, to: number, wide: number, edge: string, rim: boolean)
-		local up = outward(surface, (a + b).Unit)
-		for layer = if rim then 1 else 2, 2 do
-			local core = layer == 2
-			local part = prop(Vector3.one, if core then WHITE else BLACK, if core then NEON else PLASTIC)
-			part.Name = if core then "Light" else "Rim"
-			table.insert(pieces, {
-				Part = part, Core = core, A = onShell(surface, a), B = onShell(surface, b), Up = up, Start = start, From = from, To = to, Edge = edge,
-				Wide = if core then wide else wide * 1.5 + 0.06, Deep = if core then 0.26 else 0.22, High = if core then 0.05 else 0.03, Done = 0,
-			})
+	-- One jagged crack that grows from its first point on: a dark cut with light deep
+	-- inside. at: how far its start has to reach (see REACH) to get to each point.
+	-- Every point is an attachment on the egg, turned so that its Y is out of the shell
+	-- and the bands on both sides of it meet without a gap.
+	local function crack(start: number, ways: { Vector3 }, at: { number }, wide: number, edge: string?)
+		local arm: any = { Start = start, At = at, Wide = wide, Edge = edge, Spots = {}, Turns = {}, Nodes = {}, Dark = {}, Light = {}, Rough = {}, Done = 0 }
+		for index, way in ways do
+			arm.Spots[index] = onShell(surface, way)
 		end
+		for index, way in ways do
+			local along = arm.Spots[math.min(index + 1, #ways)] - arm.Spots[math.max(index - 1, 1)]
+			local up = outward(surface, way)
+			local side = along:Cross(up).Unit
+			arm.Turns[index] = CFrame.fromMatrix(Vector3.zero, up:Cross(side), up, side)
+			arm.Rough[index] = random:NextNumber(0.7, 1.2)
+			local node = Instance.new("Attachment")
+			node.Name = "Crack"
+			node.CFrame = arm.Turns[index] + arm.Spots[index] * natural
+			node.Parent = egg
+			arm.Nodes[index] = node
+		end
+		for index = 1, #ways - 1 do
+			for layer, list in { arm.Dark, arm.Light } do
+				local beam = Instance.new("Beam")
+				beam.Name = if layer == 1 then "Cut" else "Light"
+				beam.Attachment0, beam.Attachment1 = arm.Nodes[index], arm.Nodes[index + 1]
+				beam.FaceCamera, beam.Segments, beam.Enabled = false, 1, false
+				beam.Transparency = NumberSequence.new(0)
+				beam.LightInfluence, beam.LightEmission, beam.Brightness = if layer == 1 then 1 else 0, if layer == 1 then 0 else 0.35, if layer == 1 then 1 else 3
+				-- Drawn a little nearer than it lies, so raised spots never cover it, while it
+				-- stays exactly on the shell in the picture.
+				beam.ZOffset = (if layer == 1 then 0.1 else 0.13) * large
+				beam.Parent = folder
+				list[index] = beam
+			end
+		end
+		table.insert(arms, arm)
 	end
 
-	-- Every line between two neighbours, as directions from one to the other.
+	-- Every line between two neighbours, as directions from one to the other. The shell
+	-- breaks along its few bends; the crack drawn on it has more and sharper ones.
 	local lines: { [string]: { Vector3 } } = {}
+	local function onLine(line: { Vector3 }, s: number): Vector3
+		local step = math.min(math.floor(s * STEPS), STEPS - 1)
+		return line[step + 1]:Lerp(line[step + 2], s * STEPS - step).Unit
+	end
+	local function aside(way: Vector3, along: Vector3, off: number): Vector3
+		return (way + way:Cross(along).Unit * off).Unit
+	end
 	local function draw(a: number, b: number)
 		local key = a .. "-" .. b
 		local line, flip = { starts[a] }, if random:NextNumber() < 0.5 then 1 else -1
@@ -179,28 +210,34 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 		end
 		table.insert(line, starts[b])
 		lines[key] = line
-		local halves = if fine then 2 else 1 -- shorter stretches hug the curve better
-		for index = 1, STEPS do
-			local from, to = line[index], line[index + 1]
-			for half = 1, halves do
-				local s, e = (index - 1 + (half - 1) / halves) / STEPS, (index - 1 + half / halves) / STEPS
-				local p, q = from:Lerp(to, (half - 1) / halves).Unit, from:Lerp(to, half / halves).Unit
-				-- Each half of the line grows from its own end, and gets thinner on the way.
-				if e <= 0.5 then
-					stretch(p, q, a, s, e, 0.16 - 0.17 * s, key, fine)
-				else
-					stretch(q, p, b, 1 - e, 1 - s, 0.16 - 0.17 * (1 - e), key, fine)
-				end
+		local count = if fine then 6 else 3 -- bends in each half
+		-- Each half of the line grows from its own end, and they meet in the middle.
+		local meet = aside(line[STEPS // 2 + 1], line[STEPS // 2 + 2] - line[STEPS // 2], random:NextNumber(-0.03, 0.03))
+		for _, start in { a, b } do
+			local ways, at = { starts[start] }, { 0 }
+			local zig = if random:NextNumber() < 0.5 then 1 else -1
+			for index = 1, count do
+				local s = (index + (if index < count then random:NextNumber(-0.3, 0.3) else 0)) / count * 0.5
+				local way = onLine(line, if start == a then s else 1 - s)
+				zig = if random:NextNumber() < 0.8 then -zig else zig
+				table.insert(ways, if index == count then meet else aside(way, line[STEPS + 1] - line[1], zig * random:NextNumber(0.02, 0.06)))
+				table.insert(at, s)
 			end
-		end
-		if fine then
-			-- A side branch on each arm, on the outside of its first bend.
-			for _, side in { { 2, a, 1 }, { STEPS, b, STEPS + 1 } } do
-				local bend, root = line[side[1]], line[side[3]]
-				local middle = between(starts[a], starts[b], 0.5, 0)
-				local away = (bend - root).Unit + (bend - middle:Lerp(root, 0.5)).Unit * 0.9
-				local tip = (bend + away.Unit * random:NextNumber(0.2, 0.34)).Unit
-				stretch(bend, tip, side[2], 0.25, 0.36, 0.075, key, false)
+			crack(start, ways, at, WIDE, key)
+			-- Side branches, thinner, that split off and run out in a point.
+			for branch = 1, if fine then 2 else 0 do
+				local root = if branch == 1 then 3 else 5
+				local from = ways[root]
+				local along = (ways[root + 1] - ways[root - 1]).Unit
+				local out = from:Cross(along).Unit * (if (branch == 1) == (zig > 0) then 1 else -1)
+				local run = (along * 0.75 + out).Unit * random:NextNumber(0.2, 0.32) / branch ^ 0.5
+				local twigs, reach = { from }, { at[root] }
+				for step = 1, 3 do
+					local bend = if step < 3 then (if step == 1 then 1 else -1) * random:NextNumber(0.02, 0.045) else 0
+					table.insert(twigs, aside((from + run * step / 3).Unit, run, bend))
+					table.insert(reach, at[root] + 0.04 * step)
+				end
+				crack(start, twigs, reach, WIDE * 0.55)
 			end
 		end
 	end
@@ -234,8 +271,11 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 	function cracks.grow(level: number, newColor: Color3, newSpeed: number?)
 		if newColor ~= color then
 			color = newColor
-			for _, item in pieces do
-				item.Part.Color = if item.Core then color:Lerp(WHITE, 0.35) else color:Lerp(BLACK, 0.72)
+			local dark, bright = ColorSequence.new(color:Lerp(BLACK, 0.88)), ColorSequence.new(color)
+			for _, arm in arms do
+				for index, beam in arm.Dark do
+					beam.Color, arm.Light[index].Color = dark, bright
+				end
 			end
 			for _, shaft in shafts do
 				shaft.Beam.Color = ColorSequence.new(color)
@@ -254,9 +294,11 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 	end
 	function cracks.touches(position: Vector3): boolean
 		local way = (egg.CFrame:PointToObjectSpace(position) / (egg.Size / surface.Size)).Unit
-		for _, item in shown do
-			if item.Core and (way:Dot(item.A.Unit) > 0.99 or way:Dot(((item.A + item.B) / 2).Unit) > 0.99) then
-				return true
+		for _, arm in arms do
+			for index, spot in arm.Spots do
+				if arm.At[index] < arm.Done and way:Dot(spot.Unit) > 0.99 then
+					return true
+				end
 			end
 		end
 		return false
@@ -267,38 +309,54 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 		local below = math.min(math.floor(cracks.Level), 2)
 		return list[below + 1] + (list[below + 2] - list[below + 1]) * (cracks.Level - below)
 	end
+	-- Every crack is widest at its start and thins out to a point where it ends by now.
+	-- When two have met they stay joined by a hair.
 	local function spreadOut()
-		for _, item in pieces do
-			local share = math.clamp((reachOf(item.Start) - item.From) / (item.To - item.From), 0, 1)
-			if share > 0 and share ~= item.Done then
-				if item.Done == 0 then
-					item.Part.Parent = folder
-					table.insert(shown, item)
-					table.insert(parts, item.Part)
+		local scale = egg.Size / surface.Size
+		for _, arm in arms do
+			local at, last = arm.At, #arm.At
+			local reach = math.min(reachOf(arm.Start), at[last])
+			if reach <= at[1] or reach == arm.Done then
+				continue
+			end
+			arm.Done = reach
+			local full = arm.Wide * (0.65 + 0.35 * reach / at[last]) * large
+			local hair = if arm.Edge and reach >= at[last] then 0.22 else 0
+			local function wideAt(index: number): number
+				local left = 1 - math.min((at[index] - at[1]) / (reach - at[1]), 1)
+				return full * math.max(left ^ 0.8, hair) * (if index == 1 then 1 else arm.Rough[index])
+			end
+			for index, beam in arm.Dark do
+				if at[index] >= reach then
+					break
 				end
-				item.Done = share
-				local tip = item.A:Lerp(item.B, share)
-				local long = math.max((tip - item.A).Magnitude, 0.02)
-				local at = CFrame.lookAt((item.A + tip) / 2, tip, item.Up)
-				item.Turn = at.Rotation
-				item.At = at.Position + at.UpVector * (item.High - item.Deep / 2)
-				item.Part.Size = Vector3.new(item.Wide, item.Deep, long + item.Wide * 0.5) * large
+				local share = math.min((reach - at[index]) / (at[index + 1] - at[index]), 1)
+				arm.Nodes[index + 1].Position = arm.Spots[index]:Lerp(arm.Spots[index + 1], share) * scale
+				local light = arm.Light[index]
+				beam.Width0, beam.Width1 = wideAt(index), wideAt(index + 1)
+				light.Width0, light.Width1 = beam.Width0 * GLOW, beam.Width1 * GLOW
+				beam.Enabled, light.Enabled = true, true
 			end
 		end
 	end
 
+	local sizeNow = egg.Size
 	function cracks.step(dt: number)
 		if cracks.Level ~= goal then
 			cracks.Level = if goal > cracks.Level then math.min(cracks.Level + dt * speed, goal) else goal
 			spreadOut()
 		end
 		-- The shell bulges and squashes; stay on it.
-		local scale, frame = egg.Size / surface.Size, egg.CFrame
-		for index, item in shown do
-			places[index] = frame * (item.Turn + item.At * scale)
-		end
-		if #parts > 0 then
-			workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+		local scale = egg.Size / surface.Size
+		if egg.Size ~= sizeNow then
+			sizeNow = egg.Size
+			for _, arm in arms do
+				for index, node in arm.Nodes do
+					if arm.At[index] <= arm.Done then
+						node.Position = arm.Spots[index] * scale
+					end
+				end
+			end
 		end
 		for index, shaft in shafts do
 			local open = cracks.Level > OPENS_IN[index] - 1
@@ -317,13 +375,15 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 
 	function cracks.destroy()
 		folder:Destroy()
-		for _, item in pieces do
-			item.Part:Destroy()
+		for _, arm in arms do
+			for _, node in arm.Nodes do
+				node:Destroy()
+			end
 		end
 	end
 
 	-- THE SHELL BREAKS along those lines, into curved pieces that still have the
-	-- glowing edge on them. Hide the egg yourself. colors: the shell's own shades and,
+	-- crack on their edge. Hide the egg yourself. colors: the shell's own shades and,
 	-- last, its pattern. force: studs a second. gap: moves them apart at once, for a
 	-- look at them standing still. Returns step(dt).
 	function cracks.shatter(colors: { Color3 }, force: number, gap: number): (number) -> ()
@@ -407,9 +467,19 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 					triangle(Vector3.zero, at(border[step]), at(border[step % count + 1]))
 				end
 			end
-			for _, item in shown do
-				if edges[item.Edge] then
-					keep(item.Part, item.Turn + (item.At * scale - middle))
+			-- The cracks go along, straightened to the edge that broke there.
+			chunk.Beams = {}
+			for _, arm in arms do
+				if arm.Edge and edges[arm.Edge] then
+					local first, line = chunk.Offsets[1]:Inverse(), lines[arm.Edge]
+					local ahead = line[1] == starts[arm.Start]
+					for index, node in arm.Nodes do
+						local spot = at(onLine(line, if ahead then arm.At[index] else 1 - arm.At[index]))
+						node.CFrame = first * (arm.Turns[index] + spot)
+						node.Parent = chunk.Parts[1]
+					end
+					table.move(arm.Dark, 1, #arm.Dark, #chunk.Beams + 1, chunk.Beams)
+					table.move(arm.Light, 1, #arm.Light, #chunk.Beams + 1, chunk.Beams)
 				end
 			end
 			local out = frame:VectorToWorldSpace(way)
@@ -422,8 +492,14 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 			chunk.Frame += out * gap
 			chunks[index] = chunk
 		end
-		table.clear(shown)
-		table.clear(parts)
+		for _, arm in arms do
+			if not arm.Edge then
+				for index, beam in arm.Dark do
+					beam:Destroy()
+					arm.Light[index]:Destroy()
+				end
+			end
+		end
 
 		local function show(dt: number)
 			for index = #chunks, 1, -1 do
@@ -457,6 +533,10 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 				if left < 1 then
 					for _, part in chunk.Parts do
 						part.Transparency = 1 - left
+					end
+					local clear = NumberSequence.new(1 - left)
+					for _, beam in chunk.Beams do
+						beam.Transparency = clear
 					end
 				end
 			end
