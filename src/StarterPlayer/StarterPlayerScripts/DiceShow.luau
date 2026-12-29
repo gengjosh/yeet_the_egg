@@ -1,7 +1,6 @@
 --!strict
 -- DiceShow: the row of dice that multiply into your luck. The egg leaves the
--- slingshot in a white burst, time freezes with the egg hanging behind its shock
--- wave, and in front of the dimmed scene the dice drop in, roll one after another
+-- slingshot in a white burst, time freezes with the egg in the air, and in front of the dimmed scene the dice drop in, roll one after another
 -- and send their numbers up into the Luck counter. The server has already rolled;
 -- every die ends on the side it was given. During a meteor shower a meteor then hits
 -- the total. Times are in HatchConfig.Dice, the words in RevealUI.
@@ -18,7 +17,7 @@ local DiceShow = {}
 
 local Config = HatchConfig.Dice
 local rgb = Color3.fromRGB
-local WHITE, BLACK, NAVY = Color3.new(1, 1, 1), Color3.new(0, 0, 0), rgb(22, 20, 52)
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local FIRE = rgb(255, 130, 30)
 local UP = Vector3.yAxis
 local PLASTIC, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
@@ -110,44 +109,6 @@ local function buildBurst(center: Vector3, stage: Instance): (number) -> ()
 	end
 end
 
--- The shock wave the egg hangs behind: a crescent in front of it, with streaks that
--- trail back. Returns place(egg's position, how far it has opened 0..1).
-local function buildWave(color: Color3, stage: Instance): (Vector3, number) -> ()
-	local pieces: { any } = {}
-	local COUNT = 13
-	for index = 1, COUNT do
-		local along = (index - (COUNT + 1) / 2) / ((COUNT - 1) / 2) -- -1 to 1
-		local thick = 1 - along * along * 0.85 -- thin at both ends
-		for layer = 1, 2 do
-			local outer = layer == 1
-			local part = prop(Vector3.new((if outer then 0.8 else 1.3) * thick, 1.5, 0.8), if outer then color:Lerp(NAVY, 0.55) else WHITE, if outer then PLASTIC else NEON)
-			part.Transparency = if outer then 0 else 0.15
-			part.Parent = stage
-			table.insert(pieces, { Part = part, Angle = along * 1.35, Far = if outer then 1 else 0.87, Full = part.Size })
-		end
-		if index % 2 == 0 then
-			local streak = prop(Vector3.new(0.25, 0.9 * thick, 3 + 3.5 * thick), WHITE:Lerp(color, 0.2), NEON, true)
-			streak.Transparency = 0.35
-			streak.Parent = stage
-			table.insert(pieces, { Part = streak, Angle = along * 1.2, Far = 0.8, Full = streak.Size, Streak = true })
-		end
-	end
-	return function(egg: Vector3, open: number)
-		for _, piece in pieces do
-			local out = Vector3.new(math.cos(piece.Angle) * 5.2, math.sin(piece.Angle) * 7.2, 0) * piece.Far * open
-			local spot = egg + Vector3.new(-1.6, 0, 0) + out
-			piece.Part.Size = piece.Full * math.max(open, 0.05)
-			if piece.Streak then
-				piece.Part.CFrame = CFrame.new(spot - Vector3.xAxis * piece.Full.Z * open * 0.5) * CFrame.Angles(0, -math.pi / 2, 0)
-			else
-				-- Each block lies along the curve.
-				local way = Vector3.new(-math.sin(piece.Angle) * 5.2, math.cos(piece.Angle) * 7.2, 0)
-				piece.Part.CFrame = CFrame.new(spot) * CFrame.Angles(0, 0, math.atan2(way.Y, way.X) - math.pi / 2)
-			end
-		end
-	end
-end
-
 -- A chunky burning rock.
 local function buildMeteor(stage: Instance): BasePart
 	local core = prop(Vector3.one * 2.4, rgb(255, 120, 30), NEON)
@@ -177,7 +138,7 @@ end
 
 -- Plays it for our own launch and yields until time goes on. Everything it builds
 -- goes in `stage`, which the caller destroys, also when something breaks.
---   given: { Egg, From, Hang, Side, Wake, Color }: the egg whips from From to Hang;
+--   given: { Egg, From, Hang, Side, Wake }: the egg whips from From to Hang;
 --   Side is the way to the middle of the canyon, where the camera has room.
 function DiceShow.play(info: any, stage: Instance, reveal: any, given: any)
 	local dice: { number } = info.Luck.Dice
@@ -223,7 +184,6 @@ function DiceShow.play(info: any, stage: Instance, reveal: any, given: any)
 	sheet.Parent = stage
 
 	local setBurst = buildBurst(lane + Vector3.new(1.5, 6, 0), stage)
-	local setWave = buildWave(given.Color, stage)
 
 	-- THE TIMETABLE. Every die takes as long as any other; fewer dice are just done
 	-- sooner. All in seconds after the release.
@@ -265,7 +225,6 @@ function DiceShow.play(info: any, stage: Instance, reveal: any, given: any)
 		egg.CFrame = CFrame.new(spot) * CFrame.Angles(0, 0, -out * 5 - time * 0.12)
 		given.Wake.update(spot, out * 0.4 + time * 0.05, 0)
 		setBurst(math.min(time / Config.Burst, 1))
-		setWave(spot, smooth((time - 0.08) / 0.25))
 
 		-- THE CAMERA snaps to the side, and the scene goes dark.
 		local swing = smooth((time - Config.Near) / Config.Swing)

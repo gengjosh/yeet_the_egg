@@ -246,7 +246,7 @@ local function runFlight(info: any, stage: Folder)
 		frozen.Parent = stage
 		-- Short of where it lands, so a tiny throw never flies backwards.
 		local hang = Vector3.new(math.min(HANG.X, studs * 0.6), HANG.Y, info.Origin.Z)
-		DiceShow.play(info, frozen, reveal, { Egg = egg, From = start, Hang = hang, Side = side, Wake = wake, Color = trailConfig.Colors[1] })
+		DiceShow.play(info, frozen, reveal, { Egg = egg, From = start, Hang = hang, Side = side, Wake = wake })
 		start = egg.Position
 		frozen:Destroy()
 		showSigns()
