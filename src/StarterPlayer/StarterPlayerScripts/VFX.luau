@@ -400,6 +400,9 @@ local WAKES = {
 	{ Texture = "Spark", Size = 1.4, Speed = 16, Pull = -14, Colors = { WHITE, Color3.fromRGB(110, 190, 255) } },
 	{ Texture = "Spark", Size = 1.6, Speed = 26, Pull = 0, Colors = { Color3.fromRGB(255, 130, 210), Color3.fromRGB(120, 220, 255) } },
 	{ Texture = "Spark", Size = 1.8, Speed = 34, Pull = 0, Colors = { Color3.fromRGB(190, 130, 255), Color3.fromRGB(120, 235, 255) } },
+	{ Texture = "Smoke", Size = 1.8, Speed = 20, Pull = 8, Colors = { Color3.fromRGB(255, 190, 60), Color3.fromRGB(255, 70, 30) } }, -- embers
+	{ Texture = "Spark", Size = 1.5, Speed = 14, Pull = 12, Colors = { WHITE, Color3.fromRGB(90, 225, 235) } }, -- bubbles
+	{ Texture = "Spark", Size = 1.8, Speed = 30, Pull = 0, Colors = { Color3.fromRGB(255, 226, 110), WHITE } }, -- sun dust
 }
 
 function VFX.wake(egg: BasePart, stage: Instance, colors: { Color3 }): any
@@ -419,7 +422,7 @@ function VFX.wake(egg: BasePart, stage: Instance, colors: { Color3 }): any
 		emitter.Size = fade(style.Size)
 		emitter.Speed = NumberRange.new(style.Speed * 0.4, style.Speed)
 		emitter.Acceleration = Vector3.new(0, style.Pull, 0)
-		emitter.Rate = 45 + index * 18
+		emitter.Rate = 45 + math.min(index, 6) * 18
 	end
 	function wake.update(position: Vector3, time: number, speed: number)
 		-- Sonic booms: rings left hanging in the air behind a fast egg.
@@ -446,10 +449,10 @@ function VFX.gate(position: Vector3, color: Color3, index: number, quality: numb
 	VFX.burst(position, color, 110 * quality, 110, 3.4)
 	VFX.streaks(position, color, 50 * quality, 240, 5)
 	VFX.flare(position, color, 60, 0.6)
-	VFX.shards(position, { color, WHITE, color:Lerp(WHITE, 0.5) }, math.floor((36 + index * 6) * quality), 70, 4.5, {
+	VFX.shards(position, { color, WHITE, color:Lerp(WHITE, 0.5) }, math.floor((36 + math.min(index, 6) * 6) * quality), 70, 4.5, {
 		Flat = true, Spread = Vector3.new(4, 40, 70), Drift = Vector3.new(170, 10, 0), Life = 1.1, Transparency = 0.25,
 	})
-	if index >= 5 then -- the last two biomes
+	if index == 5 or index == 6 or index == #WAKES then -- Rainbow, Cosmic and the Sky Temple
 		for side = -1, 1, 2 do
 			VFX.lightning(position + Vector3.new(0, 45, side * 40), position, color, 0.9, 6)
 		end
