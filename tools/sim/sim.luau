@@ -78,6 +78,10 @@ for index = 1, biomes do
 end
 local buys: { [string]: any } = {}
 local lucky = {}
+local slow: { any } = {} -- by biome: how many new things, and how many came more than 5 minutes after the last
+for index = 1, biomes do
+	slow[index] = { 0, 0 }
+end
 
 for _ = 1, count do
 	local cash, level, xp, bought, sling, trail, now, n = 0, 1, 0, 0, 1, 1, 0, 0
@@ -99,7 +103,9 @@ for _ = 1, count do
 		else
 			table.insert(gapsLate, gap)
 			events += 1
+			slow[at][1] += 1
 			if gap > 300 then
+				slow[at][2] += 1
 				late5 += 1
 			end
 		end
@@ -206,7 +212,7 @@ for _ = 1, count do
 				cash -= nextTrail.Cost
 				trail += 1
 				new("trail " .. nextTrail.Name, true)
-			elseif cash >= strength and (strength < income * 60 + 60 or not nextSling) then
+			elseif cash >= strength and (strength < income * 150 + 60 or not nextSling) then
 				cash -= strength
 				bought += 1
 				new("strength " .. bought)
@@ -254,6 +260,11 @@ if report ~= "biomes" then
 	for _, item in list do
 		print(("  %-26s %7s min  (%d of %d)"):format(item[1], minutes(item[2]), item[3], count))
 	end
+	local line = "gaps over 5 min per player:"
+	for index = 1, biomes do
+		line ..= (" %s %.1f of %.0f |"):format(C.Biomes[index].Name, slow[index][2] / count, slow[index][1] / count)
+	end
+	print(line)
 	if #lucky > 0 then
 		local ns, share = {}, {}
 		for _, item in lucky do

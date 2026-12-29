@@ -106,7 +106,10 @@ local function migrate(data: any, saved: any)
 		end
 		return pet
 	end
-	data.Luck = readLuck(data.Luck)
+	if saved.Luck == nil and type(data.StrengthBought) == "number" then
+		data.StrengthBought = GameConfig.convertStrength(data.StrengthBought) -- a save from before the smaller upgrades
+	end
+	data.Luck = readLuck(saved.Luck)
 	local slots, backpack = {}, {}
 	local function keep(pet: any)
 		local good = check(pet)

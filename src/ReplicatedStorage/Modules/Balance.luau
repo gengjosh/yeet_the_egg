@@ -26,7 +26,7 @@ Balance.Biomes = {
 		Loot = { First = "Rare", Epic = 1050, Legendary = 24e3, Mythic = 1.05e6, Secret = 1.4e7, Celestial = 5e8, Eternal = 5e10 } },
 	["Sunken Kingdom"] = { Start = 26000, End = 32000, Income = 1e7,
 		Loot = { First = "Rare", Epic = 950, Legendary = 21e3, Mythic = 9e5, Secret = 1.2e7, Celestial = 4e8, Eternal = 4e10 } },
-	["Sky Temple"] = { Start = 32000, End = 39000, Income = 1e8,
+	["Sky Temple"] = { Start = 32000, End = 48000, Income = 1e8,
 		Loot = { First = "Rare", Epic = 850, Legendary = 18e3, Mythic = 8e5, Secret = 1e7, Celestial = 3e8, Eternal = 3e10 } },
 } :: { [string]: any }
 
@@ -41,36 +41,39 @@ Balance.Offline = { Rate = 0.25, MaxSeconds = 8 * 3600 }
 -- Every one throws at least 30% further than the one before.
 Balance.Slingshots = {
 	Wooden = { Cost = 0, Power = 1, Dice = 2 },
-	Reinforced = { Cost = 490, Power = 1.35, Dice = 2 },
-	Iron = { Cost = 12700, Power = 2.1, Dice = 3 },
-	Gold = { Cost = 560000, Power = 3.5, Dice = 3 },
-	Crystal = { Cost = 43100000, Power = 5, Dice = 4 },
-	Inferno = { Cost = 5030000000, Power = 6.8, Dice = 5 },
-	Storm = { Cost = 1250000000000, Power = 8.9, Dice = 6 },
-	Cosmic = { Cost = 64800000000000, Power = 11.6, Dice = 7 },
-	Magma = { Cost = 1870000000000000, Power = 15.1, Dice = 7 },
+	Reinforced = { Cost = 642, Power = 1.35, Dice = 2 },
+	Iron = { Cost = 12600, Power = 2.1, Dice = 3 },
+	Gold = { Cost = 500000, Power = 3.5, Dice = 3 },
+	Crystal = { Cost = 17900000, Power = 5, Dice = 4 },
+	Inferno = { Cost = 4280000000, Power = 6.8, Dice = 5 },
+	Storm = { Cost = 650000000000, Power = 8.9, Dice = 6 },
+	Cosmic = { Cost = 30800000000000, Power = 11.6, Dice = 7 },
+	Magma = { Cost = 158000000000000, Power = 15.1, Dice = 7 },
 } :: { [string]: any }
 
 -- TRAILS, by Id. XP multiplies training.
 Balance.Trails = {
 	Basic = { Cost = 0, XP = 1 },
-	Spark = { Cost = 1730, XP = 1.5 },
-	Ember = { Cost = 35200, XP = 2.5 },
-	Neon = { Cost = 446000000, XP = 4 },
-	Plasma = { Cost = 30400000000000, XP = 8 },
-	Glitch = { Cost = 312000000000000, XP = 20 },
+	Spark = { Cost = 2460, XP = 1.5 },
+	Ember = { Cost = 33300, XP = 2.5 },
+	Neon = { Cost = 450000000, XP = 4 },
+	Plasma = { Cost = 7710000000000, XP = 8 },
+	Glitch = { Cost = 63100000000000, XP = 20 },
 } :: { [string]: any }
 
--- STRENGTH: 5 per training level and 5 per upgrade bought at the pen.
+-- STRENGTH: 5 per training level. Upgrades bought at the pen: { after this many, each gives }.
+-- Later ones are smaller and there are more of them, so something new is always close.
+Balance.StrengthUpgrades = { { 0, 5 }, { 20, 2 }, { 43, 1 } }
 Balance.StartStrength = 10
 Balance.StrengthPerLevel = 5
 Balance.Training = { Interval = 0.8, BaseXP = 5 }
 function Balance.xpNeeded(level: number): number
-	return 65 * 1.25 ^ (level - 1)
+	-- Steeper from level 14, where bought upgrades take over as the main source of strength.
+	return 65 * 1.25 ^ (level - 1) * 1.25 ^ math.max(level - 14, 0)
 end
 -- { upgrades bought, what the next one costs }. Prices between two rows grow evenly.
 Balance.StrengthCosts = {
-	{ 0, 20 }, { 5, 1710 }, { 15, 63000 }, { 22, 3180000 }, { 27, 226000000 }, { 32, 5430000000000 }, { 37, 8100000000000000 }, { 40, 151000000000000000 }, { 43, 467000000000000000 }, { 46, 1510000000000000000 }, { 50, 5280000000000000000 },
+	{ 0, 20 }, { 5, 2520 }, { 15, 58700 }, { 20, 599000 }, { 25, 1300000 }, { 37, 38900000 }, { 45, 401000000000 }, { 60, 17600000000000 }, { 75, 47500000000000 }, { 90, 71200000000000 }, { 105, 107000000000000 }, { 120, 160000000000000 },
 }
 function Balance.strengthCost(bought: number): number
 	local rows = Balance.StrengthCosts

@@ -1,0 +1,72 @@
+== unlucky
+first 10 min: median gap 0 s, 9 in 10 under 35 s | after: median 74 s, 95% under 266 s, 3.98% over 5 min
+  slingshot Reinforced           2.5 min  (1000 of 1000)
+  trail Spark Trail              3.5 min  (1000 of 1000)
+  slingshot Iron                 5.5 min  (1000 of 1000)
+  trail Ember Trail              6.9 min  (1000 of 1000)
+  slingshot Gold                12.0 min  (1000 of 1000)
+  slingshot Crystal             21.9 min  (1000 of 1000)
+  trail Neon Trail              28.5 min  (1000 of 1000)
+  slingshot Inferno             36.3 min  (1000 of 1000)
+  slingshot Storm               56.7 min  (1000 of 1000)
+  trail Plasma Trail            79.5 min  (1000 of 1000)
+  slingshot Cosmic              96.6 min  (1000 of 1000)
+  trail Glitch Trail           119.6 min  (1000 of 1000)
+  slingshot Magma              152.5 min  (1000 of 1000)
+gaps over 5 min per player: Meadow 0.0 of 0 | Forest 0.0 of 0 | Savanna 0.0 of 15 | Snow 0.0 of 20 | Rainbow 0.3 of 14 | Cosmic 0.8 of 17 | Volcano 1.3 of 16 | Sunken Kingdom 2.4 of 16 | Sky Temple 0.4 of 31 |
+lucky throw: throw 8 to 15, adds a median 266% to the income, 1 in 10 under 101%
+
+== average
+first 10 min: median gap 0 s, 9 in 10 under 35 s | after: median 74 s, 95% under 213 s, 2.37% over 5 min
+  slingshot Reinforced           1.9 min  (1000 of 1000)
+  trail Spark Trail              2.9 min  (1000 of 1000)
+  slingshot Iron                 5.0 min  (1000 of 1000)
+  trail Ember Trail              6.4 min  (1000 of 1000)
+  slingshot Gold                10.8 min  (1000 of 1000)
+  slingshot Crystal             19.7 min  (1000 of 1000)
+  trail Neon Trail              25.4 min  (1000 of 1000)
+  slingshot Inferno             32.2 min  (1000 of 1000)
+  slingshot Storm               50.9 min  (1000 of 1000)
+  trail Plasma Trail            70.6 min  (1000 of 1000)
+  slingshot Cosmic              86.1 min  (1000 of 1000)
+  trail Glitch Trail           113.2 min  (1000 of 1000)
+  slingshot Magma              145.2 min  (1000 of 1000)
+gaps over 5 min per player: Meadow 0.0 of 0 | Forest 0.0 of 0 | Savanna 0.0 of 14 | Snow 0.0 of 20 | Rainbow 0.2 of 15 | Cosmic 0.6 of 17 | Volcano 0.8 of 15 | Sunken Kingdom 1.2 of 19 | Sky Temple 0.3 of 30 |
+lucky throw: throw 8 to 15, adds a median 204% to the income, 1 in 10 under 90%
+
+== lucky
+first 10 min: median gap 0 s, 9 in 10 under 36 s | after: median 71 s, 95% under 174 s, 1.29% over 5 min
+  slingshot Reinforced           1.1 min  (1000 of 1000)
+  trail Spark Trail              1.6 min  (1000 of 1000)
+  slingshot Iron                 4.6 min  (1000 of 1000)
+  trail Ember Trail              6.0 min  (1000 of 1000)
+  slingshot Gold                 9.9 min  (1000 of 1000)
+  slingshot Crystal             17.9 min  (1000 of 1000)
+  trail Neon Trail              23.1 min  (1000 of 1000)
+  slingshot Inferno             29.3 min  (1000 of 1000)
+  slingshot Storm               46.2 min  (1000 of 1000)
+  trail Plasma Trail            63.7 min  (1000 of 1000)
+  slingshot Cosmic              78.2 min  (1000 of 1000)
+  trail Glitch Trail           106.7 min  (1000 of 1000)
+  slingshot Magma              151.4 min  (1000 of 1000)
+gaps over 5 min per player: Meadow 0.0 of 0 | Forest 0.0 of 0 | Savanna 0.0 of 12 | Snow 0.0 of 21 | Rainbow 0.1 of 15 | Cosmic 0.5 of 17 | Volcano 0.4 of 15 | Sunken Kingdom 0.5 of 20 | Sky Temple 0.2 of 30 |
+lucky throw: throw 8 to 15, adds a median 161% to the income, 1 in 10 under 80%
+
+== casual
+first 10 min: median gap 0 s, 9 in 10 under 67 s | after: median 79 s, 95% under 323 s, 6.44% over 5 min
+  slingshot Reinforced           2.3 min  (1000 of 1000)
+  trail Spark Trail              4.1 min  (1000 of 1000)
+  slingshot Iron                 7.0 min  (1000 of 1000)
+  trail Ember Trail             10.1 min  (1000 of 1000)
+  slingshot Gold                16.0 min  (1000 of 1000)
+  slingshot Crystal             29.5 min  (1000 of 1000)
+  trail Neon Trail              39.9 min  (1000 of 1000)
+  slingshot Inferno             50.7 min  (1000 of 1000)
+  slingshot Storm               80.4 min  (1000 of 1000)
+  trail Plasma Trail           106.8 min  (1000 of 1000)
+  slingshot Cosmic             127.3 min  (1000 of 1000)
+  trail Glitch Trail           150.6 min  (1000 of 1000)
+  slingshot Magma              185.1 min  (1000 of 1000)
+gaps over 5 min per player: Meadow 0.0 of 0 | Forest 0.0 of 8 | Savanna 0.0 of 20 | Snow 0.1 of 20 | Rainbow 1.4 of 14 | Cosmic 1.6 of 18 | Volcano 1.6 of 9 | Sunken Kingdom 3.2 of 18 | Sky Temple 1.3 of 37 |
+lucky throw: throw 8 to 15, adds a median 216% to the income, 1 in 10 under 93%
+

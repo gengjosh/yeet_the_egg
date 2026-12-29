@@ -23,3 +23,18 @@
 - **Slingshots from Inferno upward and the last two trails cost more again,** or the game would have been finished in under 9 hours.
 - **The luck number in the corner is now your number of dice.**
 - **Old saves:** nothing to convert. A creature keeps the odds it was hatched with, so your rarest hatch record stays too.
+
+# Balance and content update (2026-12-29)
+
+- **Every tuning number is in `Balance.luau`.** `python tools/sim/run.py` plays the real configs; `--what gaps` shows how often something new comes, `--what check` tests every promise (guarantees, bounce shares, old creatures).
+- **The last biomes are longer:** 6, 6 and 16 km. With at least 30% per slingshot they would otherwise be over in minutes.
+- **One new slingshot, Magma.** The other eight reach the rest on time.
+- **Strength upgrades at the pen give 5, then 2 from the 21st and 1 from the 44th,** so there is always one close by. Old saves are converted and never lose strength.
+- **Training levels cost more from level 15 on,** or trails alone would carry players through the last biomes. Levels already reached stay.
+- **Bounce chances are shares of all throws:** 65% bounce at least once, 40% at least twice, 20% three times, 5% end in a MEGA BOUNCE.
+- **The first hatch in a new biome is guaranteed Rare or better from Forest on.** Meadow is where everybody starts.
+- **Creatures from before keep exactly what they earn.** New ones earn 10x more per biome.
+- **The odds on a hatch are its normal odds.** The odds screen shows a player's own, Lucky Meter included.
+- **The Lucky Meter moves after the hatch,** so it doesn't give the creature away.
+- **Cosmic's black hole behind the finish is gone,** because the Volcano starts there now. The Sky Temple has the finish.
+- **The simulator ignores rebirths.**

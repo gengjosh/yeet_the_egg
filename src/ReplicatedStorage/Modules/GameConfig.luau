@@ -715,8 +715,37 @@ function GameConfig.getXPNeeded(level: number): number
 	return math.floor(Balance.xpNeeded(level))
 end
 
+-- What the next upgrade at the pen adds.
+function GameConfig.getStrengthGain(bought: number): number
+	local gain = 0
+	for _, step in Balance.StrengthUpgrades do
+		if bought >= step[1] then
+			gain = step[2]
+		end
+	end
+	return gain
+end
+
+local function strengthOf(bought: number): number
+	local steps, total = Balance.StrengthUpgrades, 0
+	for index, step in steps do
+		local last = if steps[index + 1] then steps[index + 1][1] else math.huge
+		total += math.max(math.min(bought, last) - step[1], 0) * step[2]
+	end
+	return total
+end
+
 function GameConfig.getStrength(level: number, bought: number): number
-	return GameConfig.StartStrength + GameConfig.StrengthPerLevel * (level - 1 + bought)
+	return GameConfig.StartStrength + GameConfig.StrengthPerLevel * (level - 1) + strengthOf(bought)
+end
+
+-- Every upgrade used to give 5. How many of today's give at least as much.
+function GameConfig.convertStrength(bought: number): number
+	local now = bought
+	while strengthOf(now) < bought * Balance.StrengthUpgrades[1][2] do
+		now += 1
+	end
+	return now
 end
 
 function GameConfig.getStrengthCost(bought: number): number

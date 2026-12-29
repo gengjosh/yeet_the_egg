@@ -287,7 +287,7 @@ local function buildView(pen: Model, middle: Vector3, color: Color3, index: numb
 	spot.Parent = sign
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Upgrade"
-	prompt.ObjectText = `+{GameConfig.StrengthPerLevel} Strength`
+	prompt.ObjectText = "Strength"
 	prompt.HoldDuration = 0.15
 	prompt.MaxActivationDistance = 11 -- measured from up there
 	prompt.RequiresLineOfSight = false
@@ -335,7 +335,7 @@ local function buildView(pen: Model, middle: Vector3, color: Color3, index: numb
 		OwnerName = text(board, "OwnerName", 0, 0.24, 1, "", WHITE),
 		Earning = text(board, "Earning", 0.75, 0.25, 1, "$0/s", YELLOW),
 		Free = text(surface, "Free", 0.2, 0.6, 0.94, "FREE PEN", WHITE),
-		Title = text(surface, "Title", 0.04, 0.2, 0.96, `+{GameConfig.StrengthPerLevel} STRENGTH`, WHITE),
+		Title = text(surface, "Title", 0.04, 0.2, 0.96, "STRENGTH", WHITE),
 		Step = text(surface, "Step", 0.26, 0.37, 0.96, "", YELLOW),
 		Price = price,
 		Count = text(countGui, "Count", 0.05, 0.9, 0.96, "", WHITE),
@@ -399,6 +399,8 @@ function PenBuilder.setUpgrade(index: number, strength: number, nextStrength: nu
 		return
 	end
 	view.Strength, view.Next, view.Cost = strength, nextStrength, cost
+	view.Title.Text = `+{nextStrength - strength} STRENGTH`
+	view.Prompt.ObjectText = `+{nextStrength - strength} Strength`
 	view.Step.Text = `{GameConfig.commas(strength)} > {GameConfig.commas(nextStrength)}`
 	view.Price.Text = `${GameConfig.format(cost)}`
 	view.Step.Visible, view.Price.Visible = true, true

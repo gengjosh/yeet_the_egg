@@ -103,7 +103,7 @@ local function publish(player: Player)
 	if session and session.Pen then
 		local pen = session.Pen :: number
 		PenBuilder.setIncome(pen, getIncome(data))
-		PenBuilder.setUpgrade(pen, strength, strength + GameConfig.StrengthPerLevel, GameConfig.getStrengthCost(data.StrengthBought))
+		PenBuilder.setUpgrade(pen, strength, strength + GameConfig.getStrengthGain(data.StrengthBought), GameConfig.getStrengthCost(data.StrengthBought))
 		if player:GetAttribute("Slingshot") ~= slingshot.Id or player:GetAttribute("SlingshotLane") ~= pen then
 			StationBuilder.setSlingshot(pen, slingshot.Id)
 			player:SetAttribute("SlingshotLane", pen)
@@ -346,9 +346,10 @@ local function purchase(player: Player, kind: unknown, id: unknown): (boolean, s
 			end
 			data.Cash -= cost
 		end
+		local gain = GameConfig.getStrengthGain(data.StrengthBought)
 		data.StrengthBought += 1
 		publish(player)
-		return true, `+{GameConfig.StrengthPerLevel} Strength!`
+		return true, `+{gain} Strength!`
 	elseif kind == "Trail" and type(id) == "string" then
 		local trail = GameConfig.getTrail(id)
 		if trail.Id ~= id then

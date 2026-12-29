@@ -1,6 +1,6 @@
 """Simulates players with the game's real configs. Nothing is copied: the numbers come from src/.
 
-Usage: python tools/sim/run.py [--config-from GIT_REF] [--players 1000] [--what table|blockers|gaps] [--luau PATH]
+Usage: python tools/sim/run.py [--config-from GIT_REF] [--players 1000] [--what table|blockers|gaps|check] [--luau PATH]
 Needs luau.exe (github.com/luau-lang/luau); give its path with --luau or the LUAU variable.
 """
 import argparse
@@ -48,6 +48,11 @@ def main():
                 text = re.sub(r"local GameConfig = \{\}", "local GameConfig: any = {}", text)
                 text = re.sub(r"local Balance = require.*", 'local Balance: any = require("./Balance")', text)
                 (out / f"{name}.luau").write_text(STUBS + text, encoding="utf-8")
+        if args.what == "check":
+            (out / "check.luau").write_text((HERE / "check.luau").read_text(encoding="utf-8"), encoding="utf-8")
+            done = subprocess.run([args.luau, "check.luau"], cwd=out, capture_output=True, encoding="utf-8")
+            print(done.stdout + done.stderr)
+            return
         (out / "sim.luau").write_text((HERE / "sim.luau").read_text(encoding="utf-8"), encoding="utf-8")
 
         def run(job):
