@@ -27,7 +27,7 @@ local HOT, FIRE, EMBER = rgb(255, 232, 130), rgb(255, 122, 28), rgb(110, 26, 20)
 
 -- WHERE THEY FALL (studs)
 local CELL = 240 -- the lane is cut into stretches; each has meteors of its own
-local PERIOD = 2.2 -- seconds between two of one stretch; three stretches are live
+local PERIOD = 1.5 -- seconds between two of one stretch; three stretches are live
 local MIN_X, MAX_X = GameConfig.Hub.GiantLawnEndX + 10, GameConfig.MaxDistance / GameConfig.MetersPerStud - 15
 local HILL_X = BiomeConfig.Platform.HillStartX -- hub on one side, lane on the other
 -- Near, Middle, Far: |z| of the closest hits, the end of the near ones and of the
@@ -37,7 +37,7 @@ local LANE = { Near = 80, Middle = 150, Far = 310, Clear = 64, ClearY = 98 }
 local HUB = { Near = 124, Middle = 216, Far = 310, Clear = 104, ClearY = 135 }
 local LOWEST = 5 -- anything lower is the ground of the lane or the hub
 
-local METEORS, CRATERS, PUFFS = 6, 10, 4
+local METEORS, CRATERS, PUFFS = 9, 12, 5
 local TAIL_OUT, REST = 0.3, 0.9 -- seconds after the hit: flame gone, sparks gone
 local CRATER_LIFE, CRATER_FADE = 12, 2.5
 local PUFF_LIFE, CHUNK_LIFE, FLASH = 2.4, 1.2, 0.7
@@ -100,7 +100,7 @@ type Meteor = {
 }
 local meteors: { Meteor } = {}
 
-local TAIL_LENGTH = { 22, 11 } -- in radii: the red flame and the pale one inside it
+local TAIL_LENGTH = { 26, 13 } -- in radii: the red flame and the pale one inside it
 
 local function newMeteor(): Meteor
 	local model = Instance.new("Model")
@@ -199,7 +199,7 @@ local function launch(from: number, cell: number, index: number, t0: number, now
 
 	local rng = Random.new((math.floor(from) * 131 + (cell + 100) * 7919 + index * 104729) % 2147483647)
 	local near = rng:NextNumber() < 0.55
-	local radius = if not near then rng:NextNumber(3, 4.6) elseif rng:NextNumber() < 0.4 then rng:NextNumber(4.6, 6.4) else rng:NextNumber(2.6, 3.6)
+	local radius = if not near then rng:NextNumber(4.5, 7) elseif rng:NextNumber() < 0.4 then rng:NextNumber(6, 8) else rng:NextNumber(3.6, 5)
 	local drop, speed = rng:NextNumber(260, 340), rng:NextNumber(150, 190)
 	local along, across = rng:NextNumber(110, 230), rng:NextNumber(140, 260)
 	local spin = rng:NextNumber(-3, 3)
@@ -210,7 +210,7 @@ local function launch(from: number, cell: number, index: number, t0: number, now
 		local side = if rng:NextNumber() < 0.5 then -1 else 1
 		local out = rng:NextNumber()
 		zone = if x < HILL_X then HUB else LANE
-		crater = radius * 1.5 * (1 - 0.09 * try) -- a smaller one fits on a narrow terrace
+		crater = radius * 1.15 * (1 - 0.09 * try) -- a smaller one fits on a narrow terrace
 		local first = zone.Near + crater * 1.15
 		local z = side * (if near then first + (zone.Middle - first) * out else zone.Middle + (zone.Far - zone.Middle) * out)
 		if x > MIN_X and x < MAX_X then
@@ -665,7 +665,7 @@ function MeteorShower.start(ui: any)
 			if active and not resting then
 				-- Space is dark already.
 				local night = GameConfig.getBiomeIndex(view.X * GameConfig.MetersPerStud) == #GameConfig.Biomes
-				BiomeView.setMood(MOOD, { Color = rgb(150, 62, 104), Tint = 0.6, Dark = if night then 0.15 else 0.75, Dome = 0.92, Seconds = 3 })
+				BiomeView.setMood(MOOD, { Color = rgb(150, 62, 104), Tint = 0.6, Dark = if night then 0.15 else 0.55, Dome = 1, Seconds = 3 })
 			else
 				BiomeView.setMood(MOOD, nil)
 			end
