@@ -1,6 +1,6 @@
 --!strict
--- Flight: from letting go of the slingshot to the landing: the release and the
--- flight. Time freezes in between while DiceShow rolls the dice, and
+-- Flight: from letting go of the slingshot to the landing: the release, the
+-- flight and its bounces. Time freezes in between while DiceShow rolls the dice, and
 -- Hatch plays everything after the landing; HatchCamera is the clock and camera
 -- they all use. The server has already decided it all; this only
 -- plays it. See docs/AGENTS.md.
@@ -37,6 +37,14 @@ local WHITE = Color3.new(1, 1, 1)
 local OTHERS = 0.4 -- effect quality
 local OTHERS_RANGE = 450 -- studs from the camera; further away the big effects are skipped
 
+local REST = 2.2 -- the egg's middle above the ground it rests on
+local PAD = 1.2 -- how thick a bounce pad is
+local PAD_LEAD = 0.35 -- seconds before the egg comes down that its pad pops up
+local FLASH_GAP = 0.36 -- under three flashes a second
+local GREENS = { Color3.fromRGB(90, 255, 120), Color3.fromRGB(150, 255, 90), Color3.fromRGB(215, 255, 80) } -- each bounce brighter
+local GOLD, PALE_GOLD = Color3.fromRGB(255, 190, 30), Color3.fromRGB(255, 240, 150)
+local FLAME, HOT = Color3.fromRGB(255, 110, 24), Color3.fromRGB(255, 214, 80)
+
 local HANG = Vector3.new(14, 8, 0) -- where the egg hangs while the dice roll, from the lane's middle
 
 local ui: any = nil
@@ -56,6 +64,17 @@ local tick, ease, cutTo = HatchCamera.tick, HatchCamera.ease, HatchCamera.cutTo
 local setShake, keepClear = HatchCamera.setShake, HatchCamera.keepClear
 local function flash(color: Color3, strength: number, duration: number)
 	ui.flash(color, if VFX.calm() then strength * 0.25 else strength, duration)
+end
+-- Gates and bounces can come close together, and in fast mode closer still. They
+-- share one clock, on real time, and what comes too soon goes without its flash.
+local lastFlash = -1
+local function mayFlash(): boolean
+	local now = os.clock()
+	if now - lastFlash < FLASH_GAP then
+		return false
+	end
+	lastFlash = now
+	return true
 end
 local function floorAt(position: Vector3): CFrame
 	return CFrame.new(position.X, GameConfig.getGroundY(position.X) + 0.7, position.Z)
@@ -82,18 +101,220 @@ local function addTrail(egg: BasePart, trail: any): (Trail, PointLight)
 	return ribbon, light
 end
 
-local function bouncePad(position: Vector3, stage: Instance)
-	local pad = Instance.new("Part")
-	pad.Name = "BouncePad"
-	pad.Shape = Enum.PartType.Cylinder
-	pad.Material = Enum.Material.Neon
-	pad.Color = Color3.fromRGB(90, 255, 120)
-	pad.Anchored, pad.CanCollide, pad.CanQuery = true, false, false
-	pad.Size = Vector3.new(1.2, 4, 4)
-	pad.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
-	pad.Parent = stage
-	TweenService:Create(pad, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Size = Vector3.new(1.2, 20, 20) }):Play()
-	Debris:AddItem(pad, 2.5)
+-- THE PATH ---------------------------------------------------------------------
+-- Pure maths: one leg for the flight and one for each bounce. Distances in metres,
+-- heights in studs. Each leg starts exactly where the one before it ended.
+type Leg = { From: number, To: number, Time: number, Peak: number, FromY: number, ToY: number, Turns: number, Mega: boolean }
+
+local function buildPath(info: any, perMeter: number): { Leg }
+	local bounces = info.Bounces
+	local function restAt(meters: number, onPad: boolean): number
+		return GameConfig.getGroundY(meters * perMeter) + REST + (if onPad then PAD else 0)
+	end
+	local legs: { Leg } = { {
+		From = 0, To = info.First, Time = info.FlightTime, Mega = false,
+		Peak = math.min(Launch.ArcBase + info.First * perMeter * Launch.ArcGrow, Launch.ArcMax),
+		FromY = info.Origin.Y, ToY = restAt(info.First, #bounces > 0),
+		Turns = math.max(math.round(info.FlightTime * 11 / (2 * math.pi)), 1),
+	} }
+	for index, bounce in bounces do
+		local before = legs[index]
+		local length = (bounce.To - before.To) * perMeter
+		legs[index + 1] = {
+			From = before.To, To = bounce.To, Mega = bounce.Mega,
+			-- A rising run: each one a little quicker than the last.
+			Time = if bounce.Mega then Launch.MegaBounceTime else Launch.BounceTime * (1 - 0.1 * (index - 1)),
+			-- As high as fits its length; the camera flies up to 12 studs above the egg.
+			Peak = if bounce.Mega then math.min(46 + length * 0.12, 74) else math.min(9 + length * 0.12, 30),
+			FromY = before.ToY, ToY = restAt(bounce.To, index < #bounces),
+			Turns = if bounce.Mega then 3 else 1,
+		}
+	end
+	return legs
+end
+
+-- s = 0..1 through that leg. Returns metres, height and how far the egg has rolled.
+-- It always comes down upright, so that it squashes flat and not sideways, and it
+-- only starts to roll once it has stretched off the pad.
+local function alongLeg(leg: Leg, first: boolean, s: number): (number, number, number)
+	if s >= 1 then
+		return leg.To, leg.ToY, 0
+	end
+	local way = if first then 1 - (1 - s) ^ Launch.FlightEase else s
+	local turn = s
+	if not first then
+		local r = math.clamp((s - 0.2) / 0.8, 0, 1)
+		turn = r * r * (3 - 2 * r)
+	end
+	return leg.From + (leg.To - leg.From) * way,
+		leg.FromY + (leg.ToY - leg.FromY) * s + 4 * leg.Peak * s * (1 - s),
+		-turn * leg.Turns * 2 * math.pi
+end
+
+-- The egg's squash, `since` seconds after it touched a pad that holds it for `held`:
+-- above 0 is flat, below 0 is stretched. Flat at once, then a spring that dies out.
+local function flatAt(since: number, held: number, strength: number, rate: number): number
+	if since < held then
+		return strength * math.min(since / (held * 0.5), 1)
+	end
+	local swing = (since - held) * rate
+	return if swing >= 4.5 * math.pi then 0 else strength * math.exp(-swing * 0.22) * math.cos(swing)
+end
+-- END OF THE PATH
+
+-- Squashes and stretches the egg around its own size, keeping its volume.
+local function newShape(egg: BasePart): any
+	local layer = egg:FindFirstChild("Glow") :: BasePart? -- welded on; follows the shell
+	local weld = if layer then layer:FindFirstChildOfClass("Weld") else nil
+	local size, layerSize, offset = Vector3.one, Vector3.one, CFrame.identity
+	local now = 0
+	local shape = {}
+	local function measure()
+		size = egg.Size
+		layerSize = if layer then layer.Size else layerSize
+		offset = if weld then weld.C0 else offset
+	end
+	function shape.set(flat: number)
+		if flat == now then
+			return
+		end
+		now = flat
+		local wide = 1 / math.sqrt(1 - flat)
+		local scale = if flat == 0 then Vector3.one else Vector3.new(wide, 1 - flat, wide)
+		egg.Size = size * scale
+		if layer and weld then
+			layer.Size = layerSize * scale
+			weld.C0 = offset.Rotation + offset.Position * scale
+		end
+	end
+	-- The egg of another biome may have another size.
+	function shape.change(index: number)
+		shape.set(0)
+		PetFactory.setEggBiome(egg, index)
+		measure()
+	end
+	-- How far its middle sinks to keep a flat egg on its pad, which gives way too.
+	function shape.sink(): number
+		return math.max(now, 0) * (size.Y / 2 + 1)
+	end
+	measure()
+	return shape
+end
+
+-- A springy pad on the ground at x. Returns hit(), for when the egg lands on it.
+local function bouncePad(x: number, z: number, index: number, mega: boolean, stage: Instance): () -> ()
+	-- Neighbours can overlap on tiny throws: a hair higher each, so none flicker.
+	local ground = GameConfig.getGroundY(x) + index * 0.05
+	local discs: { any } = {}
+	local function add(color: Color3, width: number, thick: number)
+		local disc = Instance.new("Part")
+		disc.Name = "BouncePad"
+		disc.Shape = Enum.PartType.Cylinder
+		disc.Material = Enum.Material.Neon
+		disc.Color = color
+		disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
+		table.insert(discs, { Part = disc, Width = width, Thick = thick })
+	end
+	-- Its size and place at this share of its width and thickness.
+	local function posed(disc: any, width: number, thick: number): any
+		local tall = disc.Thick * thick
+		return {
+			Size = Vector3.new(tall, disc.Width * width, disc.Width * width),
+			CFrame = CFrame.new(x, ground + tall / 2, z) * CFrame.Angles(0, 0, math.pi / 2),
+		}
+	end
+	local function snap(width: number, thick: number)
+		for _, disc in discs do
+			local pose = posed(disc, width, thick)
+			disc.Part.Size, disc.Part.CFrame = pose.Size, pose.CFrame
+		end
+	end
+	local function glide(width: number, thick: number, seconds: number, style: Enum.EasingStyle)
+		for _, disc in discs do
+			TweenService:Create(disc.Part, TweenInfo.new(seconds, style), posed(disc, width, thick)):Play()
+		end
+	end
+	if mega then
+		add(GOLD, 36, PAD)
+		add(PALE_GOLD, 20, PAD + 0.25)
+	else
+		add(GREENS[math.min(index, #GREENS)], 18 + index * 2, PAD)
+	end
+	snap(0.2, 1)
+	for _, disc in discs do
+		disc.Part.Parent = stage
+	end
+	glide(1, 1, 0.2, Enum.EasingStyle.Back)
+	return function()
+		snap(1.12, 0.6)
+		glide(1, 1, 0.55, Enum.EasingStyle.Elastic)
+		task.delay(0.6, function()
+			glide(0.02, 0.2, 0.25, Enum.EasingStyle.Quad)
+			for _, disc in discs do
+				Debris:AddItem(disc.Part, 0.25)
+			end
+		end)
+	end
+end
+
+-- METEOR LAUNCHES: fire around the egg, flames and embers left in the air, and a hot
+-- ribbon behind the bought trail.
+local FIRES = {
+	{ Texture = "fire_main.dds", Rate = 18, Size = 3.6, Life = 0.35, Speed = 4, Rise = 0, Locked = true },
+	{ Texture = "fire_main.dds", Rate = 22, Size = 3.2, Life = 0.6, Speed = 7, Rise = 10, Locked = false },
+	{ Texture = "sparkles_main.dds", Rate = 12, Size = 1, Life = 0.9, Speed = 16, Rise = -12, Locked = false },
+}
+local function fireTrail(egg: BasePart, amount: number, side: number): () -> ()
+	local lit: { any } = {}
+	for _, fire in FIRES do
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = "rbxasset://textures/particles/" .. fire.Texture
+		emitter.Color = ColorSequence.new(HOT, Color3.fromRGB(230, 40, 18))
+		emitter.LightEmission = 0.9
+		emitter.Size = NumberSequence.new(fire.Size, 0)
+		emitter.Transparency = NumberSequence.new(0.1, 0.5)
+		emitter.Lifetime = NumberRange.new(fire.Life * 0.6, fire.Life)
+		emitter.Speed = NumberRange.new(fire.Speed * 0.3, fire.Speed)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-200, 200)
+		emitter.Acceleration = Vector3.new(0, fire.Rise, 0)
+		emitter.LockedToPart = fire.Locked
+		emitter.Rate = fire.Rate * amount
+		emitter.Parent = egg
+		table.insert(lit, emitter)
+	end
+	-- Off the middle, away from the camera, so it never fights with the bought trail.
+	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
+	top.Position, bottom.Position = Vector3.new(0, 2.4, -side * 0.9), Vector3.new(0, -2.4, -side * 0.9)
+	top.Parent, bottom.Parent = egg, egg
+	local ribbon = Instance.new("Trail")
+	ribbon.Attachment0, ribbon.Attachment1 = top, bottom
+	ribbon.Color = ColorSequence.new(FLAME, Color3.fromRGB(200, 24, 40))
+	ribbon.LightEmission = 1
+	ribbon.LightInfluence = 0
+	ribbon.FaceCamera = true
+	ribbon.Transparency = NumberSequence.new(0.25, 1)
+	ribbon.WidthScale = NumberSequence.new(1, 0.15)
+	ribbon.Lifetime = 0.55
+	ribbon.Parent = egg
+	table.insert(lit, ribbon)
+	return function()
+		for _, item in lit do
+			item.Enabled = false
+			Debris:AddItem(item, 1)
+		end
+		Debris:AddItem(top, 1)
+		Debris:AddItem(bottom, 1)
+	end
+end
+
+local bonusShown = false
+local function showBonus(visible: boolean)
+	if visible ~= bonusShown then
+		bonusShown = visible
+		ui.showMeteorBonus(visible)
+	end
 end
 
 -- WORLD TEXT --------------------------------------------------------------------
@@ -204,8 +425,8 @@ local function runFlight(info: any, stage: Folder)
 	local power = (Launch.Power[info.Grade] or 1) * (if isMine then 1 else 0.5)
 
 	-- A tiny throw is drawn a little longer than it scored, so the egg always
-	-- clears the platform's edge instead of hatching inside it.
-	local perMeter = math.max(1 / METERS, (GameConfig.PlatformEdge + 4) / info.Total)
+	-- clears the platform's edge instead of coming down inside it.
+	local perMeter = math.max(1 / METERS, (GameConfig.PlatformEdge + 4) / info.First)
 	local studs = info.First * perMeter
 	-- THE RELEASE: the bands let go
 	if isMine then
@@ -226,8 +447,10 @@ local function runFlight(info: any, stage: Folder)
 		ui.callout(info.Grade, gradeColors[info.Grade] or Color3.fromRGB(215, 215, 225))
 		local strong = info.Grade == "OVERCHARGED!" or info.Grade == "FRAME PERFECT!"
 		setShake(if strong then 3.4 else 2.4)
-		VFX.bloom(if strong then 0.7 else 0.45, 0.4)
-		flash(trailConfig.Colors[1]:Lerp(WHITE, 0.6), 0.45, 0.35)
+		if mayFlash() then
+			VFX.bloom(if strong then 0.7 else 0.45, 0.4)
+			flash(trailConfig.Colors[1]:Lerp(WHITE, 0.6), 0.45, 0.35)
+		end
 		GuiService.TouchControlsEnabled = false
 		reveal.begin(info)
 		hideSigns()
@@ -252,67 +475,107 @@ local function runFlight(info: any, stage: Folder)
 		showSigns()
 		-- Time goes on: the egg blasts away down the lane.
 		VFX.streaks(start, trailConfig.Colors[1], 24, 110, 2.4)
-		VFX.bloom(0.3, 0.3)
+		if mayFlash() then
+			VFX.bloom(0.3, 0.3)
+		end
 		setShake(2.4)
 		Audio.play("Whoosh", 1.1, 1)
 	end
+	-- Phones and reduced motion get fewer particles.
+	local amount = quality * HatchCamera.detail()
+	local stopFire: (() -> ())? = nil
+	if info.Meteor then
+		stopFire = fireTrail(egg, amount, side)
+		if worthIt(start) then
+			burst(start, FLAME, 40 * amount, 55, 3, "Fire")
+		end
+		if isMine then
+			showBonus(true)
+			Audio.cue("MeteorLaunch")
+		end
+	end
 
 	-- FLIGHT
-	local peak = math.min(Launch.ArcBase + studs * Launch.ArcGrow, Launch.ArcMax)
-	local bounceTime = if info.Bounced then Launch.BounceTime else 0
-	local duration = info.FlightTime + bounceTime
-	local elapsed, hold = 0, if isMine then 0 else Launch.ReleaseHold -- ours has just stood still long enough
-	local biomeIndex, bouncedYet, padShown = 1, false, false
-	local debt = 0 -- hitstop time still to catch up, so the flight keeps its length
-	local lastX, fast = start.X, 0
-	local fov = HatchCamera.fov()
-	-- Heights of an egg resting on the ground at the first and the last landing.
-	local firstGround = GameConfig.getGroundY(studs) + 2.2
-	local ground = GameConfig.getGroundY(info.Total * perMeter) + 2.2
+	local legs = buildPath(info, perMeter)
 	local wallX = GameConfig.MaxDistance / METERS - 10 -- stop short of the end wall
+	local legIndex, legTime = 1, 0
+	local elapsed, hold = 0, if isMine then 0 else Launch.ReleaseHold -- ours has just stood still long enough
+	local debt = 0 -- hitstop time still to catch up, so the flight keeps its length
+	local biomeIndex = 1
+	local shape = newShape(egg)
+	local since, held, strength, rate = math.huge, 0, 0, 1 -- the last bounce, for flatAt
+	local hitPad: (() -> ())? = nil -- the pad waiting for the egg
+	local lastX, fast = start.X, 0
+	-- Every release gets a rush of speed, then real speed takes over. So does a bounce.
+	local kick, kickAt = math.min(power * 0.6, 1), 0
+	local rush = kick
+	local fov = HatchCamera.fov()
+	local quietUntil = 0 -- MEGA BOUNCE! stays up through the gates it flies through
 
-	while elapsed < duration do
+	-- The egg touches down on pad `index` and springs off along `leg`.
+	local function bounce(index: number, leg: Leg)
+		local mega = leg.Mega
+		since, held = 0, if mega then 0.2 else 0.08
+		hold = math.max(hold, held)
+		strength = if mega then 0.52 else 0.35 + index * 0.03
+		rate = if mega then 15 else 17 + index * 1.5
+		kick, kickAt = if mega then 1 else 0.35 + index * 0.1, elapsed
+		if hitPad then
+			hitPad()
+			hitPad = nil
+		end
+		local color = if mega then GOLD else GREENS[math.min(index, #GREENS)]
+		local spot = egg.Position
+		local ring = floorAt(spot) + Vector3.new(0, PAD, 0)
+		if worthIt(spot) then
+			burst(spot, color, (if mega then 130 else 45 + index * 15) * amount, if mega then 95 else 52 + index * 8, if mega then 3.4 else 2.2 + index * 0.2)
+			VFX.shock(ring, color, if mega then 80 else 36 + index * 6, if mega then 0.8 else 0.6, if mega then 6 else 4)
+			VFX.shards(spot, { color, WHITE, Color3.fromRGB(255, 226, 60) }, math.floor((if mega then 70 else 18 + index * 6) * amount), if mega then 85 else 60, if mega then 2 else 1.5, { Drift = Vector3.new(40, if mega then 34 else 14, 0) })
+		end
+		if not isMine then
+			return
+		end
+		VFX.shock(ring, WHITE, if mega then 50 else 22 + index * 4, 0.45, if mega then 4 else 2.5)
+		setShake(if mega then 5.5 else 2.4 + index * 0.4)
+		if mayFlash() then
+			VFX.bloom(if mega then 1.1 else 0.4 + index * 0.12, 0.45)
+			if mega then
+				flash(GOLD, 0.35, 0.4)
+			end
+		end
+		if mega then
+			VFX.streaks(spot, PALE_GOLD, 40 * amount, 170, 4)
+			ui.callout("MEGA BOUNCE!", Color3.fromRGB(255, 214, 50), 0.9)
+			quietUntil = os.clock() + 1
+			Audio.cue("MegaBounce")
+		else
+			Audio.cue("Bounce", index)
+		end
+		if leg.To > leg.From then -- not at the very end of the lane, where it only bounces on the spot
+			ui.showBounce(index, leg.To - leg.From, mega)
+		end
+	end
+
+	while true do
 		local dt = tick()
+		local leg = legs[legIndex]
+		since += dt
 		if hold > 0 then
 			hold -= dt
 			debt += dt
 		else
 			local extra = math.min(debt, dt * 0.6)
 			debt -= extra
-			elapsed = math.min(elapsed + dt + extra, duration)
+			legTime = math.min(legTime + dt + extra, leg.Time)
+			elapsed += dt + extra
 		end
 
-		local meters, y
-		if elapsed < info.FlightTime then
-			local s = elapsed / info.FlightTime
-			meters = info.First * (1 - (1 - s) ^ Launch.FlightEase)
-			y = info.Origin.Y * (1 - s) + firstGround * s + 4 * peak * s * (1 - s)
-			if info.Bounced and s > 0.86 and not padShown then
-				padShown = true
-				bouncePad(Vector3.new(studs, firstGround - 1.6, info.Origin.Z), stage)
-			end
-		else
-			local s = if bounceTime > 0 then (elapsed - info.FlightTime) / bounceTime else 1
-			meters = info.First + (info.Total - info.First) * s
-			y = firstGround + (ground - firstGround) * s + 4 * math.max(peak * 0.45, 10) * s * (1 - s)
-			if info.Bounced and not bouncedYet then
-				bouncedYet = true
-				hold = 0.09
-				local spot = Vector3.new(studs, firstGround - 1.2, info.Origin.Z)
-				local green = Color3.fromRGB(90, 255, 120)
-				if worthIt(spot) then
-					burst(spot, green, 90 * quality, 65, 2.6)
-					VFX.shock(floorAt(spot), green, 46, 0.6, 4)
-					VFX.shock(floorAt(spot), WHITE, 28, 0.45, 2.5)
-					VFX.shards(spot, { green, WHITE, Color3.fromRGB(255, 226, 60) }, math.floor(34 * quality), 60, 1.6, { Drift = Vector3.new(40, 14, 0) })
-				end
-				if isMine then
-					setShake(3.8)
-					VFX.bloom(1, 0.45)
-					ui.callout("LUCKY RE-BOUNCE!", Color3.fromRGB(110, 255, 130), 0.7)
-					Audio.play("Land", 1.5, 1)
-					Audio.play("Whoosh", 1.4, 1)
-				end
+		local meters, y, roll = alongLeg(leg, legIndex == 1, legTime / leg.Time)
+		local after = legs[legIndex + 1]
+		if after and not hitPad and leg.Time - legTime < PAD_LEAD then
+			local x = math.min(leg.To * perMeter, wallX)
+			if worthIt(Vector3.new(x, y, info.Origin.Z)) then
+				hitPad = bouncePad(x, info.Origin.Z, legIndex, after.Mega, stage)
 			end
 		end
 
@@ -325,7 +588,8 @@ local function runFlight(info: any, stage: Folder)
 			fast += (math.clamp(speed / Launch.FullSpeed, 0, 1) - fast) * ease(dt, 8)
 		end
 		lastX = position.X
-		egg.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, -elapsed * 11)
+		shape.set(flatAt(since, held, strength, rate))
+		egg.CFrame = CFrame.new(position - Vector3.new(0, shape.sink(), 0)) * CFrame.Angles(0, 0, roll)
 		if wake then
 			wake.update(position, elapsed, fast)
 		end
@@ -334,22 +598,33 @@ local function runFlight(info: any, stage: Folder)
 		if index > biomeIndex then
 			biomeIndex = index
 			local biome = GameConfig.Biomes[index]
-			PetFactory.setEggBiome(egg, index)
+			shape.change(index)
 			-- The trail gets hotter with every gate.
 			ribbon.Lifetime = 0.35 + 0.12 * index
 			ribbon.Color = ColorSequence.new(trailConfig.Colors[1], biome.Glow)
 			light.Color, light.Range = biome.Glow, 24 + index * 6
-			if worthIt(position) then
+			local near = worthIt(position)
+			local lit = near and mayFlash()
+			if lit then
 				VFX.gate(position, biome.Glow, index, quality)
+			elseif near then -- the same without its light and lightning
+				VFX.shock(CFrame.new(position) * CFrame.Angles(0, 0, math.pi / 2), biome.Glow, 78, 0.55, 5)
+				burst(position, biome.Glow, 80 * quality, 110, 3.4)
+				VFX.streaks(position, biome.Glow, 50 * quality, 240, 5)
 			end
 			if isMine then
-				wake.setBiome(index, biome.Glow)
+				-- VFX has no wake of its own yet for the newest biomes: they keep the last one.
+				pcall(wake.setBiome, index, biome.Glow)
 				hold = math.max(hold, 0.055)
 				setShake(2.6 + index * 0.4)
-				VFX.bloom(0.8 + index * 0.15, 0.5)
 				ui.setBiome(biome)
-				ui.callout(string.upper(biome.Name) .. "!", biome.Glow, 0.55)
-				flash(biome.Glow, 0.35, 0.35)
+				if os.clock() >= quietUntil then
+					ui.callout(string.upper(biome.Name) .. "!", biome.Glow, 0.55)
+				end
+				if lit then
+					VFX.bloom(0.8 + index * 0.15, 0.5)
+					flash(biome.Glow, 0.35, 0.35)
+				end
 				TweenService:Create(tint, TweenInfo.new(0.4), { TintColor = biome.Tint }):Play()
 				Audio.play("Whoosh", 0.8 + index * 0.1, 0.8)
 			end
@@ -357,8 +632,8 @@ local function runFlight(info: any, stage: Folder)
 
 		if isMine then
 			ui.setDistance(meters)
-			-- Every release gets a rush of speed, then real speed takes over.
-			local rush = math.max(fast, math.min(power * 0.6, 1) * (1 - math.min(elapsed / Launch.KickTime, 1)))
+			local goal = math.max(fast, kick * (1 - math.min((elapsed - kickAt) / Launch.KickTime, 1)))
+			rush += (goal - rush) * ease(dt, 14) -- eased, or a bounce would jerk the camera back
 			Audio.wind(Launch.WindIdle + (1 - Launch.WindIdle) * rush)
 			local eye = position + Vector3.new(-Launch.CameraBack - rush * Launch.CameraBackFast, Launch.CameraUp + rush * 3, Launch.CameraSide * side)
 			-- Never behind the launch pad: the training pad's dumbbell stands there.
@@ -369,9 +644,21 @@ local function runFlight(info: any, stage: Folder)
 			cutTo(CFrame.lookAt(eye, position + Vector3.new(16, 0, 0)), fov, dt)
 			VFX.speedLines(rush, GameConfig.Biomes[biomeIndex].Glow, dt)
 		end
+
+		if legTime >= leg.Time then
+			if not after then
+				break
+			end
+			bounce(legIndex, after)
+			legIndex, legTime = legIndex + 1, 0
+		end
 	end
 
-	-- LANDING: the rest is the hatch.
+	-- LANDING: the rest is the hatch, which needs the egg at its own size.
+	shape.set(0)
+	if stopFire then
+		stopFire()
+	end
 	if wake then
 		wake.stop()
 	end
@@ -379,6 +666,7 @@ local function runFlight(info: any, stage: Folder)
 	ribbon.Enabled = false
 	light.Brightness, light.Range = 0.8, 24
 	if isMine then
+		showBonus(false)
 		VFX.speedLines(0, WHITE, 0)
 		hideSigns()
 	end
@@ -405,6 +693,7 @@ function Flight.play(info: any)
 	end
 	Hatch.clear(stage)
 	if isMine then
+		pcall(showBonus, false) -- also after an error; it must never keep the player here
 		handBack()
 	end
 	stage:Destroy()
