@@ -326,7 +326,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		setBuyState(strengthBuy, if canShop then "Buy" else "Poor")
 		strengthBefore.Text = GameConfig.commas(stats.Strength)
 		strengthAfter.Text = GameConfig.commas(stats.Strength + GameConfig.StrengthPerLevel)
-		strengthDetail.Text = `Clean throw: {GameConfig.commas(math.min(GameConfig.getMaxDistance(stats.Strength, stats.Rebirths), GameConfig.MaxDistance))}m`
+		strengthDetail.Text = `Clean throw: {GameConfig.commas(math.min(GameConfig.getMaxDistance(stats.Strength, stats.Rebirths) * GameConfig.getSlingshot(stats.Slingshot).Power, GameConfig.MaxDistance))}m`
 		local owned = string.split(stats.OwnedTrails, ",")
 		for id, row in trailRows do
 			local mine = table.find(owned, id) ~= nil
