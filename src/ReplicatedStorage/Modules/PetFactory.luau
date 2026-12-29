@@ -72,22 +72,22 @@ local function dress(mutation: string, color: Color3, glows: boolean, index: num
 	return tone, PLASTIC, look.Shine
 end
 
--- What each part looked like before it was dressed, for setSkin.
-type Paint = { Color: Color3, Glows: boolean, Index: number }
-local painted: { [BasePart]: Paint } = setmetatable({}, { __mode = "k" }) :: any
+-- What each part of the newest model looked like before it was dressed.
+type Paint = { Part: BasePart, Color: Color3, Glows: boolean, Index: number }
+local paints: { Paint } = {}
 local function wear(part: BasePart, mutation: string, color: Color3, glows: boolean, index: number)
 	part.Color, part.Material, part.Reflectance = dress(mutation, color, glows, index)
-	painted[part] = { Color = color, Glows = glows, Index = index }
+	table.insert(paints, { Part = part, Color = color, Glows = glows, Index = index })
 end
 
--- Repaints a model made here on this machine. Its particles stay as they were.
-function PetFactory.setSkin(model: Model, mutation: string)
-	for _, item in model:GetChildren() do
-		local part = item :: any
-		local paint = painted[part]
-		if paint then
+-- Call it right after createPet: returns a function that repaints that model in
+-- any skin, as often as you like. Its particles stay as they were.
+function PetFactory.getPainter(): (string) -> ()
+	local own = paints
+	return function(mutation: string)
+		for _, paint in own do
 			local color, _, shine = dress(mutation, paint.Color, paint.Glows, paint.Index)
-			part.Color, part.Reflectance = color, shine
+			paint.Part.Color, paint.Part.Reflectance = color, shine
 		end
 	end
 end
@@ -763,6 +763,7 @@ local SMALL_SHADOWS: { [string]: number } = { Body = 0, BodySkin = 0 }
 
 -- Attributes: Scale, Height, Feet (all final), Giant, Rank, Mutation, Joints.
 function PetFactory.createPet(pet: any, form: Form?): Model
+	paints = {}
 	local tier = GameConfig.Tiers[pet.Tier]
 	local model, body = assemble(pet)
 	local bounds, scale = getBounds(pet), getScale(pet, form)

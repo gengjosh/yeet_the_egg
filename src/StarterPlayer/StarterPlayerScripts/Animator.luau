@@ -663,7 +663,7 @@ local function updatePet(model: Model, state: Pet | false, now: number, view: CF
 			end
 			-- Skip the fanfare for pets that were already here when we joined, and for
 			-- those in a pen that only streamed in now.
-			local penned = model:GetAttribute("Pen") ~= nil
+			local penned = model:GetAttribute("Pen") ~= nil or model:GetAttribute("NoPop") == true
 			if penned and not (joined and isFresh(model)) then
 				bound.Born = -10
 			elseif joined and (bound.Root.Position - view.Position).Magnitude < PET_RANGE then

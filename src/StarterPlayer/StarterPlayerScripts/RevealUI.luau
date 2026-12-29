@@ -37,7 +37,6 @@ local TIMES_HOME = UDim2.fromScale(0.5, 0.27) -- DieShow aims its meteor here
 local BADGE_HOME = UDim2.new(0.22, 0, 0, 214)
 local CASH_HOME = UDim2.new(0.5, 0, 1, -202)
 local ICONS = 10
-local WORD_GAP = 36 -- between the skin and the size
 
 type Word = { Frame: Frame, Scale: UIScale, Back: TextLabel, Front: TextLabel, Gradient: UIGradient, Base: number }
 type Job = { At: number, Time: number, Run: (s: number) -> () }
@@ -134,11 +133,12 @@ return function(ui: any, screen: ScreenGui)
 	-- While the egg climbs: the rarity on top, its odds below the egg.
 	local climbing = makeWord("Climbing", UDim2.new(0.5, 0, 0, 62), 800, 0.9)
 	local odds = makeWord("Odds", UDim2.new(0.5, 0, 1, -122), 1100, 0.9)
-	local name = makeWord("PetName", UDim2.new(0.5, 0, 0, 44), 900, 0.95)
+	local name = makeWord("PetName", UDim2.new(0.5, 0, 0, 44), 1150, 0.95)
 	local rarity = makeWord("Rarity", UDim2.new(0.5, 0, 0, 104), 700, 0.56)
-	local final = makeWord("FinalOdds", UDim2.new(0.5, 0, 0, 145), 900, 0.42)
-	local size = makeWord("Size", UDim2.new(0.5, 0, 1, -120), 600, 1)
-	local skin = makeWord("Skin", UDim2.new(0.5, 0, 1, -120), 600, 1)
+	local final = makeWord("FinalOdds", UDim2.new(0.5, 0, 0, 150), 900, 0.5)
+	-- The two questions about the creature on top, the answers above the odds.
+	local question = makeWord("Question", UDim2.new(0.5, 0, 0, 62), 1000, 0.8)
+	local answer = makeWord("Answer", UDim2.new(0.5, 0, 1, -196), 800, 0.9)
 	local income = makeWord("Income", CASH_HOME, 700, 0.8)
 
 	-- "Luck x1" between two clovers.
@@ -476,7 +476,65 @@ return function(ui: any, screen: ScreenGui)
 		odds.Frame.Visible, climbing.Frame.Visible = false, false
 	end
 
-	-- The creature has landed: name, rarity, odds, size and what it earns.
+	-- HOW BIG IS IT? Starts at the first size it has; showSize brings the next ones.
+	-- The odds under it are the real ones of this creature in that size.
+	function reveal.askSize()
+		if not info then
+			return
+		end
+		odds.Base = 0.62
+		reveal.showSize(1)
+		-- After showSize, which finishes whatever is still moving.
+		write(question, "HOW BIG IS IT?")
+		paint(question, WHITE)
+		slamWord(question, 0, 0.26)
+	end
+	function reveal.showSize(index: number)
+		local step = info and info.Reveal.Sizes[index]
+		if not step then
+			return
+		end
+		settle()
+		local color: Color3 = GameConfig.findByName(GameConfig.Sizes, step.Name).Color
+		write(answer, string.upper(step.Name))
+		answer.Base = 0.75 + 0.07 * index
+		paint(answer, color)
+		slamWord(answer, 0, 0.26)
+		paint(odds, color)
+		odds.Frame.Visible = true
+		climb(odds, 0, 0.25, if index > 1 then info.Reveal.Sizes[index - 1].OneIn else info.Reveal.Creature, step.OneIn, 0.1 + 0.03 * index)
+	end
+
+	-- WHICH SKIN? showSkin flicks through them; the last call, with locked, is its own.
+	function reveal.askSkin()
+		if not info then
+			return
+		end
+		settle()
+		write(question, "WHICH SKIN?")
+		slamWord(question, 0, 0.26)
+		answer.Frame.Visible = false
+	end
+	function reveal.showSkin(skinName: string, locked: boolean)
+		if not info then
+			return
+		end
+		settle()
+		local color: Color3 | false = if skinName == "Rainbow" then false else GameConfig.findByName(GameConfig.Mutations, skinName).Color
+		write(answer, string.upper(skinName))
+		paint(answer, color)
+		answer.Frame.Visible = true
+		answer.Base = if locked then 1 else 0.75
+		setScale(answer, 1)
+		if locked then
+			slamWord(answer, 0, 0.26)
+			paint(odds, color)
+			local sizes = info.Reveal.Sizes
+			climb(odds, 0, 0.25, sizes[#sizes].OneIn, info.Reveal.Skin, 0.22)
+		end
+	end
+
+	-- The end: its full name, rarity, final odds and what it earns.
 	function reveal.showCreature()
 		if not info then
 			return
@@ -489,52 +547,27 @@ return function(ui: any, screen: ScreenGui)
 		local T: number = (HatchConfig.Rarities[pet.Tier] or HatchConfig.Rarities.Common).Payoff
 		local slamFor = math.max(T * Words.Slam, 0.24)
 		odds.Frame.Visible, climbing.Frame.Visible, luckRow.Visible = false, false, false
+		question.Frame.Visible, answer.Frame.Visible = false, false
 
-		-- NAME AND RARITY
-		write(name, string.upper(pet.Name))
+		-- FULL NAME, such as TITANIC GOLDEN and then the creature's own name
+		local full = string.upper(pet.Name)
+		if pet.Mutation ~= "Normal" then
+			full = string.upper(pet.Mutation) .. " " .. full
+		end
+		if pet.Size ~= "Normal" then
+			full = string.upper(pet.Size) .. " " .. full
+		end
+		write(name, full)
 		paint(name, if rank >= 5 then tone else WHITE)
 		slamWord(name, T * Words.Name, math.max(slamFor, 0.3))
 		write(rarity, pet.Tier)
 		paint(rarity, tone)
 		slamWord(rarity, T * Words.Rarity, slamFor)
 
-		-- FINAL ODDS: from this creature's to those with its size and skin
+		-- FINAL ODDS: creature, size and skin together
+		write(final, GameConfig.oneIn(info.Reveal.Skin))
 		paint(final, WHITE)
-		setScale(final, 1)
-		play(T * Words.Odds, 0, function()
-			final.Frame.Visible = true
-		end)
-		climb(final, T * Words.Odds, T * 0.2, info.Reveal.Creature, info.Reveal.Skin, 0.22)
-
-		-- SIZE AND SKIN, side by side when it has both
-		local sizeLabel = if pet.Size ~= "Normal" then string.upper(pet.Size) else ""
-		local skinLabel = if pet.Mutation ~= "Normal" then string.upper(pet.Mutation) else ""
-		local sizeX, skinX = 0, 0
-		if skinLabel ~= "" and sizeLabel ~= "" then
-			-- The pair is centred as one line.
-			local sizeWide, skinWide = ui.textWidth(sizeLabel, 100), ui.textWidth(skinLabel, 100)
-			sizeX, skinX = -(skinWide + WORD_GAP) / 2, (sizeWide + WORD_GAP) / 2
-		end
-		if sizeLabel ~= "" then
-			size.Frame.Position = UDim2.new(0.5, sizeX, 1, -120)
-			write(size, sizeLabel)
-			paint(size, GameConfig.findByName(GameConfig.Sizes, pet.Size).Color)
-			slamWord(size, T * Words.Size, slamFor, function()
-				cue("SizeUp", #info.Reveal.Sizes)
-			end)
-		end
-		if skinLabel ~= "" then
-			skin.Frame.Position = UDim2.new(0.5, skinX, 1, -120)
-			write(skin, skinLabel)
-			paint(skin, if pet.Mutation == "Rainbow" then false else GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Color)
-			slamWord(skin, T * Words.Skin, slamFor, function()
-				for index, item in GameConfig.Mutations do
-					if item.Name == pet.Mutation then
-						cue("SkinLock", math.min(index, 5))
-					end
-				end
-			end)
-		end
+		slamWord(final, T * Words.Odds, slamFor)
 
 		-- $/s counts up with ticks that climb, then cash flies out of it
 		local from, span = T * Words.Count, T * Words.CountFor

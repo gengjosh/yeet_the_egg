@@ -45,13 +45,15 @@ local FACES = {
 }
 
 -- One anchored block with everything else welded to it. Returns the block to move
--- and paint(color), which gives the whole die a new colour.
-local function buildDie(size: number, multiplier: number, stage: Instance): (BasePart, (Color3) -> ())
+-- and paint(color), which gives the whole die a new colour, and hideNumber(), which
+-- puts a star in place of the multiplier.
+local function buildDie(size: number, multiplier: number, stage: Instance): (BasePart, (Color3) -> (), () -> ())
 	local core = prop(Vector3.one * size * 0.93, DEEP_GOLD, PLASTIC)
 	core.Name = "Die"
 	core.CastShadow = true
 	core.Parent = stage
-	local sides: { BasePart }, plates: { BasePart } = {}, {}
+	local sides: { BasePart }, plates: { BasePart }, topStar: { BasePart } = {}, {}, {}
+	local gui = Instance.new("SurfaceGui")
 	local function join(part: BasePart, offset: CFrame)
 		part.Anchored, part.Massless = false, true
 		part.CFrame = core.CFrame * offset
@@ -73,19 +75,21 @@ local function buildDie(size: number, multiplier: number, stage: Instance): (Bas
 		join(plate, out)
 		table.insert(plates, plate)
 		if index == 1 then
-			local gui = Instance.new("SurfaceGui")
 			gui.Face = Enum.NormalId.Front
 			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 			gui.PixelsPerStud = 60
 			gui.LightInfluence = 0
 			Kit.text(gui, { Text = "x" .. multiplier, Position = UDim2.fromScale(0.05, 0.1), Size = UDim2.fromScale(0.9, 0.8) }, 7)
 			gui.Parent = plate
-		else
-			-- A star: two crossed squares.
-			for turn = 0, 1 do
-				local star = prop(Vector3.new(size * 0.3, size * 0.3, 0.12), rgb(255, 244, 190), PLASTIC)
-				star.MaterialVariant = ""
-				join(star, out * CFrame.new(0, 0, -0.1 - turn * 0.02) * CFrame.Angles(0, 0, turn * math.pi / 4))
+		end
+		-- A star: two crossed squares.
+		for turn = 0, 1 do
+			local star = prop(Vector3.new(size * 0.3, size * 0.3, 0.12), rgb(255, 244, 190), PLASTIC)
+			star.MaterialVariant = ""
+			join(star, out * CFrame.new(0, 0, -0.1 - turn * 0.02) * CFrame.Angles(0, 0, turn * math.pi / 4))
+			if index == 1 then
+				star.Transparency = 1
+				table.insert(topStar, star)
 			end
 		end
 	end
@@ -96,6 +100,11 @@ local function buildDie(size: number, multiplier: number, stage: Instance): (Bas
 		end
 		for _, plate in plates do
 			plate.Color = color:Lerp(BLACK, 0.45)
+		end
+	end, function()
+		gui.Enabled = false
+		for _, star in topStar do
+			star.Transparency = 0
 		end
 	end
 end
@@ -206,7 +215,7 @@ function DieShow.play(info: any, stage: Instance, reveal: any)
 	local middle = Vector3.new(info.Origin.X, HIGH, info.Origin.Z)
 	local lightRing = buildFloor(middle, folder)
 	lightRing(GOLD, 0)
-	local die, paint = buildDie(S, luck.Die, folder)
+	local die, paint, hideNumber = buildDie(S, luck.Die, folder)
 
 	-- The camera looks down the lane (+X), so right is +Z. The die lies turned a
 	-- little, so it doesn't look placed.
@@ -305,6 +314,7 @@ function DieShow.play(info: any, stage: Instance, reveal: any)
 
 	-- THE MULTIPLIER slams in.
 	reveal.dieLanded(face)
+	hideNumber() -- the big one is on the screen now; twice would overlap
 	local close = shot(middle + UP * 2, 15.5, 60)
 	if face >= 4 then
 		VFX.streaks(middle + UP * 3, color, (10 + face * 4) * amount, 40 + face * 6, 1.6)

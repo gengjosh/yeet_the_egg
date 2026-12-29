@@ -1,44 +1,30 @@
 --!strict
 -- HatchPieces: the things a hatch is made of besides the egg and the creature:
--- crater, cracks, stones, shell pieces, and the light other players see. Hatch
--- decides when; nothing here knows about the camera or the words.
+-- crater, split ground, stones, lightning, crumbs, and the light other players see.
+-- Hatch decides when; nothing here knows about the camera or the words.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local GameConfig = require(Modules:WaitForChild("GameConfig"))
-local BiomeConfig = require(Modules:WaitForChild("BiomeConfig"))
 local Config = require(Modules:WaitForChild("HatchConfig"))
+local VFX = require(script.Parent:WaitForChild("VFX"))
 local BiomeView = require(script.Parent:WaitForChild("BiomeView"))
-local HatchCamera = require(script.Parent:WaitForChild("HatchCamera"))
+local prop = require(script.Parent:WaitForChild("HatchProp"))
 
 local HatchPieces = {}
 
-local EggMoves, Glow = Config.Egg, Config.Glow
+local EggMoves, Glow, Lightning = Config.Egg, Config.Glow, Config.Lightning
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local UP = Vector3.yAxis
-local CRACK_LINE = 4 -- pieces in one crack
-local isCalm = HatchCamera.isCalm
 
 local glowFolder = Instance.new("Folder")
 glowFolder.Name = "HatchGlow"
 glowFolder.Parent = workspace
 
 -- PIECES -------------------------------------------------------------------------
--- A part that is only there to be looked at.
-function HatchPieces.prop(size: Vector3, color: Color3, material: Enum.Material, wedge: boolean?): BasePart
-	local part: BasePart = if wedge then Instance.new("WedgePart") else Instance.new("Part")
-	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	part.Material, part.Color, part.Size = material, color, size
-	if material == Enum.Material.SmoothPlastic then
-		part.MaterialVariant = BiomeConfig.StudVariant
-	end
-	return part
-end
-
-local prop = HatchPieces.prop
+HatchPieces.prop = prop
 
 function HatchPieces.floorAt(position: Vector3): CFrame
 	return CFrame.new(position.X, GameConfig.getGroundY(position.X) + 0.7, position.Z)
@@ -105,136 +91,44 @@ function HatchPieces.eggBody(egg: BasePart): any
 	return body
 end
 
--- Long jagged cracks in the side of the shell that faces `toward`, each with
--- shafts of light coming out. open(index, color) adds one and returns where it is.
-function HatchPieces.shellCracks(egg: BasePart, toward: Vector3): any
-	local natural = egg.Size
-	local half = natural / 2
-	local front = (toward + UP * 0.25).Unit
-	local right = front:Cross(UP).Unit
-	local up = right:Cross(front)
-	local pieces: { any } = {}
-	local shafts: { any } = {}
-	local poppedAt = -10
-	local cracks: any = { Light = 0 } -- how bright the shafts are
-
-	-- The point on the shell that lies x to the right of and y above the middle,
-	-- both in radians.
-	local function onShell(x: number, y: number): Vector3
-		local reach = math.sqrt(x * x + y * y)
-		local way = front
-		if reach > 0.001 then
-			local far = math.min(reach, 1.35)
-			way = front * math.cos(far) + (right * x + up * y) / reach * math.sin(far)
+-- LIGHTNING. Both do nothing with "Reduce shake and flashes"; whoever calls them
+-- keeps Flash.StrikeGap between two strikes.
+local function around(size: number): Vector3
+	return Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * size
+end
+-- A bolt from `high` studs above onto `spot`, with side branches.
+function HatchPieces.bolt(spot: Vector3, high: number, color: Color3, branches: number)
+	local top = spot + Vector3.new(math.random() * 24 - 12, high, math.random() * 24 - 12)
+	local from, sections = top, 4
+	for section = 1, sections do
+		local to = if section == sections then spot else top:Lerp(spot, section / sections) + around(12)
+		local wide = Lightning.BoltWidth * (1.15 - 0.15 * section)
+		VFX.lightning(from, to, color, wide, 2.5)
+		if section <= branches and section < sections then
+			local side = around(2) * Vector3.new(1, 0, 1)
+			VFX.lightning(to, to + side * high * 0.22 - UP * high * 0.16, color, wide * 0.45, 2)
 		end
-		return way / math.max((way / half).Magnitude, 0.001)
+		from = to
 	end
-	local function piece(from: Vector3, to: Vector3, wide: number, color: Color3, wait: number)
-		local middle = (from + to) / 2
-		local long = (to - from).Magnitude
-		if long < 0.02 then
-			return
-		end
-		local offset = CFrame.lookAt(middle, to, middle.Unit)
-		-- Deep enough to show even where the egg isn't a perfect ellipsoid. The dark
-		-- rim is wider but lower, so the bright core always lies on top.
-		for layer = 1, 2 do
-			local rim = layer == 1
-			local across = if rim then wide * 1.4 + half.X * 0.035 else wide
-			local part = prop(Vector3.new(across, half.X * (if rim then 0.13 else 0.2), long + across * 0.6), if rim then color:Lerp(BLACK, 0.65) else color:Lerp(WHITE, 0.6), if rim then Enum.Material.SmoothPlastic else Enum.Material.Neon)
-			part.Name = "Crack"
-			part.Transparency = 1
-			part.Anchored, part.Massless = false, true
-			part.CFrame = egg.CFrame * offset
-			local weld = Instance.new("Weld")
-			weld.Part0, weld.Part1, weld.C0 = egg, part, offset
-			weld.Parent = part
-			part.Parent = egg
-			table.insert(pieces, { Part = part, Weld = weld, Offset = offset, Wait = wait, Rim = rim })
-		end
-	end
-
-	function cracks.open(index: number, color: Color3): Vector3
-		-- All light turns to the newest colour.
-		for _, item in pieces do
-			if not item.Rim then
-				item.Part.Color = color:Lerp(WHITE, 0.6)
-			end
-		end
-		for _, shaft in shafts do
-			shaft.Beam.Color = ColorSequence.new(color)
-		end
-		local angle = 0.8 + index * 2.4 -- spreads any number of them evenly
-		local reach = if index == 1 then 0.08 else 0.3 + 0.32 * (index * 0.618 % 1)
-		local x, y = math.cos(angle) * reach, math.sin(angle) * reach
-		local heading = angle + 1.2 + math.random() * 0.7
-		local alongX, alongY = math.cos(heading), math.sin(heading)
-		local step = 0.24 + 0.018 * index
-		local function corner(at: number): Vector3
-			local along = (at - CRACK_LINE / 2) * step
-			local jag = (if at % 2 == 0 then 1 else -1) * (0.05 + math.random() * 0.06)
-			return onShell(x + alongX * along - alongY * jag, y + alongY * along + alongX * jag)
-		end
-		local from = corner(0)
-		for at = 1, CRACK_LINE do
-			local to = corner(at)
-			local off = math.abs(at - 0.5 - CRACK_LINE / 2) -- from the middle outward
-			piece(from, to, half.X * 0.085 * (1 - off * 0.24), color, off * 0.045)
-			if at == 2 then
-				piece(to, onShell(x - alongY * 0.38, y + alongX * 0.38), half.X * 0.05, color, 0.09)
-			end
-			from = to
-		end
-		local spot = onShell(x, y)
-		-- When hurrying, the cracks come too fast for a burst of light each.
-		local now = os.clock()
-		local pop = if isCalm() or now - poppedAt < Config.Flash.StrikeGap then 0 else 1
-		if pop > 0 then
-			poppedAt = now
-		end
-		for side = -1, 1, 2 do
-			-- Mostly sideways: a shaft aimed at the camera would hide the shell.
-			local way = (spot.Unit + (right * math.cos(angle + side * 0.35) + up * math.sin(angle + side * 0.35)) * 1.5).Unit
-			local root, tip = Instance.new("Attachment"), Instance.new("Attachment")
-			root.Position, tip.Position = spot, spot + way * natural.Y * 1.5
-			root.Parent, tip.Parent = egg, egg
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = root, tip
-			beam.Color = ColorSequence.new(color)
-			beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.6, 0, 1
-			beam.FaceCamera = true
-			beam.Transparency = NumberSequence.new(0.5, 1)
-			beam.Width0, beam.Width1 = 0, 0
-			beam.Parent = egg
-			table.insert(shafts, { Beam = beam, Root = root, Tip = tip, Spot = spot, Way = way * natural.Y * 1.5, Pop = pop })
-		end
-		return egg.CFrame:PointToWorldSpace(spot)
-	end
-	function cracks.step(dt: number)
-		-- The shell bulges and squashes; stay on top of it.
-		local scale = egg.Size / natural
-		for _, item in pieces do
-			if item.Wait > 0 then
-				item.Wait -= dt
-			else
-				item.Part.Transparency = 0
-			end
-			item.Weld.C0 = item.Offset.Rotation + item.Offset.Position * scale
-		end
-		for _, shaft in shafts do
-			shaft.Pop *= math.exp(-dt * 5)
-			local open = cracks.Light + shaft.Pop * 0.9
-			shaft.Beam.Width0, shaft.Beam.Width1 = half.X * 0.14 * open, half.X * 1.3 * open
-			shaft.Root.Position = shaft.Spot * scale
-			shaft.Tip.Position = shaft.Spot * scale + shaft.Way
-		end
-	end
-	return cracks
+end
+-- A small arc that jumps over the shell, between two starts of its cracks.
+function HatchPieces.shellArc(egg: BasePart, cracks: any, from: number, to: number, color: Color3)
+	local a, outA = cracks.point(from)
+	local b, outB = cracks.point(to)
+	local middle, size = egg.Position, egg.Size.Y
+	a += outA * size * 0.04
+	b += outB * size * 0.04
+	local top = middle + ((a + b) / 2 - middle).Unit * size * 0.62 -- well outside the shell
+	local wide = Lightning.ArcWidth * size / 4.4
+	VFX.lightning(a, top, color, wide, size * 0.05)
+	VFX.lightning(top, b, color, wide, size * 0.05)
 end
 
 -- Dark jagged cracks in the ground with light in them, and slabs of earth pushed
--- up beside them. Returns set(progress 0..1), which spreads them outward.
-function HatchPieces.groundCracks(center: Vector3, inner: number, reach: number, arms: number, color: Color3, earth: Color3, wallX: number, stage: Instance): (number) -> ()
+-- up beside them. bulk: how wide they are, if not by `inner`. Returns
+-- set(progress 0..1), which spreads them outward.
+function HatchPieces.groundCracks(center: Vector3, inner: number, reach: number, arms: number, color: Color3, earth: Color3, wallX: number, stage: Instance, bulk: number?): (number) -> ()
+	local thick = bulk or inner
 	local floor = GameConfig.getGroundY(center.X)
 	local middle = Vector3.new(center.X, floor, center.Z)
 	local pieces: { any } = {}
@@ -249,7 +143,7 @@ function HatchPieces.groundCracks(center: Vector3, inner: number, reach: number,
 			if to.X < GameConfig.PlatformEdge + 2 or to.X > wallX or math.abs(to.Z) > GameConfig.RunwayHalfWidth - 4 then
 				break
 			end
-			local wide = math.max(inner * (0.55 - 0.12 * part), 0.3)
+			local wide = math.max(thick * (0.55 - 0.12 * part), 0.3)
 			local base = CFrame.lookAt(from, to)
 			local lift = arm * 0.006 -- so crossing arms never flicker
 			for layer = 1, 2 do
@@ -263,7 +157,7 @@ function HatchPieces.groundCracks(center: Vector3, inner: number, reach: number,
 				local slab = prop(Vector3.new(0.05, 0.05, 0.05), earth:Lerp(BLACK, 0.2), Enum.Material.SmoothPlastic, true)
 				slab.Transparency = 1
 				slab.Parent = stage
-				table.insert(pieces, { Part = slab, Base = base * CFrame.new(wide, 0, -long / 2) * CFrame.Angles(0, math.pi / 2, 0), Slab = Vector3.new(long * 0.6, inner * 0.3, inner * 0.5), At = 0.15 })
+				table.insert(pieces, { Part = slab, Base = base * CFrame.new(wide, 0, -long / 2) * CFrame.Angles(0, math.pi / 2, 0), Slab = Vector3.new(long * 0.6, thick * 0.3, thick * 0.5), At = 0.15 })
 			end
 			from = to
 		end
@@ -309,7 +203,7 @@ function HatchPieces.floatingStones(center: Vector3, radius: number, height: num
 	end
 end
 
--- The broken shell. It runs on the show's own clock, unlike VFX.shards, so it can
+-- The crumbs of the broken shell. They run on the show's own clock, unlike VFX.shards, so they can
 -- hang in the air in slow motion. Returns step(dt).
 function HatchPieces.shellChunks(center: Vector3, spread: Vector3, colors: { Color3 }, count: number, size: number, speed: number, stage: Instance): (number) -> ()
 	local chunks: { any } = {}

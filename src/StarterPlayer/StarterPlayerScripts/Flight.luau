@@ -271,6 +271,7 @@ local function slowRelease(egg: BasePart, wake: any, info: any, side: number, co
 		end)
 	end
 	creep(before)
+	ui.callout("", WHITE, 0) -- the grade of the throw makes way for the die
 	DieShow.play(info, stage, reveal)
 	creep(after)
 	return egg.Position

@@ -92,8 +92,11 @@ local function updateMood(dt: number): boolean
 end
 
 -- THE DOME: ten tall panels and a lid that move with the camera, brighter near the
--- horizon. Hills that are closer than DOME_FAR stand in front of it.
-local DOME_FAR, DOME_SIDES = 620, 10
+-- horizon. What is closer than DOME_FAR stands in front of it. The panels only just
+-- touch: where two half clear ones overlap you would see a dark seam.
+local DOME_FAR, DOME_SIDES = 1400, 10
+local DOME_BANDS = { -680, 270, 610, 1690 } -- the edges of the three bands, in studs from the eye
+local DOME_SOLID = 0.9 -- from this strength on it is simply opaque
 local dome: { any } = {}
 local domeParts: { BasePart }, domeAt: { CFrame } = {}, {}
 local domeFolder: Folder? = nil
@@ -108,15 +111,20 @@ local function buildDome()
 		table.insert(dome, { Part = part, Offset = offset, Deep = deep })
 		table.insert(domeParts, part)
 	end
-	local wide = 2 * DOME_FAR * math.tan(math.pi / DOME_SIDES) + 12
+	local wide = 2 * (DOME_FAR - 1) * math.tan(math.pi / DOME_SIDES) -- they meet on the inside
 	for side = 1, DOME_SIDES do
 		local turn = CFrame.Angles(0, side / DOME_SIDES * math.pi * 2, 0)
 		-- Three bands, each darker than the one below it.
-		panel(Vector3.new(wide, 420, 2), turn * CFrame.new(0, -90, -DOME_FAR), 0)
-		panel(Vector3.new(wide, 150, 2), turn * CFrame.new(0, 194, -DOME_FAR), 0.16)
-		panel(Vector3.new(wide, 480, 2), turn * CFrame.new(0, 508, -DOME_FAR), 0.32)
+		for band = 1, 3 do
+			local from, to = DOME_BANDS[band], DOME_BANDS[band + 1]
+			panel(Vector3.new(wide, to - from, 2), turn * CFrame.new(0, (from + to) / 2, -DOME_FAR), 0.16 * (band - 1))
+		end
 	end
-	panel(Vector3.new(DOME_FAR * 2.1, 2, DOME_FAR * 2.1), CFrame.new(0, 748, 0), 0.44)
+	-- The lid is four parts, because one can't be wider than 2048 studs.
+	local quarter = DOME_FAR * 1.06
+	for corner = 0, 3 do
+		panel(Vector3.new(quarter, 2, quarter), CFrame.new((corner % 2 - 0.5) * quarter, DOME_BANDS[4] + 1, (corner // 2 - 0.5) * quarter), 0.44)
+	end
 	domeFolder = folder
 end
 local function updateDome(eye: Vector3)
@@ -133,7 +141,7 @@ local function updateDome(eye: Vector3)
 	for index, item in dome do
 		domeAt[index] = base * item.Offset
 		item.Part.Color = moodColor:Lerp(Color3.new(), math.min(item.Deep + 0.45 * moodDark, 0.9))
-		item.Part.Transparency = 1 - moodDome
+		item.Part.Transparency = if moodDome >= DOME_SOLID then 0 else 1 - moodDome
 	end
 	workspace:BulkMoveTo(domeParts, domeAt, Enum.BulkMoveMode.FireCFrameChanged)
 	local folder = domeFolder :: Folder

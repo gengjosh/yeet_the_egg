@@ -6,7 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("HatchConfig"))
-local HatchPieces = require(script.Parent:WaitForChild("HatchPieces"))
+local prop = require(script.Parent:WaitForChild("HatchProp"))
 
 local HatchLook = {}
 
@@ -14,7 +14,7 @@ local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local PLASTIC, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
 local GROW = 0.35 -- seconds a new piece takes to pop out of the shell
 local GOLDEN = 2.399 -- the angle that spreads any number of things evenly
-local prop = HatchPieces.prop
+local LOOSE = 1.3 -- seconds a piece that came loose keeps falling
 
 -- Radius of the shell at height t (-1 foot, 1 tip), as a share of its widest.
 -- Fitted to the egg meshes: their volume and centre of mass match it.
@@ -40,6 +40,9 @@ end
 
 -- Dresses `egg`. amount (0 to 1) thins out the particles.
 --   look.set(name)   wear that rarity     look.step(dt)   after the egg has moved
+--   look.shed(hit)   drops what sits where hit(position) says so: a crack opened there
+--   look.still()     freezes the sparkles
+--   look.scatter()   the egg has burst: everything flies off
 --   look.destroy()
 function HatchLook.new(egg: BasePart, parent: Instance, amount: number): any
 	local natural = egg.Size
@@ -161,9 +164,32 @@ function HatchLook.new(egg: BasePart, parent: Instance, amount: number): any
 				Angle = index * GOLDEN, Speed = 1.3 + 0.5 * (index % 3), Bob = tall * 0.12, Spin = 2,
 			})
 		end
-		sparkles.Rate = wear.Sparkles * amount
+		sparkles.Rate, sparkles.TimeScale = wear.Sparkles * amount, 1
 		sparkles.Color = ColorSequence.new(WHITE, orbit.Colors[1])
 		age = 0
+	end
+
+	local function loosen(item: any, index: number, force: number)
+		local out = parts[index].Position - egg.Position
+		out = if out.Magnitude > 0.01 then out.Unit else Vector3.yAxis
+		item.Loose = { Age = 0, Speed = (out + Vector3.yAxis * 0.5) * force * (0.7 + 0.6 * math.random()), Spin = math.random() * 14 - 7 }
+	end
+	function look.shed(hit: (Vector3) -> boolean)
+		for index, item in pieces do
+			if item.Offset and not item.Loose and hit(egg.CFrame:PointToWorldSpace(item.Offset.Position)) then
+				loosen(item, index, tall * 2.5)
+			end
+		end
+	end
+	function look.still()
+		sparkles.TimeScale = 0
+	end
+	function look.scatter()
+		for index, item in pieces do
+			if not item.Loose then
+				loosen(item, index, 14 + tall * 4)
+			end
+		end
 	end
 
 	function look.step(dt: number)
@@ -177,7 +203,13 @@ function HatchLook.new(egg: BasePart, parent: Instance, amount: number): any
 			if growing then
 				item.Part.Size = item.Full * grown
 			end
-			if item.Offset then
+			local loose = item.Loose
+			if loose then
+				loose.Age += dt
+				loose.Speed -= Vector3.yAxis * 70 * dt
+				item.Part.Transparency = math.clamp((loose.Age - LOOSE) / 0.2, 0, 1)
+				places[index] = CFrame.new(parts[index].Position + loose.Speed * dt) * CFrame.Angles(loose.Spin * dt, 0, loose.Spin * dt) * parts[index].CFrame.Rotation
+			elseif item.Offset then
 				places[index] = egg.CFrame * (item.Offset.Rotation + item.Offset.Position * scale)
 			else
 				local angle = item.Angle + age * item.Speed
