@@ -12,6 +12,10 @@ local GameConfig = require(game:GetService("ReplicatedStorage").Modules.GameConf
 
 local DataManager = {}
 
+-- Called right before the last save, so an egg still in the air counts. A closing
+-- server may save before it says that the player left.
+DataManager.beforeRelease = nil :: ((player: Player, data: any) -> ())?
+
 local STORE_NAME = "PlayerData_v1"
 local RETRIES = 4
 local AUTOSAVE_SECONDS = 120
@@ -293,6 +297,9 @@ end
 
 -- Safe to call twice: the second call waits, then finds nothing to save.
 function DataManager.release(player: Player)
+	if DataManager.beforeRelease and cache[player] then
+		DataManager.beforeRelease(player, cache[player])
+	end
 	DataManager.save(player, true)
 	cache[player] = nil
 	canSave[player] = nil

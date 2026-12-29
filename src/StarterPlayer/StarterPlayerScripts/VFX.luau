@@ -125,6 +125,9 @@ end
 
 -- A quick pop of real light on everything nearby.
 function VFX.flare(position: Vector3, color: Color3, range: number, duration: number)
+	if VFX.calm() then
+		return
+	end
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = math.min(range, 60)
@@ -228,6 +231,9 @@ end
 
 -- LIGHTNING AND LIGHT ---------------------------------------------------------
 function VFX.lightning(from: Vector3, to: Vector3, color: Color3, width: number, wander: number?)
+	if VFX.calm() then
+		return -- a bolt is a flash
+	end
 	local steps = math.clamp(math.floor((to - from).Magnitude / 5), 3, 12)
 	local previous = from
 	for step = 1, steps do

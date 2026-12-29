@@ -176,6 +176,7 @@ function Hatch.takeCamera()
 	local camera = workspace.CurrentCamera :: Camera
 	view, lens = camera.CFrame, camera.FieldOfView
 	shake, punch, grey, flashAt = 0, 0, 0, -10
+	BiomeView.setMood(glowFolder, nil) -- somebody else's sky ends where our show begins
 end
 function Hatch.letGo()
 	owner = nil
@@ -311,6 +312,7 @@ local function shellCracks(egg: BasePart, toward: Vector3): any
 	local up = right:Cross(front)
 	local pieces: { any } = {}
 	local shafts: { any } = {}
+	local poppedAt = -10
 	local cracks: any = { Light = 0 } -- how bright the shafts are
 
 	-- The point on the shell that lies x to the right of and y above the middle,
@@ -381,6 +383,12 @@ local function shellCracks(egg: BasePart, toward: Vector3): any
 			from = to
 		end
 		local spot = onShell(x, y)
+		-- When hurrying, the cracks come too fast for a burst of light each.
+		local now = os.clock()
+		local pop = if isCalm() or now - poppedAt < STRIKE_GAP then 0 else 1
+		if pop > 0 then
+			poppedAt = now
+		end
 		for side = -1, 1, 2 do
 			-- Mostly sideways: a shaft aimed at the camera would hide the shell.
 			local way = (spot.Unit + (right * math.cos(angle + side * 0.35) + up * math.sin(angle + side * 0.35)) * 1.5).Unit
@@ -395,7 +403,7 @@ local function shellCracks(egg: BasePart, toward: Vector3): any
 			beam.Transparency = NumberSequence.new(0.5, 1)
 			beam.Width0, beam.Width1 = 0, 0
 			beam.Parent = egg
-			table.insert(shafts, { Beam = beam, Root = root, Tip = tip, Spot = spot, Way = way * natural.Y * 1.5, Pop = 1 })
+			table.insert(shafts, { Beam = beam, Root = root, Tip = tip, Spot = spot, Way = way * natural.Y * 1.5, Pop = pop })
 		end
 		return egg.CFrame:PointToWorldSpace(spot)
 	end
@@ -671,7 +679,7 @@ local function hatchCreature(show: any, spot: Vector3, tall: number, leap: numbe
 	model:PivotTo(CFrame.new(spot + UP * rise * small) * CFrame.Angles(0, facing, 0))
 	model.Parent = show.Stage
 
-	local born, shown, size, landed = os.clock(), 0, small, false
+	local born, shown, size, landed, scaledAt = os.clock(), 0, small, false, 0
 	-- Animator drops a new small creature in from 7 x this high in 0.6 seconds.
 	-- Taking that off again leaves its twirl, on top of our jump out of the shell.
 	local dropIn = 7 * math.max(model:GetAttribute("Scale") or 1, height / 6)
@@ -680,7 +688,9 @@ local function hatchCreature(show: any, spot: Vector3, tall: number, leap: numbe
 		shown += dt
 		local s = math.min(shown / leap, 1)
 		local lift = 4 * s * (1 - s) * arc
-		if giant and not landed then
+		local now = os.clock()
+		if giant and not landed and (s >= 1 or now - scaledAt >= 1 / 30) then
+			scaledAt = now -- rescaling a whole model is too costly for every frame
 			size = small + (1 - small) * (1 - (1 - s) ^ 3)
 			model:ScaleTo(fullScale * size)
 		end
@@ -948,10 +958,10 @@ local function playMine(show: any)
 	local scale: number = body.Scale
 	local tall, lastStrike = size.Y * scale, -10
 	cracks = shellCracks(egg, Vector3.new(-back * math.cos(angle), 0, math.sin(angle)))
-	local function strike(wide: number)
+	local function strike(wide: number): boolean
 		local now = os.clock()
-		if now - lastStrike < STRIKE_GAP then
-			return
+		if isCalm() or now - lastStrike < STRIKE_GAP then
+			return false
 		end
 		lastStrike = now
 		-- Behind the egg and to its sides, never in front of it.
@@ -964,6 +974,7 @@ local function playMine(show: any)
 		VFX.burst(spot, tone, some(8), 26, 1.4)
 		sound("Boom", 1.7 + math.random() * 0.4, 0.45)
 		jolt(0.7)
+		return true
 	end
 	local function setSky(share: number)
 		if look.Sky.Tint > 0 or look.Sky.Dark > 0 then
@@ -977,7 +988,7 @@ local function playMine(show: any)
 		local force = 1 + (index - 1) * Shake.CrackGrow
 		tension = 1 - 0.76 ^ index
 		wild = 0.12 + 0.62 * tension
-		light.Color = tone
+		TweenService:Create(light, TweenInfo.new(0.3), { Color = tone }):Play()
 		light.Brightness = 0.5 + index * 0.12
 		cracks.Light = 0.12 + 0.05 * index
 		local spot = cracks.open(index, tone)
@@ -1007,7 +1018,7 @@ local function playMine(show: any)
 				down = true
 				slam(0.6 + index * 0.25)
 			end
-			if look.Glitch and index == look.Cracks then
+			if look.Glitch and index == look.Cracks and not isCalm() then
 				body.Shift = if math.noise(time * 9, 3) > 0.2 then Vector3.new(0, 0, math.noise(time * 40, 5) * tall * 0.5) else Vector3.zero
 			end
 			live(dt)
@@ -1052,7 +1063,7 @@ local function playMine(show: any)
 					sound("Boom", 0.6, 1)
 				end
 			end
-			if look.Glitch then
+			if look.Glitch and not isCalm() then
 				body.Shift = if math.noise(time * 7, 8) > 0.25 then Vector3.new(0, 0, math.noise(time * 38, 2) * tall * 0.6) else Vector3.zero
 			end
 			live(dt)
@@ -1095,9 +1106,8 @@ local function playMine(show: any)
 			ticked = step
 			sound("Tick", 0.8 + 1.5 * s, 0.35 + 0.45 * s)
 		end
-		if struck < look.Bolts and s >= struck / math.max(look.Bolts, 1) then
+		if struck < look.Bolts and s >= struck / math.max(look.Bolts, 1) and strike(0.6 + scale * 0.15) then
 			struck += 1
-			strike(0.6 + scale * 0.15)
 		end
 		local last = math.clamp((time - final + Timing.WhiteOut) / Timing.WhiteOut, 0, 1)
 		cover.FillTransparency = 1 - last * last * (if isCalm() then 0.3 else 0.75)

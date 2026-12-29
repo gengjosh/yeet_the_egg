@@ -50,6 +50,7 @@ type Creature = {
 	Hold: number, -- server time until which a new one stays put
 	Attend: number, -- os.clock() until which it stands still for its owner
 	ActAt: number, Last: number, Beat: number, Key: number, Seen: boolean,
+	Far: boolean, -- it was too far away to be moved
 	LabelX: number, LabelY: number, LabelW: number, LabelH: number, -- where its label is on the screen
 }
 
@@ -445,7 +446,7 @@ local function add(item: Instance)
 		Offset = (slot * 0.3 + pen * 0.17) % 1, -- they don't all set off at once
 		X = root.Position.X, Z = root.Position.Z, Yaw = 0, Speed = 0, HopSize = 0,
 		GoalX = 0, GoalZ = 0, Cycle = 0, LeaveAt = 0, Done = true, CheckAt = 0, CheckGap = math.huge, AsideAt = 0,
-		Hold = 0, Attend = 0, ActAt = 0, Last = os.clock(), Beat = 0, Key = 0, Seen = false,
+		Hold = 0, Attend = 0, ActAt = 0, Last = os.clock(), Beat = 0, Key = 0, Seen = false, Far = false,
 		LabelX = 0, LabelY = 0, LabelW = 0, LabelH = 0,
 	}
 	byModel[model] = c
@@ -560,7 +561,7 @@ local function step(now: number, view: CFrame, frame: number, calm: boolean)
 		local distance = away.Magnitude
 		local reach = 110 + c.Height * 8 -- further away you can't make out what it does
 		if distance > reach then
-			c.Seen = false
+			c.Seen, c.Far = false, true
 			continue
 		end
 		if not pet then
@@ -592,9 +593,12 @@ local function step(now: number, view: CFrame, frame: number, calm: boolean)
 		local dt = now - c.Last
 		c.Last = now
 		if dt > ASLEEP and clock > c.Hold then
-			settle(c, clock)
+			if not (seen and c.Far) then
+				settle(c, clock)
+			end -- else you were watching it from afar, so it walks there instead of jumping
 			dt = 0
 		end
+		c.Far = false
 		move(c, math.min(dt, 0.25), clock, now, distance, calm)
 		c.Walk.Frame = if seen then frame else 0
 		local count = #parts + 1

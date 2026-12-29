@@ -628,6 +628,7 @@ local function onPlayer(player: Player)
 	player:SetAttribute("Carrying", false)
 	if not claimPen(player) then
 		notify(player, "All 5 pens are taken - you'll get the next free one!")
+		CreatureService.sync(player) -- the backpack works without a pen
 	end
 
 	if data.LastSeen > 0 then
@@ -645,6 +646,21 @@ local function onPlayer(player: Player)
 	end
 end
 
+-- Leaving mid-hatch: what the egg already won still counts.
+local function landFlight(player: Player, session: Session)
+	local data, flight = DataManager.get(player), session.InFlight
+	if data and flight then
+		data.BestDistance = math.max(data.BestDistance, flight.Distance)
+	end
+end
+DataManager.beforeRelease = function(player: Player)
+	local session = sessions[player]
+	if session then
+		CreatureService.clear(player) -- puts the new creature in their hands
+		landFlight(player, session)
+	end
+end
+
 local function onLeave(player: Player)
 	local session = sessions[player]
 	if session then
@@ -652,10 +668,7 @@ local function onLeave(player: Player)
 	end
 	sessions[player] = nil
 	if session then
-		local data, flight = DataManager.get(player), session.InFlight
-		if data and flight then
-			data.BestDistance = math.max(data.BestDistance, flight.Distance)
-		end
+		landFlight(player, session)
 		if session.Pen then
 			penOwners[session.Pen :: number] = nil
 			setPenOwner(session.Pen :: number, nil)
@@ -688,6 +701,8 @@ local function resetPlayer(player: Player): (boolean, string)
 	DataManager.reset(player)
 	if session.Pen then
 		CreatureService.showPen(player)
+	else
+		CreatureService.sync(player)
 	end
 	publish(player)
 	return true, "Your data was reset. You're a new player!"

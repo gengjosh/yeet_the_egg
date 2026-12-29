@@ -87,7 +87,7 @@ GameConfig.Sizes = {
 GameConfig.Heights = {
 	Common = { Min = 3, Max = 6 },
 	Uncommon = { Min = 5, Max = 9 },
-	Rare = { Min = 8, Max = 15 },
+	Rare = { Min = 6.5, Max = 9 }, -- ten of them must fit in one pen
 	Epic = { Min = 18, Max = 30 },
 	Legendary = { Min = 35, Max = 50 },
 	Mythic = { Min = 60, Max = 100 },

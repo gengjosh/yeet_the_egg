@@ -32,7 +32,7 @@ local FADE, FADE_GROW = 0.84, Vector3.one * 0.4
 local GHOST = 0.93 -- a tall one seen from too close: any more solid and it tints the whole screen
 local SHOW_FROM = 80 -- studs. The furthest the camera backs off to show a tall one
 local TOUCH_RANGE = 9 -- studs from a creature's edge at which its prompts show
-local CLICK_RANGE = 90 -- studs from which clicking one works
+local PEN_RANGE = 58 -- studs from the middle of the pen from which clicking one works. The server allows 60
 local TALL = 9 -- studs. Anything taller hides the pen, so all of it fades
 
 local HoldController = {}
@@ -627,19 +627,21 @@ end
 -- Backs the camera off once, so you see the giant you are carrying. Raising the
 -- nearest zoom moves the camera; afterwards the player can zoom in again freely.
 local zoomed = false
+local zoomLow, zoomHigh = player.CameraMinZoomDistance, player.CameraMaxZoomDistance -- the player's own limits
+local zoomTurn = 0 -- only the newest zoom gives the limits back
 local function zoomTo(distance: number)
-	local low, high = player.CameraMinZoomDistance, player.CameraMaxZoomDistance
-	if distance > high then
+	if distance > zoomHigh then
 		return
 	end
 	zoomed = not zoomed
-	if zoomed then
-		player.CameraMinZoomDistance = distance
-	else
-		player.CameraMaxZoomDistance = math.max(distance, low)
-	end
+	zoomTurn += 1
+	local turn = zoomTurn
+	player.CameraMinZoomDistance = if zoomed then distance else zoomLow
+	player.CameraMaxZoomDistance = if zoomed then zoomHigh else math.max(distance, zoomLow)
 	task.delay(0.4, function()
-		player.CameraMinZoomDistance, player.CameraMaxZoomDistance = low, high
+		if turn == zoomTurn then
+			player.CameraMinZoomDistance, player.CameraMaxZoomDistance = zoomLow, zoomHigh
+		end
 	end)
 end
 
@@ -748,6 +750,12 @@ local function stepHeld(root: BasePart?, dt: number)
 	end
 end
 
+-- The server's own rule, so the bar never offers what it would refuse.
+local function inReach(root: BasePart, creature: any): boolean
+	local x, z = root.Position.X - Hub.PenCenterX, root.Position.Z - GameConfig.getLaneZ(player:GetAttribute("Pen") or 0)
+	return x * x + z * z <= PEN_RANGE * PEN_RANGE or (creature.Giant and x < 0 and math.abs(root.Position.Z) < 128)
+end
+
 local function step(dt: number)
 	local root = getRoot()
 	stepHeld(root, dt)
@@ -763,7 +771,7 @@ local function step(dt: number)
 		target = hoverUid or swapUid
 	elseif chosenUid then
 		local creature = PenLife.find(chosenUid)
-		if creature and root and (root.Position - Vector3.new(creature.X, root.Position.Y, creature.Z)).Magnitude - creature.Reach < CLICK_RANGE then
+		if creature and root and inReach(root, creature) then
 			PenLife.attend(creature)
 			target = chosenUid
 		else
@@ -814,7 +822,7 @@ local function press(position: Vector3, tapped: boolean)
 		return
 	end
 	local creature = PenLife.pick(ray)
-	local near = creature ~= nil and (root.Position - Vector3.new(creature.X, root.Position.Y, creature.Z)).Magnitude - creature.Reach < CLICK_RANGE
+	local near = creature ~= nil and inReach(root, creature)
 	local uid = if creature and near and getPenned(creature.Uid) then creature.Uid else nil
 	if not swapping then
 		choose(uid)

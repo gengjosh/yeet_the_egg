@@ -27,6 +27,12 @@ local POP_TIME = 0.7
 local POP_STEP = 1 / 30 -- rescaling a whole model is too costly for every frame
 local POP_FRESH = 8 -- seconds after the server placed it that a giant still pops
 local TAU = math.pi * 2
+-- Degrees past which parts of these models would cut into each other.
+local MAX_WING: { [string]: number } = {
+	["Magma Dragon"] = 25, ["Omega Yolk Dragon"] = 25, ["Hellwing Dragon"] = 25,
+	["Eggsistential Dread"] = 15, ["The Zeroth Hatchling"] = 15,
+}
+local MAX_HEAD: { [string]: number } = { ["Neon Panda"] = 15, ["Hologram Hydra"] = 15, ["The Zeroth Hatchling"] = 15 }
 local HOP_GROUND = 0.4 -- share of each hop spent on the ground
 
 -- Kind is what the part is: Body, Head, Ear, Wing, Foot, Leg, Tail, Halo, or
@@ -51,7 +57,7 @@ export type Walk = {
 export type Pet = {
 	Root: BasePart, Joints: { Joint }, Scale: number, Height: number, Feet: number, Rank: number, Seed: number, Born: number,
 	NextTrick: number, TrickAt: number, Glitchy: boolean, Giant: boolean, Pop: Pop?, BodyBase: CFrame, BodyBack: CFrame,
-	Legs: number, Length: number, Walk: Walk?,
+	Legs: number, Length: number, Walk: Walk?, MaxWing: number, MaxHead: number,
 }
 
 local pets: { [Model]: Pet | false } = {}
@@ -196,11 +202,21 @@ local function bind(model: Model): Pet?
 		Seed = math.random() * 10, Born = now, NextTrick = now + 2 + math.random() * 5, TrickAt = -10,
 		Glitchy = model:GetAttribute("Mutation") == "Glitch", Giant = giant, Pop = nil, BodyBase = bodyBase, BodyBack = bodyBase:Inverse(),
 		Legs = legs, Length = length, Walk = nil,
+		MaxWing = math.rad(MAX_WING[model.Name] or 360), MaxHead = math.rad(MAX_HEAD[model.Name] or 360),
 	}
 end
 
 local function swing(joint: Joint, rotation: CFrame)
 	joint.Weld.C0 = joint.To * rotation * joint.From
+end
+
+local function headTurn(pet: Pet, up: number, turn: number, tilt: number): CFrame
+	local most = pet.MaxHead
+	return CFrame.Angles(math.clamp(up, -most, most), math.clamp(turn, -most, most), tilt)
+end
+
+local function wingTurn(pet: Pet, side: number, angle: number): CFrame
+	return CFrame.Angles(0, 0, side * math.clamp(angle, -pet.MaxWing, pet.MaxWing))
 end
 
 -- POSES: one-offs on top of whatever the creature is doing. ----------------------
@@ -326,7 +342,7 @@ local function animatePet(pet: Pet, now: number)
 		flip = -(trick * trick * (3 - 2 * trick)) * math.pi * 2
 	end
 	local jerk = Vector3.zero
-	if pet.Glitchy and math.noise(t * 7, 3) > 0.32 then
+	if pet.Glitchy and math.noise(t * 7, 3) > 0.32 and not calm then
 		jerk = Vector3.new(math.noise(t * 40, 1), math.noise(t * 40, 2), math.noise(t * 40, 3)) * 1.6 * s
 	end
 
@@ -338,12 +354,12 @@ local function animatePet(pet: Pet, now: number)
 		elseif kind == "Rooted" then
 			joint.Weld.C0 = pet.BodyBase * body * pet.BodyBack * joint.Base
 		elseif kind == "Head" then
-			swing(joint, CFrame.Angles(math.sin(t * 3.4 + 0.8) * 0.12 + pHeadUp, math.sin(t * 0.9) * 0.35 + pHeadTurn, 0))
+			swing(joint, headTurn(pet, math.sin(t * 3.4 + 0.8) * 0.12 + pHeadUp, math.sin(t * 0.9) * 0.35 + pHeadTurn, 0))
 		elseif kind == "Ear" then
 			swing(joint, CFrame.Angles(math.sin(t * 6.8 - 0.9) * 0.22, 0, side * (hop * -0.25 - pOpen * 0.5)))
 		elseif kind == "Wing" then
 			local flap = math.sin(t * (if trick < 1 then 24 else 9)) * 0.6 * (1 - pOpen * 0.7)
-			swing(joint, CFrame.Angles(0, 0, side * (flap + pOpen)))
+			swing(joint, wingTurn(pet, side, flap + pOpen))
 		elseif kind == "Foot" or kind == "Leg" then
 			swing(joint, CFrame.Angles((if joint.Beat == 0 then -1 else 1) * math.sin(t * 6.8) * (if posing then 0.1 else 0.4), 0, 0))
 		elseif kind == "Tail" then
@@ -370,7 +386,7 @@ local function animateGiant(pet: Pet, now: number)
 		body = rearUp(pet) * body
 	end
 	local planted = body:Inverse()
-	local head = CFrame.Angles(math.sin(t * 1.57 - 1.1) * 0.04 * amount + pHeadUp, math.sin(t * 0.5) * 0.16 * amount + pHeadTurn, math.sin(t * 0.37) * 0.03 * amount)
+	local head = headTurn(pet, math.sin(t * 1.57 - 1.1) * 0.04 * amount + pHeadUp, math.sin(t * 0.5) * 0.16 * amount + pHeadTurn, math.sin(t * 0.37) * 0.03 * amount)
 	local ear = math.sin(t * 1.9) * 0.07 * amount
 	local flap = math.sin(t * 2.2) * 0.35 * amount * (1 - pOpen * 0.7) -- 20 degrees at 0.35 Hz
 	local tail = CFrame.Angles(math.sin(t * 0.8) * 0.04 * amount, math.sin(t * 1.1) * 0.16 * amount, 0)
@@ -385,7 +401,7 @@ local function animateGiant(pet: Pet, now: number)
 		elseif kind == "Ear" then
 			swing(joint, CFrame.Angles(ear, 0, joint.Side * pOpen * -0.4))
 		elseif kind == "Wing" then
-			swing(joint, CFrame.Angles(0, 0, joint.Side * (flap + pOpen * 0.75)))
+			swing(joint, wingTurn(pet, joint.Side, flap + pOpen * 0.75))
 		elseif kind == "Foot" or kind == "Leg" then
 			if joint.Front and pRear > 0 then
 				-- The front legs come up with the chest, tucked in a little.
@@ -467,7 +483,7 @@ local function animateWalk(pet: Pet, walk: Walk, now: number)
 		body += Vector3.new(math.noise(t * 40, 1), math.noise(t * 40, 2), math.noise(t * 40, 3)) * height * 0.12
 	end
 	local planted = body:Inverse()
-	local head = CFrame.Angles(math.sin(t * 1.57 * slow - 1.1) * 0.04 * amount + nod + pHeadUp, math.sin(t * 0.5 * slow) * 0.2 * (1 - go * 0.6) + walk.Turn * 0.3 + pHeadTurn, -roll * 0.6)
+	local head = headTurn(pet, math.sin(t * 1.57 * slow - 1.1) * 0.04 * amount + nod + pHeadUp, math.sin(t * 0.5 * slow) * 0.2 * (1 - go * 0.6) + walk.Turn * 0.3 + pHeadTurn, -roll * 0.6)
 	local earSwing = math.sin(t * 1.9 * slow) * 0.07 * amount + (if hops and airborne then kick * 0.5 else nod)
 	local wing = flap * (1 - pOpen * 0.7) + pOpen * 0.75
 	local tail = CFrame.Angles(math.sin(t * 0.8 * slow) * 0.05 * amount, math.sin(t * 1.3 * slow) * 0.2 * amount * (1 + go * 0.5) - walk.Turn * 0.25, 0)
@@ -517,7 +533,7 @@ local function animateWalk(pet: Pet, walk: Walk, now: number)
 		elseif kind == "Head" then
 			swing(joint, head)
 		elseif kind == "Wing" then
-			swing(joint, CFrame.Angles(0, 0, joint.Side * wing))
+			swing(joint, wingTurn(pet, joint.Side, wing))
 		elseif kind == "Tail" then
 			swing(joint, tail)
 		elseif kind == "Ear" then
