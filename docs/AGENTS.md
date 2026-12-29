@@ -1,0 +1,83 @@
+# Agent guide: read this first
+
+Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg down a lane, it hatches, the creature goes in their pen and earns cash. Source is in `src/`; `build_place.py` turns it into a place. Every `*.luau` file in a `src` folder is picked up by itself.
+
+## Rules
+1. Edit only the files in your row below. Everything else is shared: read it, never edit it. If you need a shared change, put it in your report as an exact "Shared change needed: file, what, why" and work around it meanwhile.
+2. Don't use Roblox Studio, any `mcp__` tool, git, `build_place.py`, uploads or downloads, and don't start other agents. The lead builds, runs, takes pictures and sends you fixes. There is no Luau checker here, so reread your code slowly before you finish: types, nil, typos, `end`s, functions defined before use.
+3. Keep the names, arguments and return values of every function that already exists in your file: other files call them. Adding is fine.
+4. Do what your brief asks and no extra features. Keep code short and simple; comment the why, not the what.
+5. Never put the user's name, email or ids in a file. Don't use asset ids: only `rbxasset://` content, Parts, and what is in `ReplicatedStorage.Assets`.
+6. Your final message is a report: what you built, triangle or part counts, what you're unsure of, shared changes needed. No code in it.
+
+## Who owns what
+| # | Job | Files | Map folder |
+|---|---|---|---|
+| 1 | Reveal cinematics | `StarterPlayerScripts/Flight.luau` | - |
+| 2 | Reveal words and sound | `StarterPlayerScripts/RevealUI.luau`, `UIReveal.luau` | - |
+| 3 | Creature to hand | `ServerScriptService/CreatureService.luau`, `StarterPlayerScripts/HoldController.luau`, `UIBackpack.luau` | `workspace.Pets` |
+| 4 | Pens | `ServerScriptService/PenBuilder.luau` | `YeetMap.Pens` |
+| 5 | Surroundings | `ServerScriptService/Surroundings.luau` | `YeetMap.Surroundings` |
+| 6 | Slingshots | `ReplicatedStorage/Modules/SlingshotModels.luau`, `StarterPlayerScripts/SlingshotView.luau` | - |
+| 7 | Shop stall and launch stations | `ServerScriptService/ShopBuilder.luau`, `StationBuilder.luau` | `YeetMap.Shop`, `YeetMap.Station` |
+| 8 | Slingshot shop panel | `StarterPlayerScripts/UISlingshots.luau` | - |
+| 9 | Meadow | `ServerScriptService/MeadowBuilder.luau`, `StarterPlayerScripts/MeadowLife.luau` | `YeetMap.Biome1_Backyard` |
+| Lead | Everything else | GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub`, other biomes |
+
+## Style
+Original designs only. The reference pictures are for style, layout and pacing: never copy their characters, logos, names or UI art.
+- Flat-shaded, chunky, toy-like. Big shapes first, a few medium ones, very little small detail. Thick, tapered, leaning, stepped. No bare box, no thin sticks, no plain slab.
+- 2 or 3 tones per colour, darker toward the bottom. Bright saturated toy colours. Creatures, eggs and slingshots stand out most; scenery is calmer.
+- Everything uses the shared stud material: `Material = SmoothPlastic`, `MaterialVariant = "Stud"` (BiomeConfig.StudVariant; MapKit and BiomeBuilder helpers set it). Neon only for small accents.
+- Text on world signs and UI: white or yellow, thick dark outline, same font as the rest (use the helpers).
+- `tools/models/STYLE.md` has the longer version.
+
+Limits: prop or tree 1,500 triangles, slingshot 3,000, station 2,000 without its slingshot, shop stall 8,000, one pen 6,000, landmark 10,000. A block Part is 12 triangles, a wedge 8, a ball or cylinder a few hundred: prefer blocks and wedges. Build from Parts; no new meshes.
+Phones matter. Scenery Parts: Anchored, CanCollide/CanTouch/CanQuery false, CastShadow only on big shapes. At most 12 particles a second for a permanent effect, no permanent PointLights beyond one per station. No per-frame work for things far from the camera, and nothing allocated each frame.
+
+## Map (studs; 4 m = 1 stud; +X is down the lane)
+- Launch line x = 0. Hub ground is y = 1 for x <= 6; the lane beyond is y = -5 (`GameConfig.getGroundY(x)`).
+- Lanes and pens 1-5: z = -56, -28, 0, 28, 56 (`GameConfig.getLaneZ(i)`).
+- Hub ground: |z| <= 120 behind x = -30. From x = -30 to 125 hills flank the lane outside |z| 62. Meadow x -30..125, then the next biome.
+- Launch pad X -18..-2, |z| <= 68. Training pad X -52..-30, |z| <= 20. Spawn (-62, 1, 0).
+- Pens X -114..-78, 26 wide with 2 studs between them. Players come back from a reveal at X -66 in their own lane, facing -X.
+- Giants (Epic and rarer) stand behind their pen from X -136 to -480, |z| < 100: keep that lawn empty.
+- Shop stall: box X -70..-36, Z 76..106, centre `Hub.ShopStall` (-54,1,92), faces -Z. Mirror side (Z -106..-76) is calm scenery (job 5).
+- Eggs and cameras fly inside |z| < 62, y < 90 over the lane. Nothing solid or visible goes in that box, except a bridge deck whose underside is y >= 95 with pillars outside |z| 64. Moving things never collide.
+- StreamingEnabled is on. What a player must always see goes in a Persistent model (`MapKit.persistentModel`, `BiomeBuilder.persistent`). Small biome scenery goes in chunks (`BiomeBuilder.chunkMaker`), which BiomeView shows near the camera. Client scripts find map things by CollectionService tag, and must cope with them arriving late or leaving.
+
+Helpers: `MapKit` (part, deco, drum, orb, bar, billboard, signText...), `BiomeBuilder` (brick, box, solid, zRange, gridCells, checkerboard, placeModel, animate, breathe...). Animator already moves things tagged by `BiomeBuilder.animate(part, "Bob"|"Spin", seed, hinge?, spin?)`.
+
+## Contracts
+
+**Launch** (server to every client; all of it is decided before the animation, clients only play it):
+`{ UserId, Origin: Vector3, Trail, Slingshot: id, Grade, Charge 0..1, First, Total, Bounced, FlightTime, FirstThrow: bool, NewBest: bool, Biome: 1..5, Pet: { Uid, Name, Tier, Mutation, Size, OneIn }, Stages: { { Label, OneIn, Scale } }, Income: $/s, Luck = { Base, Die, Total } }`. Distances are metres; divide by `GameConfig.MetersPerStud`.
+- `Luck.Die` is the die result (1, 2, 3, 5, 10, 25). `Stages[1]` is the egg as it lands; each later stage is one growth step (labels BIG, LARGE, HUGE, TITANIC) with its true odds and the egg's scale. Not every egg gets far: 1 to 5 stages. `Pet.OneIn` is the final odds. Never show a number that isn't in here.
+- Our own client fires `Remotes.RevealDone` when the show is over (Flight.play does it). The server then puts the creature in the player's hands at X -66 and restores control. It finishes by itself after 45 s, so the show must be shorter than that even if the player never clicks (auto-continue after 20 s).
+
+**Reveal: Flight (job 1) calls RevealUI (job 2)**, in this order, for our own launches only:
+`reveal.begin(info)` > `reveal.rollDie()` (lasts Timing.Die) > flight > landing > `reveal.showStage(i)` for each stage (Timing.Stage each) > `reveal.crack()` (Timing.Crack + RankCrack x rank; the rarity slams on) > `reveal.showCreature()` (Timing.Creature + RankCreature x rank) > `reveal.waitForContinue()` (yields) > `reveal.finish()` (always, also after an error).
+`GameConfig.Reveal.Timing` is the one clock both read. `reveal.speed()` gives the playback speed (fast mode setting, clicking to hurry); Flight multiplies its time by it and calls `reveal.step(dt)` each frame with the sped-up time, so UI moves on `step`, not on tweens. The words and sounds, black bars, die, multiplier, odds, rarity and flying cash are job 2; camera, egg, light, dust, cracks, chunks and creature are job 1. In full it takes about 10-12 s for a common throw.
+
+**Creatures.** `data.Backpack` holds every creature that isn't in a pen slot; `data.Held` is the Uid of the one in hand (it stays in Backpack). Server to owner: `Remotes.Pets` `{ Backpack = {pet}, Held = uid|false, Slots = {pet|false} x8 }`. Client asks with `Remotes.Creature:InvokeServer(action, value) -> ok, message`: `"Place", slotIndex` (held into slot; a full slot swaps), `"Sell", uid`, `"Stow"`, `"Take", uid`. `GameConfig.MaxBackpack` = 24. Player attributes: `Carrying`, `Pen` (lane number, 0 = none), `Cash`, `FastReveal`, `Slingshot`, `OwnedSlingshots` ("Wooden,Iron").
+
+**Pens.** Each `YeetMap.Pens.Pen1..5` is a Persistent model with parts `Slot1..Slot8` (6 x 0.5 x 6, tops level), each with one ProximityPrompt tagged `OwnerPrompt` with attributes `OwnerUserId` and `Kind`. CreatureService writes the prompt texts and stands creatures on the slots. PenBuilder has `setOwner(i, player?)`, `setIncome(i, income)`, `setUpgrade(i, strength, nextStrength, cost)` and calls `PenBuilder.onUpgrade(player)` when the owner uses the sign.
+
+**Slingshots.** `GameConfig.Slingshots` = { Id, Name, Cost, Power, Luck, Color } in order: Wooden, Reinforced, Iron, Gold, Crystal, Inferno, Storm, Cosmic. `SlingshotModels.create(id): Model` is used on the pad, in the stall and in the shop preview (server and client). The model stands on y = 0 at the origin with WorldPivot identity, faces +X, fits X -6..3, Z -5.5..5.5, height about 9; the egg sits at (-0.6, 4.4, 0) above its base, and the bands' cup is there. Parts that move with the pull have a Vector3 attribute `Pivot`. StationBuilder pivots it to (0, 1, laneZ), tags it `Slingshot`, sets `Lane` and `Slingshot`, never changes it afterwards. SlingshotView animates tagged models: `stretch(laneZ, 0..1)`, `launch(z, id, power, mine, charge)`, `decorate(egg, id) -> { stop }` (the egg's trail in flight), `step(dt)`.
+Buy or equip: `Remotes.Purchase:InvokeServer("Slingshot", id) -> ok, message`. The server checks it.
+
+**UI.** `UIBuilder` calls each UI file with `(ui, screen)`. Useful: `ui.makePanel(name, title, color, icon?)` returns the scrolling list; `ui.togglePanel(name)`, `ui.OpenPanel`, `ui.toast(text, good)`, `ui.callout(text, color, seconds)`, `ui.flash(color, strength, seconds)`. Look at `UIPanels.luau` and copy its way of building cards. `UIKit` has make, text, plain, button, stripes, rim, shade, spring, punch, paintRarity. `UIIcons.make(kind, size, props, parent)` draws 3D icons. The UI scales itself for phones: lay out in the same offsets the other panels use, and keep tap targets at least 44 px at 0.6 scale.
+
+**Sound.** `Audio.play(name, pitch, volume)`, `Audio.fanfare(rank)`, `Audio.wind(0..1)`. See `Audio.SOUNDS` for the names; pitch gives variety.
+
+**VFX.** burst, streaks, flare, shock, shards, lightning, pillar, bloom, wake, crack, reveal, speedLines, glitch. `VFX.calm()` is true for players with reduced motion: cut shake and flashes to a hint.
+
+**Arrow.** `GuideArrow.set(name, position?, priority)` draws the yellow ground arrow. Pen = 2, Shop = 1.
+
+## Reference pictures
+Not part of the repository. The lead gives you their folder in your brief.
+`4.webp` screenshot 1 (pens and hills), `5.webp` screenshot 2 (shop stalls), `6.webp` screenshot 3 (biome quality), `7.jpg` storyboard: 20 frames, about 1.2 s apart, left to right, top to bottom.
+Our game now: see the picture path in your brief, if any.
+
+## Done means
+Your file does everything in your brief, keeps its contracts, stays inside its box and limits, has no placeholder left, copes with streaming, several players and reduced motion, and you have reread it for errors.
