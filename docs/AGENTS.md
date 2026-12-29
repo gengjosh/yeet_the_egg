@@ -3,6 +3,7 @@
 Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg down a lane, it hatches, the creature goes in their pen and earns cash. Source is in `src/`; `build_place.py` turns it into a place. Every `*.luau` file in a `src` folder is picked up by itself.
 
 ## Rules
+0. The Studio rules in `CLAUDE.md` come first: the user plays on the main monitor. Agents never open Studio, Blender windows or anything else that takes focus.
 1. Edit only the files in your row below. Everything else is shared: read it, never edit it. If you need a shared change, put it in your report as an exact "Shared change needed: file, what, why" and work around it meanwhile.
 2. Don't use Roblox Studio, any `mcp__` tool, git, `build_place.py`, uploads or downloads, and don't start other agents. The lead builds, runs, takes pictures and sends you fixes. Check the syntax of every file you change with the Luau compiler named in your brief; it doesn't know Roblox types, so still reread your code slowly before you finish: types, nil, typos, functions defined before use.
 3. Keep the names, arguments and return values of every function that already exists in your file: other files call them. Adding is fine.
@@ -28,7 +29,13 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 | 12 | Snow | `ServerScriptService/SnowBuilder.luau`, `StarterPlayerScripts/SnowLife.luau` | `YeetMap.Biome4_Snow` |
 | 13 | Rainbow | `ServerScriptService/RainbowBuilder.luau`, `StarterPlayerScripts/RainbowLife.luau` | `YeetMap.Biome5_Rainbow` |
 | 14 | Cosmic | `ServerScriptService/CosmicBuilder.luau`, `StarterPlayerScripts/CosmicLife.luau` | `YeetMap.Biome6_Cosmic` |
-| Lead | Everything else | GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, LifeKit, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub` |
+| 17 | Volcano | `ServerScriptService/VolcanoBuilder.luau`, `StarterPlayerScripts/VolcanoLife.luau`, `Modules/SoundVolcano.luau`, `tools/models/pet_<its six>.py`, the Magma slingshot in `SlingshotModels` and `SlingshotView` | `YeetMap.Biome7_Volcano` |
+| 18 | Sunken Kingdom | `SunkenKingdomBuilder.luau`, `SunkenKingdomLife.luau`, `Modules/SoundSunkenKingdom.luau`, `tools/models/pet_<its six>.py` | `YeetMap.Biome8_SunkenKingdom` |
+| 19 | Sky Temple | `SkyTempleBuilder.luau`, `SkyTempleLife.luau`, `Modules/SoundSkyTemple.luau`, `tools/models/pet_<its six>.py` | `YeetMap.Biome9_SkyTemple` |
+| 20 | Bounces and meteor launches | `Flight.luau`, `MeteorShower.luau`, `Modules/SoundBounce.luau` | - |
+| 21 | Mythical moments | `Hatch*.luau`, `RevealUI.luau`, `UIReveal.luau`, `MythicAura.luau`, `MythicBeam.luau`, `Modules/HatchConfig.luau`, `Modules/SoundMythic.luau` | - |
+| 22 | Lucky Meter, goal bar, popups | `UILuck.luau`, `UIHud.luau`, `UIOdds.luau` | - |
+| Lead | Everything else | Balance (every tuning number), GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, LifeKit, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub` |
 
 ## Style
 Original designs only. The reference pictures are for style, layout and pacing: never copy their characters, logos, names or UI art.
@@ -63,6 +70,11 @@ Helpers: `BiomeBuilder` also has placeNamed, terraceY, buildCliff, buildTerraces
 | 4 | Snow | 1250..2250 | 1000 | 25 |
 | 5 | Rainbow | 2250..3500 | 1250 | 25 |
 | 6 | Cosmic | 3500..5000 | 1500 | 25 |
+| 7 | Volcano | 5000..6500 | 1500 | 25 |
+| 8 | Sunken Kingdom | 6500..8000 | 1500 | 25 |
+| 9 | Sky Temple | 8000..9750 | 1750 | 25 |
+
+`biome.Key` is the name without spaces ("SunkenKingdom"): scripts, folders and tags use it. The last biome also builds what is seen behind the finish.
 
 **Builder.** `XBuilder.build(map, scenery): Folder` returns the folder `Biome{index}_{Name}` parented to `map`. MapBuilder parents the distance signs to it. Read positions from GameConfig and BiomeConfig, don't type them in. `MeadowBuilder` is the example to learn from; copy small helpers from it into your own file instead of requiring it. Its look is the bar, its layout is not: every biome needs its own silhouette, so don't hand in a recoloured Meadow.
 
@@ -86,10 +98,19 @@ For colour changes or anything else, keep to a few parts and at most 10 updates 
 ## Contracts
 
 **Launch** (server to every client; all of it is decided before the animation, clients only play it):
-`{ UserId, Origin: Vector3, Trail, Slingshot: id, Grade, Charge 0..1, First, Total, Bounced, FlightTime, FirstThrow: bool, NewBest: bool (distance), NewRarest: bool (rarest hatch), Biome: 1..6, Pet: { Uid, Name, Tier, Mutation, Size, OneIn }, Reveal: { Tiers = { { Name, OneIn } }, Creature: number, Sizes = { { Name, OneIn } }, Skin: number }, Income: $/s, Luck = { Dice = { 1..6 }, Boost, Total } }`. Distances are metres; divide by `GameConfig.MetersPerStud`.
-- `Luck.Dice` is what each die rolled, left to right; the slingshot decides how many (`Slingshots.Dice`, 2 to 7). `Luck.Boost` is 3 when the launch was released during a meteor shower, else 1. Total = all the dice multiplied together, times Boost. Nothing else changes luck: a rebirth multiplies money and distance instead, a perfect throw goes further.
-- `Reveal.Tiers`: the rarities the egg climbs through, from the lowest this biome has up to the real one (1 to 9 steps), each with the true chance of getting this far. `Reveal.Creature`: this exact creature. `Reveal.Sizes`: the sizes it grows through, `Normal, Big, Huge, Giant, Titanic` up to its own, or just `Tiny`. `Reveal.Skin` = `Pet.OneIn` = creature, size and skin together. All numbers only climb. Write them with `GameConfig.oneIn(n)` ("1 in 12.3 million"). Never show a number, name or rarity that isn't in here.
+`{ UserId, Origin: Vector3, Trail, Slingshot: id, Grade, Charge 0..1, First, Total, Bounces = { { To, Mega } }, Meteor: bool, FlightTime, FirstThrow: bool, NewBest: bool (distance), NewRarest: bool (rarest hatch), Biome: 1..9, Pet: { Uid, Name, Tier, Mutation, Size, OneIn, Biome }, Reveal: { Tiers = { { Name, OneIn } }, Creature: number, Sizes = { { Name, OneIn } }, Skin: number }, Income: $/s, Luck = { Dice = { 1..6 }, Boost, Total } }`. Distances are metres; divide by `GameConfig.MetersPerStud`.
+- `Bounces`: up to four, in order. `To` is the metres where that bounce comes down, so the last one is `Total`; empty = no bounce. `Mega`: a MEGA BOUNCE. `Meteor`: launched during a shower, so its distance already is `GameConfig.Meteor.Distance` times as far.
+- `Luck.Dice` is what each die rolled, left to right; the slingshot decides how many (`Slingshots.Dice`, 2 to 7). `Luck.Boost` is 3 when the launch was released during a meteor shower, else 1. Total = all the dice multiplied together, times Boost. Nothing else changes these odds except the Lucky Meter and the guarantees below: a rebirth multiplies money and distance instead, a perfect throw goes further.
+- `Reveal.Tiers`: the rarities the egg climbs through, from the lowest this biome has up to the real one (1 to 9 steps), each with the normal chance of getting this far (without the Lucky Meter's help). `Reveal.Creature`: this exact creature. `Reveal.Sizes`: the sizes it grows through, `Normal, Big, Huge, Giant, Titanic` up to its own, or just `Tiny`. `Reveal.Skin` = `Pet.OneIn` = creature, size and skin together. All numbers only climb. Write them with `GameConfig.oneIn(n)` ("1 in 12.3 million"). Never show a number, name or rarity that isn't in here.
 - Our own client fires `Remotes.RevealDone` when the show is over (Flight.play does it). The server then puts the creature in the player's hands at X -66 and restores control. It finishes by itself after `GameConfig.Reveal.MaxSeconds` (75), so the show must be shorter than that even if the player never clicks (auto-continue after 12 s).
+
+**Biome of a creature.** `Pet.Biome` is where it hatched and multiplies what it earns. Creatures from before that have none and earn what they always did. `GameConfig.getCreatures(biome, tier)` lists what hatches where.
+
+**Luck.** Saved as `data.Luck` (type `GameConfig.Luck`). The server alone changes it, with `rollHatch` and `countHatch`. The client reads `GameConfig.readLuck(player)` (attributes `Meter_Rare`, `Meter_Epic`, `Meter_Legendary`, `Meter_Mythic` = throws since the last one that good, and `HatchedIn`), updated when the show ends, never during it. `GameConfig.Meters` = `{ { Tier, Throws } }`. `GameConfig.getLaunchOdds(biome, dice, boost, luck)` gives that player's real odds now. When the lucky throw comes is never shown.
+
+**Goal.** `GameConfig.getNextGoal(bestDistance) -> biome?, 0..1`: the next biome and how far they are.
+
+**Announce** (server to everyone, after the show): `(who, pet, landedAt: Vector3, userId)`. For Mythic and up ClientController also calls `MythicBeam.show(pet, landedAt, isMine)`.
 
 **Rarities** `GameConfig.TierOrder`: Common .. Secret, then Celestial (8) and Eternal (9). **Sizes**: Tiny, Normal, Big, Huge, Giant, Titanic. **Skins** (the field is still `Mutation`): Normal, Golden, Frost, Rainbow, Cosmic; Diamond, Void and Glitch are retired but old creatures wear them. `PetFactory.getPainter()`, called right after `createPet`, returns a function that repaints that model in any skin, without its particles.
 
@@ -103,8 +124,10 @@ Every time, shake and particle amount of the hatch is in `HatchConfig.luau`, by 
 
 **Pens.** Each `YeetMap.Pens.Pen1..5` is a Persistent model. It and `YeetMap.Pens.GiantFence` carry the attributes `RoomLow` and `RoomHigh`, the floor creatures may walk on. Creature models in a pen carry `Pen, Slot, Uid, OwnerUserId, Width, Depth, Front, PlacedAt`; giants also `Home, Roam`. `PenLife` moves them on each client from the server clock; the server never does. PenBuilder has `setOwner(i, player?)`, `setIncome(i, income)`, `setCount(i, count)`, `getRoom(i)`, `getField()`, `setUpgrade(i, strength, nextStrength, cost)` and calls `PenBuilder.onUpgrade(player)` when the owner uses the sign.
 
-**Slingshots.** `GameConfig.Slingshots` = { Id, Name, Cost, Power, Dice, Color } in order: Wooden, Reinforced, Iron, Gold, Crystal, Inferno, Storm, Cosmic. `SlingshotModels.create(id): Model` is used on the pad, in the stall and in the shop preview (server and client). The model stands on y = 0 at the origin with WorldPivot identity, faces +X, fits X -6..3, Z -5.5..5.5, height about 9; the egg sits at (-0.6, 4.4, 0) above its base, and the bands' cup is there. Parts that move with the pull have a Vector3 attribute `Pivot`. StationBuilder pivots it to (0, 1, laneZ), tags it `Slingshot`, sets `Lane` and `Slingshot`, never changes it afterwards. SlingshotView animates tagged models: `stretch(laneZ, 0..1)`, `launch(z, id, power, mine, charge)`, `decorate(egg, id) -> { stop }` (the egg's trail in flight), `step(dt)`.
+**Slingshots.** `GameConfig.Slingshots` = { Id, Name, Cost, Power, Dice, Color } in order: Wooden, Reinforced, Iron, Gold, Crystal, Inferno, Storm, Cosmic, Magma. `SlingshotModels.create(id): Model` is used on the pad, in the stall and in the shop preview (server and client). The model stands on y = 0 at the origin with WorldPivot identity, faces +X, fits X -6..3, Z -5.5..5.5, height about 9; the egg sits at (-0.6, 4.4, 0) above its base, and the bands' cup is there. Parts that move with the pull have a Vector3 attribute `Pivot`. StationBuilder pivots it to (0, 1, laneZ), tags it `Slingshot`, sets `Lane` and `Slingshot`, never changes it afterwards. SlingshotView animates tagged models: `stretch(laneZ, 0..1)`, `launch(z, id, power, mine, charge)`, `decorate(egg, id) -> { stop }` (the egg's trail in flight), `step(dt)`.
 Buy or equip: `Remotes.Purchase:InvokeServer("Slingshot", id) -> ok, message`. The server checks it.
+
+**Bounce and meteor popups.** Flight (20) calls UILuck (22) for our own launches: `ui.showBounce(index, addedMetres, mega)` at each bounce, `ui.showMeteorBonus(true)` as the egg takes off and `(false)` when it lands. `ui.refreshLuck(data)` gets the same table as `ui.refresh`, with `BestDistance` and `Luck`.
 
 **UI.** `UIBuilder` calls each UI file with `(ui, screen)`. Useful: `ui.makePanel(name, title, color, icon?)` returns the scrolling list; `ui.togglePanel(name)`, `ui.OpenPanel`, `ui.toast(text, good)`, `ui.callout(text, color, seconds)`, `ui.flash(color, strength, seconds)`. Look at `UIPanels.luau` and copy its way of building cards. `UIKit` has make, text, plain, button, stripes, rim, shade, spring, punch, paintRarity. `UIIcons.make(kind, size, props, parent)` draws 3D icons. The UI scales itself for phones: lay out in the same offsets the other panels use, and keep tap targets at least 44 px at 0.6 scale.
 
@@ -130,7 +153,7 @@ Buy or equip: `Remotes.Purchase:InvokeServer("Slingshot", id) -> ok, message`. T
 | `NewBest` | - | personal record |
 | `CashTick` | 0..1 | money counting up, rising |
 | `ChaChing` | - | the money is in |
-`Audio.hush(seconds)` fades everything but the interface almost out and brings it back after that long: the silent beat before the burst (0.3-0.5 s). `Audio.music(name?)`: `"Hub"`, `"Meteor"` or nil for none; it crossfades. `Audio.wind(0..1)`, `Audio.fanfare(rank)`. Volumes come from the player attributes `MusicVolume` and `EffectsVolume` (0..1, default 1).
+`Audio.hush(seconds)` fades everything but the interface almost out and brings it back after that long: the silent beat before the burst (0.3-0.5 s). `Audio.music(name?)`: `"Hub"`, `"Meteor"` or nil for none; it crossfades. `Audio.wind(0..1)`, `Audio.fanfare(rank)`. `Audio.place(key?)`: the biome's own quiet loop, from `SoundConfig.Ambience`; BiomeView calls it. Volcano, Sunken Kingdom, Sky Temple, bounces and Mythicals keep their sounds in `Sound<Name>.luau`, with the same fields as SoundConfig. Volumes come from the player attributes `MusicVolume` and `EffectsVolume` (0..1, default 1).
 
 **VFX.** burst, streaks, flare, shock, shards, lightning, pillar, bloom, wake, crack, reveal, speedLines, glitch. `VFX.calm()` is true for players with reduced motion: cut shake and flashes to a hint.
 

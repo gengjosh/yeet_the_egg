@@ -31,7 +31,7 @@ local MAP_NAME = "YeetMap"
 -- One builder per biome, in the order of GameConfig.Biomes: MeadowBuilder and so on.
 local BUILDERS: { any } = {}
 for index, biome in GameConfig.Biomes do
-	BUILDERS[index] = (require :: any)(script.Parent[biome.Name .. "Builder"])
+	BUILDERS[index] = (require :: any)(script.Parent[biome.Key .. "Builder"])
 end
 
 local function buildHub(map: Instance)
@@ -90,6 +90,9 @@ local AIR: { any } = {
 	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(WHITE), Size = 0.8, Velocity = Vector3.new(-6, -9, 3), Height = 60, Light = 0.3 },
 	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(255, 150, 220), rgb(150, 220, 255)), Size = 0.9, Velocity = Vector3.new(0, 4, 0), Height = 30, Light = 0.7 },
 	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(150, 220, 255), rgb(200, 140, 255)), Size = 0.9, Velocity = Vector3.new(-3, 1, 0), Height = 40, Light = 0.9 },
+	{ Texture = "SquareParticle.png", Colors = ColorSequence.new(rgb(255, 150, 50), rgb(110, 90, 100)), Size = 0.6, Velocity = Vector3.new(-3, 5, 1), Height = 30, Light = 0.6 },
+	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(190, 250, 255)), Size = 0.8, Velocity = Vector3.new(0, 6, 0), Height = 30, Light = 0.4 },
+	{ Texture = "sparkles_main.dds", Colors = ColorSequence.new(rgb(255, 240, 180), WHITE), Size = 0.9, Velocity = Vector3.new(3, -2, 1), Height = 46, Light = 0.5 },
 }
 local function buildAir(zone: Instance, index: number, x0: number, x1: number)
 	local style = AIR[index]

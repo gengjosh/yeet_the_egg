@@ -1,0 +1,42 @@
+== average
+seconds per throw: 29.0
+Meadow               3.3 min      7 throws | 1 in 10 slower than 3.9
+Forest              20.6 min     40 throws | 1 in 10 slower than 23.4
+Savanna            303.3 min    547 throws | 1 in 10 slower than 359.8
+Snow               >12 h min   1240 throws | 1 in 10 slower than >12 h
+Rainbow            >12 h min   1240 throws | 1 in 10 slower than >12 h
+Cosmic             >12 h min   1240 throws | 1 in 10 slower than >12 h
+  Meadow          Common 47.7% Uncommon 46.5% Rare 5.63% Epic 0.178%
+  Forest          Uncommon 18.7% Rare 68.7% Epic 12% Legendary 0.677%
+  Savanna         Rare 37.2% Epic 51.6% Legendary 11.1% Mythic 0.103% Secret 0.000435%
+  Snow            Rare 8.68% Epic 60.8% Legendary 29.9% Mythic 0.629% Secret 0.004% Celestial 0.000148%
+  Rainbow         Epic 58.4% Legendary 40.2% Mythic 1.38% Secret 0.0169%
+  Cosmic          Epic 55.6% Legendary 41.3% Mythic 3.17%
+
+== average, distance doubled
+seconds per throw: 30.6
+Meadow               1.5 min      3 throws | 1 in 10 slower than 1.9
+Forest               5.6 min     11 throws | 1 in 10 slower than 6.7
+Savanna             38.3 min     72 throws | 1 in 10 slower than 46.1
+Snow               262.5 min    455 throws | 1 in 10 slower than 308.5
+Rainbow            >12 h min   1179 throws | 1 in 10 slower than >12 h
+Cosmic             >12 h min   1179 throws | 1 in 10 slower than >12 h
+
+== average, money doubled
+seconds per throw: 29.4
+Meadow               2.5 min      5 throws | 1 in 10 slower than 3.3
+Forest              15.1 min     29 throws | 1 in 10 slower than 17.0
+Savanna            212.7 min    381 throws | 1 in 10 slower than 238.9
+Snow               >12 h min   1226 throws | 1 in 10 slower than >12 h
+Rainbow            >12 h min   1226 throws | 1 in 10 slower than >12 h
+Cosmic             >12 h min   1226 throws | 1 in 10 slower than >12 h
+
+== average, luck doubled
+seconds per throw: 29.9
+Meadow               2.9 min      6 throws | 1 in 10 slower than 3.8
+Forest              17.4 min     33 throws | 1 in 10 slower than 21.2
+Savanna            265.9 min    466 throws | 1 in 10 slower than 304.8
+Snow               >12 h min   1205 throws | 1 in 10 slower than >12 h
+Rainbow            >12 h min   1205 throws | 1 in 10 slower than >12 h
+Cosmic             >12 h min   1205 throws | 1 in 10 slower than >12 h
+

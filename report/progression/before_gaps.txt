@@ -1,0 +1,54 @@
+== unlucky
+first 10 min: median gap 29 s, 9 in 10 under 88 s | after: median 450 s, 95% under 9980 s, 58.86% over 5 min
+  slingshot Reinforced           2.8 min  (1000 of 1000)
+  trail Spark Trail              3.8 min  (1000 of 1000)
+  slingshot Iron                 7.2 min  (1000 of 1000)
+  trail Ember Trail              9.7 min  (1000 of 1000)
+  slingshot Gold                16.8 min  (1000 of 1000)
+  trail Neon Trail              25.4 min  (1000 of 1000)
+  slingshot Crystal             57.5 min  (1000 of 1000)
+  trail Plasma Trail           149.0 min  (1000 of 1000)
+  slingshot Inferno            363.5 min  (1000 of 1000)
+  trail Glitch Trail           705.2 min  (3 of 1000)
+
+== average
+first 10 min: median gap 30 s, 9 in 10 under 88 s | after: median 470 s, 95% under 9099 s, 59.14% over 5 min
+  slingshot Reinforced           2.4 min  (1000 of 1000)
+  trail Spark Trail              3.3 min  (1000 of 1000)
+  slingshot Iron                 6.3 min  (1000 of 1000)
+  trail Ember Trail              8.3 min  (1000 of 1000)
+  slingshot Gold                14.9 min  (1000 of 1000)
+  trail Neon Trail              22.2 min  (1000 of 1000)
+  slingshot Crystal             48.9 min  (1000 of 1000)
+  trail Plasma Trail           124.3 min  (1000 of 1000)
+  slingshot Inferno            300.9 min  (1000 of 1000)
+  trail Glitch Trail           684.9 min  (6 of 1000)
+
+== lucky
+first 10 min: median gap 30 s, 9 in 10 under 90 s | after: median 495 s, 95% under 8161 s, 59.47% over 5 min
+  slingshot Reinforced           1.9 min  (1000 of 1000)
+  trail Spark Trail              2.9 min  (1000 of 1000)
+  slingshot Iron                 5.5 min  (1000 of 1000)
+  trail Ember Trail              7.2 min  (1000 of 1000)
+  slingshot Gold                13.6 min  (1000 of 1000)
+  trail Neon Trail              19.6 min  (1000 of 1000)
+  slingshot Crystal             42.0 min  (1000 of 1000)
+  trail Plasma Trail           105.5 min  (1000 of 1000)
+  slingshot Inferno            252.0 min  (1000 of 1000)
+  slingshot Storm              346.5 min  (2 of 1000)
+  trail Glitch Trail           650.0 min  (25 of 1000)
+
+== casual
+first 10 min: median gap 57 s, 9 in 10 under 114 s | after: median 501 s, 95% under 17227 s, 60.16% over 5 min
+  slingshot Reinforced           3.0 min  (1000 of 1000)
+  trail Spark Trail              4.7 min  (1000 of 1000)
+  slingshot Iron                 8.9 min  (1000 of 1000)
+  trail Ember Trail             11.9 min  (1000 of 1000)
+  slingshot Gold                20.5 min  (1000 of 1000)
+  trail Neon Trail              30.5 min  (1000 of 1000)
+  slingshot Crystal             67.0 min  (1000 of 1000)
+  trail Plasma Trail           166.1 min  (1000 of 1000)
+  slingshot Inferno            392.7 min  (1000 of 1000)
+  slingshot Storm             1327.1 min  (1 of 1000)
+  trail Glitch Trail          1332.0 min  (189 of 1000)
+

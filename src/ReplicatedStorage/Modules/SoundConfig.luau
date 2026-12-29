@@ -132,6 +132,13 @@ SoundConfig.Sounds = {
 -- Wind in the egg's ears: gets louder and higher with its speed (see GameConfig.Launch).
 SoundConfig.Wind = { Id = LOCAL .. "action_falling.ogg", Volume = 0.5, Pitch = 1 }
 
+-- The sound of a place, while the camera is in that biome (by the biome's Key). Fades over Fade seconds.
+SoundConfig.Ambience = {
+	Fade = 1.5,
+	-- Biome's Key = { Id, Volume, Pitch }. Newer biomes set theirs in their own sound file.
+	Biomes = {} :: { [string]: any },
+}
+
 -- The quiet riser under the climb and the cracks: glides from the first Pitch and
 -- Volume to the second in the time the show asks for.
 SoundConfig.Riser = {
@@ -353,5 +360,19 @@ SoundConfig.Cues = {
 		} },
 	},
 } :: { [string]: any }
+
+-- Newer parts of the game keep their sounds in their own file.
+for _, name in { "SoundBounce", "SoundMythic", "SoundVolcano", "SoundSunkenKingdom", "SoundSkyTemple" } do
+	local more = (require :: any)(script.Parent:WaitForChild(name))
+	for key, sound in more.Sounds do
+		SoundConfig.Sounds[key] = sound
+	end
+	for key, place in more.Ambience or {} do
+		SoundConfig.Ambience.Biomes[key] = place
+	end
+	for key, cue in more.Cues do
+		SoundConfig.Cues[key] = cue
+	end
+end
 
 return SoundConfig

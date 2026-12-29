@@ -5,6 +5,7 @@
 --   Audio.cue(name, value?)             a big moment, made of several light layers
 --   Audio.hush(seconds)                 the silent beat; the interface stays audible
 --   Audio.music(name?)                  "Hub", "Meteor" or nil; crossfades
+--   Audio.place(key?)                   the biome the camera is in: its own quiet loop
 --   Audio.wind(0 to 1)   Audio.fanfare(rank)
 -- Nothing here yields the caller or raises an error: mistakes warn once.
 local Players = game:GetService("Players")
@@ -517,6 +518,36 @@ function Audio.wind(amount: number)
 	end
 end
 
+-- PLACES ------------------------------------------------------------------------
+-- Some biomes have a sound of their own (SoundConfig.Ambience). Only made while heard.
+local Ambience = Config.Ambience
+local placeKey: string? = nil
+local places: { [string]: { Player: AudioPlayer, Level: number } } = {}
+function Audio.place(key: string?)
+	placeKey = key
+end
+
+local function stepPlaces(dt: number)
+	if placeKey and Ambience.Biomes[placeKey] and not places[placeKey] then
+		local row = Ambience.Biomes[placeKey]
+		local loop = newPlayer(row.Id, "Effects", true)
+		loop.Name, loop.PlaybackSpeed, loop.Volume = placeKey, row.Pitch or 1, 0
+		places[placeKey] = { Player = loop, Level = 0 }
+	end
+	for key, place in places do
+		if place.Player.IsReady and not place.Player.IsPlaying then
+			place.Player:Play()
+			report("Place " .. key)
+		end
+		place.Level = math.clamp(place.Level + (if key == placeKey then dt else -dt) / Ambience.Fade, 0, 1)
+		place.Player.Volume = Ambience.Biomes[key].Volume * place.Level
+		if key ~= placeKey and place.Level <= 0 then
+			place.Player:Destroy()
+			places[key] = nil
+		end
+	end
+end
+
 -- MUSIC -------------------------------------------------------------------------
 -- A track exists only while it is heard: silent music costs no memory.
 type Track = { Player: AudioPlayer, Volume: number, Level: number, Made: number, Playing: boolean }
@@ -592,6 +623,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 
 	stepRiser(now)
 	stepMusic(now, dt)
+	stepPlaces(dt)
 
 	-- Sounds that fade in or out, or stop before their recording does.
 	for index = #shaping, 1, -1 do

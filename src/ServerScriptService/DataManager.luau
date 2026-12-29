@@ -54,7 +54,32 @@ local function newData(): any
 		Slingshot = "Wooden", OwnedSlingshots = { "Wooden" },
 		Settings = { FastReveal = false, ReduceEffects = false, MusicVolume = 1, EffectsVolume = 1 },
 		LastSeen = 0,
+		Luck = GameConfig.newLuck(math.random), -- the Lucky Meter, the lucky throw and first hatches
 	}
+end
+
+-- A save from before the Lucky Meter gets a new one, with its lucky throw still to come.
+-- Damaged numbers start again; what is fine stays.
+local function readLuck(saved: any): any
+	local luck = GameConfig.newLuck(math.random)
+	if type(saved) ~= "table" then
+		return luck
+	end
+	local function count(value: any, default: number): number
+		return if type(value) == "number" and value >= 0 and value < math.huge then math.floor(value) else default
+	end
+	luck.Throws = count(saved.Throws, 0)
+	luck.LuckyAt = count(saved.LuckyAt, luck.LuckyAt)
+	luck.LuckyDone = saved.LuckyDone == true
+	for tier in luck.Meters do
+		luck.Meters[tier] = count(if type(saved.Meters) == "table" then saved.Meters[tier] else nil, 0)
+	end
+	for _, biome in GameConfig.Biomes do
+		if type(saved.Hatched) == "table" and saved.Hatched[biome.Name] == true then
+			luck.Hatched[biome.Name] = true
+		end
+	end
+	return luck
 end
 
 -- Brings a save from an older version up to date. Runs on every load.
@@ -76,8 +101,12 @@ local function migrate(data: any, saved: any)
 			return nil
 		end
 		known[pet.Uid] = true
+		if pet.Biome ~= nil and not GameConfig.Biomes[pet.Biome] then
+			pet.Biome = nil
+		end
 		return pet
 	end
+	data.Luck = readLuck(data.Luck)
 	local slots, backpack = {}, {}
 	local function keep(pet: any)
 		local good = check(pet)

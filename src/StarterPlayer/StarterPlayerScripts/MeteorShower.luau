@@ -664,7 +664,7 @@ function MeteorShower.start(ui: any)
 			readDevice()
 			if active and not resting then
 				-- Space is dark already.
-				local night = GameConfig.getBiomeIndex(view.X * GameConfig.MetersPerStud) == #GameConfig.Biomes
+				local night = GameConfig.Biomes[GameConfig.getBiomeIndex(view.X * GameConfig.MetersPerStud)].Name == "Cosmic"
 				BiomeView.setMood(MOOD, { Color = rgb(150, 62, 104), Tint = 0.6, Dark = if night then 0.15 else 0.55, Dome = 1, Seconds = 3 })
 			else
 				BiomeView.setMood(MOOD, nil)

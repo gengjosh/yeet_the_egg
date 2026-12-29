@@ -110,10 +110,23 @@ local function publish(player: Player)
 		end
 	end
 	player:SetAttribute("Slingshot", slingshot.Id)
+	-- Not while an egg is in the air: a meter that starts again would give its rarity away.
+	if session and not session.InFlight then
+		for tier, count in data.Luck.Meters do
+			player:SetAttribute("Meter_" .. tier, count)
+		end
+		local names = {}
+		for name in data.Luck.Hatched do
+			table.insert(names, name)
+		end
+		table.sort(names)
+		player:SetAttribute("HatchedIn", table.concat(names, ","))
+	end
 
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
-		(stats:FindFirstChild("Cash") :: IntValue).Value = math.floor(data.Cash);
+		-- 9e18: about the most an IntValue holds
+		(stats:FindFirstChild("Cash") :: IntValue).Value = math.floor(math.min(data.Cash, 9e18));
 		(stats:FindFirstChild("Strength") :: IntValue).Value = strength;
 		(stats:FindFirstChild("Rebirths") :: IntValue).Value = data.Rebirths
 	end
@@ -128,20 +141,10 @@ local function setPenOwner(index: number, player: Player?)
 	CreatureService.setPenOwner(index, player)
 end
 
--- 3-LAYER RNG ----------------------------------------------------------------
-local function roll(entries: { any }): any
-	local pick = rng:NextNumber()
-	for _, entry in entries do
-		pick -= entry.Chance
-		if pick <= 0 then
-			return entry
-		end
-	end
-	return entries[1] -- rounding left a sliver over: give the most common one
+-- LUCK ------------------------------------------------------------------------
+local function random(): number
+	return rng:NextNumber()
 end
-
--- What the dev panel picked for the next launch. Nil = roll it.
-type Forced = { Tier: string?, Size: string?, Skin: string? }
 
 local function multiply(dice: { number }): number
 	local total = 1
@@ -151,29 +154,23 @@ local function multiply(dice: { number }): number
 	return total
 end
 
--- Rolls the creature, its size and its skin, one after the other. Returns the pet
--- and the true odds the reveal shows on the way (GameConfig.getReveal).
-local function rollPet(biomeIndex: number, dice: { number }, boost: number, forced: Forced): (any, any)
-	local tier = forced.Tier
-	if tier then
+-- Rolls the creature, its size and its skin, and counts it on the player's meters. Returns
+-- the pet and the odds the reveal shows on the way (GameConfig.getReveal).
+-- `forced` is what the dev panel picked for this launch; what is nil gets rolled.
+local function rollPet(player: Player, biomeIndex: number, dice: { number }, boost: number, forced: GameConfig.Forced): (any, any)
+	if forced.Tier then
 		-- Its odds have to come from a biome that has it.
-		local rank = GameConfig.Tiers[tier].Rank
+		local rank = GameConfig.Tiers[forced.Tier].Rank
 		while GameConfig.Tiers[GameConfig.Biomes[biomeIndex].Loot.First].Rank > rank do
 			biomeIndex -= 1
 		end
 	end
-	local tierName: string = tier or roll(GameConfig.getTierOdds(biomeIndex, multiply(dice) * boost)).Name
-	local names = GameConfig.Pets[tierName]
-	local pet = {
-		Uid = HttpService:GenerateGUID(false),
-		Name = names[rng:NextInteger(1, #names)],
-		Tier = tierName,
-		Size = forced.Size or roll(GameConfig.getLayerOdds(GameConfig.Sizes)).Name,
-		Mutation = forced.Skin or roll(GameConfig.getLayerOdds(GameConfig.Mutations)).Name,
-		OneIn = 1,
-	}
+	local data = DataManager.get(player)
+	local pet = GameConfig.rollHatch(data.Luck, biomeIndex, multiply(dice) * boost, getIncome(data), random, forced)
+	pet.Uid = HttpService:GenerateGUID(false)
 	local reveal = GameConfig.getReveal(pet, biomeIndex, #dice, boost)
 	pet.OneIn = reveal.Skin
+	GameConfig.countHatch(data.Luck, biomeIndex, pet.Tier)
 	return pet, reveal
 end
 
@@ -233,8 +230,8 @@ local function finishFlight(player: Player, flight: any)
 	data.RarestHatch = math.max(data.RarestHatch, flight.Pet.OneIn)
 	CreatureService.finishReveal(player, flight.Uid)
 	publish(player)
-	if flight.Pet.OneIn >= GameConfig.AnnounceOneIn then
-		Remotes.Announce:FireAllClients(player.DisplayName, flight.Pet)
+	if flight.Pet.OneIn >= GameConfig.AnnounceOneIn or GameConfig.Tiers[flight.Pet.Tier].Rank >= GameConfig.AnnounceRank then
+		Remotes.Announce:FireAllClients(player.DisplayName, flight.Pet, flight.LandedAt, player.UserId)
 	end
 end
 
@@ -267,7 +264,9 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	end
 
 	local slingshot = getSlingshot(player)
-	local maxDistance = GameConfig.getMaxDistance(GameConfig.getStrength(data.Level, data.StrengthBought), data.Rebirths) * slingshot.Power
+	local meteor = MeteorService.isActive()
+	local maxDistance = GameConfig.getMaxDistance(GameConfig.getStrength(data.Level, data.StrengthBought), data.Rebirths)
+		* slingshot.Power * (if meteor then GameConfig.Meteor.Distance else 1)
 	local first = math.clamp(maxDistance * grade.Multiplier * rng:NextNumber(1 - Launch.Spread, 1 + Launch.Spread), Launch.MinThrow, GameConfig.MaxDistance)
 	-- The very first throw is a gift. The best distance records what the player
 	-- would have thrown without it, so real throws can still set a new best.
@@ -276,11 +275,8 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	if isFirst then
 		first = rng:NextNumber(Launch.FirstThrowMin, Launch.FirstThrowMax)
 	end
-	local total = first
-	if not isFirst and rng:NextNumber() < Launch.BounceChance then
-		total = math.min(first * (1 + rng:NextNumber(Launch.BounceMin, Launch.BounceMax)), GameConfig.MaxDistance)
-	end
-	local bounced = total > first
+	local bounces = if isFirst then {} else GameConfig.rollBounces(first, random)
+	local total = if #bounces > 0 then bounces[#bounces].To else first
 	local score = math.floor(if isFirst then unaided else total)
 	-- Everything is decided here, before the first frame of the animation. The
 	-- creature goes into the save now, so leaving mid-reveal can't lose it.
@@ -289,20 +285,21 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 		local forced = session.ForceDice[index]
 		dice[index] = if forced > 0 then forced else rng:NextInteger(1, 6)
 	end
-	local boost = if MeteorService.isActive() then GameConfig.Meteor.Boost else 1
+	local boost = if meteor then GameConfig.Meteor.Boost else 1
 	local biomeIndex = GameConfig.getBiomeIndex(total)
-	local pet, reveal = rollPet(biomeIndex, dice, boost, { Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin })
+	local pet, reveal = rollPet(player, biomeIndex, dice, boost, { Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin })
 	session.ForceDice = table.create(GameConfig.MaxDice, 0)
 	session.ForceTier, session.ForceSize, session.ForceSkin = nil, nil, nil
 	local isRarest = data.RarestHatch > 0 and pet.OneIn > data.RarestHatch
 	table.insert(data.Backpack, pet)
-	local flight = { Uid = pet.Uid, Pet = pet, Distance = score, At = os.clock() }
+	local flight = { Uid = pet.Uid, Pet = pet, Distance = score, At = os.clock(),
+		LandedAt = Vector3.new(total / GameConfig.MetersPerStud, GameConfig.getGroundY(total / GameConfig.MetersPerStud), origin.Z) }
 	session.InFlight = flight
 	session.Busy = true
 
 	Remotes.Launch:FireAllClients({
 		UserId = player.UserId, Origin = origin, Trail = data.Trail, Slingshot = slingshot.Id,
-		Grade = grade.Grade, First = first, Total = total, Bounced = bounced, FlightTime = GameConfig.getFlightTime(first),
+		Grade = grade.Grade, First = first, Total = total, Bounces = bounces, Meteor = meteor, FlightTime = GameConfig.getFlightTime(first),
 		Charge = math.min(charge, 1), FirstThrow = isFirst, NewBest = data.BestDistance > 0 and score > data.BestDistance,
 		NewRarest = isRarest, Biome = biomeIndex, Pet = pet, Reveal = reveal, Income = GameConfig.getPetIncome(pet),
 		Luck = { Dice = dice, Boost = boost, Total = multiply(dice) * boost },

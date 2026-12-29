@@ -1,6 +1,6 @@
 --!strict
--- CosmicBuilder: biome 6, x 3500 to 5000, and the backdrop behind the finish, up
--- to x 5900. Map folder: YeetMap.Biome6_Cosmic. See docs/AGENTS.md.
+-- CosmicBuilder: biome 6, x 3500 to 5000.
+-- Map folder: YeetMap.Biome6_Cosmic. See docs/AGENTS.md.
 --   left   (z < 0) explorers: moon base, rocket, crater, observatory, lost satellite
 --   right  (z > 0) an old alien world: crystal forest, floating islands, temple
 --          with a ring gate, crystal cavern, bones of a star whale
@@ -917,83 +917,6 @@ local function buildShip(zone: Instance)
 	end
 end
 
--- BACKDROP --------------------------------------------------------------------
--- Behind the finish wall. X here is from the end of the biome.
-local function buildBackdrop(zone: Instance, rng: Random)
-	local far = persistent(zone, "Backdrop")
-	-- The ground rises in steps, so there is no hole behind the wall
-	local steps = { { 34, 250, 28 }, { 150, 400, 37 }, { 320, 895, 48 } }
-	for index, step in steps do
-		box(far, "Ground", Vector3.new(X1 + step[1], LANE_Y - 1, -640), Vector3.new(X1 + step[2], step[3], 640), if index % 2 == 0 then rgb(98, 74, 186) else rgb(82, 60, 164))
-	end
-	-- Mountains form a funnel toward the hole; the last row closes the horizon
-	for _, side in { -1, 1 } do
-		for index = 0, 9 do
-			local x, z = 48 + index * 84, 116 + (9 - index) * 16 + rng:NextNumber(-12, 12)
-			local wide, high = rng:NextNumber(96, 124), rng:NextNumber(74, 116) + index * 3
-			local s: Site = { Parent = far, At = CFrame.new(X1 + x, 20, side * (z + wide / 2)) * CFrame.Angles(0, if side < 0 then math.pi else 0, 0) }
-			local tone = if index % 2 == 0 then rgb(118, 82, 204) else rgb(140, 98, 224)
-			block(s, 86, high, wide, 0, 0, 0, tone)
-			wedge(s, wide, high * 0.5, 43, -21, high - 0.4, 0, tone:Lerp(WHITE, 0.16), CFrame.Angles(0, -math.pi / 2, 0))
-			wedge(s, wide, high * 0.5, 43, 21, high - 0.4, 0, tone:Lerp(WHITE, 0.3), CFrame.Angles(0, math.pi / 2, 0))
-		end
-		for index = 0, 5 do
-			local high = 96 + index * 16 + rng:NextNumber(0, 20)
-			block({ Parent = far, At = CFrame.new(X1 + 850 - index % 2 * 9, 40, side * (32 + index * 66)) }, 60, high, 72, 0, 0, 0, if index % 2 == 0 then rgb(112, 78, 200) else rgb(132, 94, 218))
-		end
-	end
-	-- Giant crystals beside the finish, leaning toward the light
-	for _, side in { -1, 1 } do
-		local s: Site = { Parent = far, At = CFrame.new(X1 + 66, 24, side * 104) }
-		crystal(s, 24, 116, 0, 0, side * 8, if side < 0 then CYAN else MAGENTA, rad(side * 8, 45, 0))
-		crystal(s, 17, 76, -14, 0, side * -10, if side < 0 then VIOLET else GOLD, rad(side * -14, 45, 0))
-	end
-
-	-- The black hole. The core stays dark; everything around it is bright.
-	local at = CFrame.new(X1 + 520, 325, 0)
-	local s: Site = { Parent = far, At = at }
-	orb(s, 236, 0, 0, 0, rgb(18, 8, 44))
-	local facing = CFrame.Angles(0, 0, math.pi / 2) -- rings that look down the lane
-	for _, p in ring(s, facing * CFrame.new(0, 4, 0), 120, 7, 6, 26, { rgb(255, 240, 190) }) do
-		p.Material = NEON
-	end
-	local rings: { { any } } = {
-		{ 146, 34, 16, 24, 0.07, -26, GOLD[3], rgb(255, 196, 92), rgb(255, 222, 130) },
-		{ 188, 36, 14, 24, -0.05, -40, rgb(255, 140, 120), rgb(244, 96, 150), rgb(255, 120, 190) },
-		{ 232, 34, 12, 26, 0.035, -54, rgb(206, 96, 226), rgb(150, 92, 240), rgb(178, 120, 255) },
-	}
-	for _, item in rings do
-		-- Each lies a little farther back than the one inside it
-		local place = facing * CFrame.new(0, item[6], 0)
-		local parts = ring(s, place, item[1], item[2], item[3], item[4], { item[7], item[8], item[9], item[8] })
-		group(s, place, parts, "Turn", { Speed = item[5], Always = true })
-	end
-	-- Loose pieces falling in
-	local outer = facing * CFrame.new(0, -30, 0)
-	local loose: { BasePart } = {}
-	for index = 1, 10 do
-		local place = s.At * outer * CFrame.Angles(0, index * 0.628, 0) * CFrame.new(270 + index % 3 * 16, 0, 0) * rad(index * 30, index * 50, 0)
-		table.insert(loose, brick(far, "Loose", Vector3.new(16, 11, 26) * (0.7 + index % 3 * 0.3), place, if index % 2 == 0 then VIOLET[2] else CYAN[2]))
-	end
-	group(s, outer, loose, "Turn", { Speed = 0.09, Always = true })
-	-- The disc crosses in front of the core
-	local tilt = CFrame.Angles(0.2, 0, 0) * CFrame.Angles(0, 0, 0.5)
-	local inner = ring(s, tilt, 178, 40, 10, 26, { GOLD[3], rgb(255, 206, 104) })
-	for _, p in ring(s, tilt, 154, 6, 5, 20, { rgb(255, 236, 170) }) do
-		p.Material = NEON
-		table.insert(inner, p)
-	end
-	group(s, tilt, inner, "Turn", { Speed = 0.16, Always = true })
-	local wide = ring(s, tilt, 232, 62, 6, 26, { rgb(255, 164, 84), rgb(255, 118, 128), rgb(255, 184, 100), rgb(240, 96, 164) })
-	group(s, tilt, wide, "Turn", { Speed = 0.1, Always = true })
-
-	-- Pale clouds behind it all
-	for index, item in { { -330, 330, 1.7 }, { 340, 360, 1.7 }, { -120, 560, 1.4 }, { 180, 590, 1.3 } } do
-		local cloud: Site = { Parent = far, At = CFrame.new(X1 + 850, item[2], item[1]) * CFrame.Angles(0, -math.pi / 2, 0) }
-		nebula(cloud, item[3], rgb(92, 70, 200), if index % 2 == 0 then rgb(196, 104, 224) else rgb(104, 150, 240))
-	end
-end
-
 -- NEAR SCENERY ----------------------------------------------------------------
 -- Small things at the foot of the wall. z = 0 is the wall, -12 the closest to
 -- the lane they may come.
@@ -1293,7 +1216,6 @@ function CosmicBuilder.build(parent: Instance, scenery: Instance): Folder
 	buildPlanets(zone, rng)
 	buildSky(zone, rng)
 	buildShip(zone)
-	buildBackdrop(zone, rng)
 	zone.Parent = parent
 	return zone
 end

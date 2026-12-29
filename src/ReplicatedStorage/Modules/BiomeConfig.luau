@@ -179,6 +179,48 @@ local BiomeConfig = {
 				Haze = 1, Density = 0.2, Air = rgb(96, 60, 190), Decay = rgb(30, 16, 80),
 			},
 		},
+		{ -- Volcano
+			Models = "LavaCanyon",
+			GroundA = rgb(86, 78, 94), GroundB = rgb(66, 58, 74),
+			WallA = rgb(74, 62, 76), WallB = rgb(54, 44, 58),
+			Hill = rgb(70, 60, 74), Line = rgb(255, 170, 60), Tile = 25,
+			Trees = { "Spike", "Hoodoo" }, Small = { "Rock", "Bones" }, Foot = { "Rock" },
+			TreeGap = 50, SmallGap = 54, HillGap = 40, HillScale = 2, CaveGap = 62.5,
+			DripTop = 14, DripScale = 1.2,
+			Landmarks = {},
+			Sky = {
+				Clock = 17.4, Brightness = 2.1, Ambient = rgb(158, 118, 112), Outdoor = rgb(172, 126, 112),
+				Haze = 1.8, Density = 0.27, Air = rgb(255, 150, 96), Decay = rgb(150, 44, 40),
+			},
+		},
+		{ -- Sunken Kingdom
+			Models = "GlitchVoid",
+			GroundA = rgb(236, 218, 164), GroundB = rgb(212, 190, 138),
+			WallA = rgb(52, 138, 170), WallB = rgb(36, 106, 146),
+			Hill = rgb(40, 126, 150), Line = rgb(255, 255, 255), Tile = 25,
+			Trees = { "FloatRock" }, Small = { "Crystal" }, Foot = { "Crystal" },
+			TreeGap = 50, SmallGap = 54, HillGap = 40, HillScale = 2, CaveGap = 62.5,
+			DripTop = 14, DripScale = 1.2,
+			Landmarks = {},
+			Sky = {
+				Clock = 12.6, Brightness = 2, Ambient = rgb(104, 156, 180), Outdoor = rgb(110, 164, 188),
+				Haze = 2, Density = 0.3, Air = rgb(70, 190, 220), Decay = rgb(16, 74, 150),
+			},
+		},
+		{ -- Sky Temple
+			Models = "Meadow",
+			GroundA = rgb(255, 250, 238), GroundB = rgb(240, 224, 192),
+			WallA = rgb(246, 236, 214), WallB = rgb(220, 200, 164),
+			Hill = rgb(236, 242, 255), Line = rgb(255, 190, 50), Tile = 25,
+			Trees = { "Tower" }, Small = { "Bush" }, Foot = { "Bush" },
+			TreeGap = 50, SmallGap = 54, HillGap = 40, HillScale = 2, CaveGap = 62.5,
+			DripTop = 14, DripScale = 1.2,
+			Landmarks = {},
+			Sky = {
+				Clock = 9.6, Brightness = 2.3, Ambient = rgb(140, 142, 158), Outdoor = rgb(154, 156, 172),
+				Haze = 1.2, Density = 0.2, Air = rgb(206, 230, 255), Decay = rgb(255, 214, 150),
+			},
+		},
 	} :: { Style },
 }
 

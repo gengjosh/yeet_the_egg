@@ -1,5 +1,7 @@
 --!strict
--- GameConfig: single source of truth for balance, colours, odds and layout.
+-- GameConfig: colours, layout, looks and the rules of the game. Every number that decides
+-- how fast players get anywhere is in Balance.
+local Balance = require(script.Parent:WaitForChild("Balance") :: ModuleScript) :: any
 local GameConfig = {}
 
 local rgb = Color3.fromRGB
@@ -10,7 +12,7 @@ GameConfig.MaxPlayers = 5
 -- WORLD LAYOUT ---------------------------------------------------------------
 -- The runway runs along +X. x = 0 is the launch line.
 GameConfig.MetersPerStud = 4
-GameConfig.MaxDistance = 20000 -- metres (end of the Cosmic biome)
+GameConfig.MaxDistance = Balance.Biomes["Sky Temple"].End -- metres
 GameConfig.RunwayHalfWidth = 72
 
 GameConfig.Hub = {
@@ -55,19 +57,20 @@ end
 GameConfig.TierOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Celestial", "Eternal" }
 
 GameConfig.Tiers = {
-	Common = { Rank = 1, Color = rgb(225, 228, 235), Income = 1 },
-	Uncommon = { Rank = 2, Color = rgb(88, 224, 96), Income = 3 },
-	Rare = { Rank = 3, Color = rgb(64, 156, 255), Income = 10 },
-	Epic = { Rank = 4, Color = rgb(178, 84, 255), Income = 35 },
-	Legendary = { Rank = 5, Color = rgb(255, 200, 40), Income = 150 },
-	Mythic = { Rank = 6, Color = rgb(255, 40, 120), Income = 800 },
-	Secret = { Rank = 7, Color = rgb(80, 255, 230), Income = 5000 },
-	Celestial = { Rank = 8, Color = rgb(255, 150, 60), Income = 30000 },
-	Eternal = { Rank = 9, Color = rgb(235, 225, 255), Income = 200000 },
+	Common = { Rank = 1, Color = rgb(225, 228, 235), Income = Balance.TierIncome.Common },
+	Uncommon = { Rank = 2, Color = rgb(88, 224, 96), Income = Balance.TierIncome.Uncommon },
+	Rare = { Rank = 3, Color = rgb(64, 156, 255), Income = Balance.TierIncome.Rare },
+	Epic = { Rank = 4, Color = rgb(178, 84, 255), Income = Balance.TierIncome.Epic },
+	Legendary = { Rank = 5, Color = rgb(255, 200, 40), Income = Balance.TierIncome.Legendary },
+	Mythic = { Rank = 6, Color = rgb(255, 40, 120), Income = Balance.TierIncome.Mythic },
+	Secret = { Rank = 7, Color = rgb(80, 255, 230), Income = Balance.TierIncome.Secret },
+	Celestial = { Rank = 8, Color = rgb(255, 150, 60), Income = Balance.TierIncome.Celestial },
+	Eternal = { Rank = 9, Color = rgb(235, 225, 255), Income = Balance.TierIncome.Eternal },
 } :: { [string]: any }
 
--- Rarer than this and the whole server hears about it.
+-- Rarer than this, or AnnounceRank and up, and the whole server hears about it.
 GameConfig.AnnounceOneIn = 10000
+GameConfig.AnnounceRank = 6
 
 -- SKINS. (The code and the saves call them mutations.) Weight is the chance in
 -- percent. Luck never touches skins or sizes, so these are the odds of every egg.
@@ -109,65 +112,155 @@ GameConfig.Heights = {
 GameConfig.CarryHeight = 5 -- height of the "Small" form, for icons and previews
 GameConfig.GiantRank = 4 -- Epic and up stand behind the pen instead of on their slot
 
+-- Every creature, by rarity. Which of them hatch where: Creatures in Biomes below.
 GameConfig.Pets = {
 	Common = { "Yolk Chick", "Egg Bunny", "Puddle Pup" },
 	Uncommon = { "Scramble Cat", "Clover Fox", "Moss Frog" },
-	Rare = { "Neon Panda", "Turbo Turtle", "Circuit Owl" },
-	Epic = { "Hologram Hydra", "Laser Lynx", "Synth Serpent" },
-	Legendary = { "Magma Dragon", "Golden Gryphon", "Inferno Ram" },
-	Mythic = { "Omega Yolk Dragon", "Cryo Leviathan", "Frostquake Mammoth", "Hellwing Dragon" },
+	Rare = { "Neon Panda", "Turbo Turtle", "Circuit Owl", "Ember Gecko", "Basalt Crab", "Coral Seahorse", "Bubble Puffer", "Cloud Lamb", "Breeze Finch" },
+	Epic = { "Hologram Hydra", "Laser Lynx", "Synth Serpent", "Magma Toad", "Ash Vulture", "Reef Manta", "Lantern Angler", "Gale Pegasus", "Halo Tiger" },
+	Legendary = { "Magma Dragon", "Golden Gryphon", "Inferno Ram", "Obsidian Rhino", "Abyss Shark", "Solar Roc" },
+	Mythic = { "Omega Yolk Dragon", "Cryo Leviathan", "Frostquake Mammoth", "Hellwing Dragon", "Caldera Colossus", "Tidecrown Kraken", "Aurora Qilin" },
 	Secret = { "ERR_EGG_NOT_FOUND", "Eggsistential Dread" },
 	Celestial = { "Cosmic Stag", "Stormfeather Phoenix" },
 	Eternal = { "The Zeroth Hatchling" },
 } :: { [string]: { string } }
 
--- BIOMES (Start/End in metres) -----------------------------------------------
--- Loot: what lands here is at least `First`. Each number after it is "this rarity
--- or better: 1 in N", with luck x1. Luck divides N: with x10, 1 in 500 is 1 in 50.
+-- BIOMES. Start, End, Income and Loot come from Balance. Creatures: what hatches here, by
+-- rarity; a rarity that isn't listed takes any creature of that rarity.
 GameConfig.Biomes = {
 	{
-		Name = "Meadow", Start = 0, End = 500,
-		EggAsset = "EggBackyard", -- its egg model was made under an older name
+		Name = "Meadow",
+		EggAsset = "EggBackyard",
 		Floor = rgb(120, 220, 92), Side = rgb(86, 186, 74), Glow = rgb(170, 255, 90),
 		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(255, 237, 208),
-		Loot = { First = "Common", Uncommon = 24, Rare = 250, Epic = 6e3, Legendary = 1.5e5, Mythic = 1.5e7, Secret = 1.5e9, Celestial = 1e11, Eternal = 1e13 },
+		Creatures = {
+			Common = { "Yolk Chick", "Egg Bunny" },
+			Uncommon = { "Scramble Cat" },
+			Rare = { "Neon Panda" },
+			Epic = { "Laser Lynx" },
+			Legendary = { "Golden Gryphon" },
+			Mythic = { "Omega Yolk Dragon" },
+			Secret = { "ERR_EGG_NOT_FOUND" },
+		},
 	},
 	{
-		Name = "Forest", Start = 500, End = 2000,
+		Name = "Forest",
 		EggAsset = "EggBackyard",
 		Floor = rgb(64, 158, 62), Side = rgb(44, 112, 50), Glow = rgb(90, 255, 140),
 		FloorMaterial = Enum.Material.Grass, Tint = rgb(236, 255, 236), Egg = rgb(150, 214, 110),
-		Loot = { First = "Uncommon", Rare = 18, Epic = 400, Legendary = 8e3, Mythic = 1.5e6, Secret = 2e8, Celestial = 1.5e10, Eternal = 1.5e12 },
+		Creatures = {
+			Common = { "Puddle Pup" },
+			Uncommon = { "Clover Fox", "Moss Frog" },
+			Rare = { "Circuit Owl" },
+			Epic = { "Synth Serpent" },
+			Legendary = { "Inferno Ram" },
+			Mythic = { "Frostquake Mammoth" },
+			Secret = { "Eggsistential Dread" },
+		},
 	},
 	{
-		Name = "Savanna", Start = 2000, End = 5000,
+		Name = "Savanna",
 		EggAsset = "EggLavaCanyon",
 		Floor = rgb(226, 176, 84), Side = rgb(176, 116, 60), Glow = rgb(255, 186, 50),
 		FloorMaterial = Enum.Material.Sand, Tint = rgb(255, 244, 222), Egg = rgb(255, 170, 70),
-		Loot = { First = "Rare", Epic = 150, Legendary = 2.2e3, Mythic = 2.5e5, Secret = 5e7, Celestial = 3e9, Eternal = 3e11 },
+		Creatures = {
+			Common = { "Egg Bunny", "Puddle Pup" },
+			Uncommon = { "Scramble Cat" },
+			Rare = { "Turbo Turtle" },
+			Epic = { "Laser Lynx", "Synth Serpent" },
+			Legendary = { "Magma Dragon" },
+			Mythic = { "Hellwing Dragon" },
+			Secret = { "ERR_EGG_NOT_FOUND" },
+		},
 	},
 	{
-		Name = "Snow", Start = 5000, End = 9000,
+		Name = "Snow",
 		EggAsset = "EggCyberTundra",
 		Floor = rgb(214, 236, 252), Side = rgb(146, 190, 238), Glow = rgb(120, 200, 255),
 		FloorMaterial = Enum.Material.Ice, Tint = rgb(224, 242, 255), Egg = rgb(170, 220, 255),
-		Loot = { First = "Rare", Epic = 60, Legendary = 1400, Mythic = 9e4, Secret = 1.5e7, Celestial = 8e8, Eternal = 8e10 },
+		Creatures = {
+			Common = { "Egg Bunny" },
+			Uncommon = { "Clover Fox" },
+			Rare = { "Circuit Owl", "Neon Panda" },
+			Epic = { "Laser Lynx" },
+			Legendary = { "Inferno Ram" },
+			Mythic = { "Cryo Leviathan", "Frostquake Mammoth" },
+			Secret = { "Eggsistential Dread" },
+		},
 	},
 	{
-		Name = "Rainbow", Start = 9000, End = 14000,
+		Name = "Rainbow",
 		EggAsset = "EggNeonCity",
 		Floor = rgb(255, 176, 214), Side = rgb(196, 140, 240), Glow = rgb(255, 120, 210),
 		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(255, 236, 250), Egg = rgb(255, 140, 215),
-		Loot = { First = "Epic", Legendary = 1e3, Mythic = 4.5e4, Secret = 4e6, Celestial = 1.8e8, Eternal = 2e10 },
+		Creatures = {
+			Common = { "Yolk Chick" },
+			Uncommon = { "Moss Frog" },
+			Rare = { "Turbo Turtle", "Neon Panda" },
+			Epic = { "Hologram Hydra" },
+			Legendary = { "Golden Gryphon" },
+			Mythic = { "Omega Yolk Dragon" },
+			Secret = { "ERR_EGG_NOT_FOUND" },
+		},
 	},
 	{
-		Name = "Cosmic", Start = 14000, End = 20000,
+		Name = "Cosmic",
 		EggAsset = "EggGlitchVoid",
 		Floor = rgb(64, 46, 134), Side = rgb(40, 28, 92), Glow = rgb(170, 110, 255),
 		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(232, 218, 255), Egg = rgb(255, 226, 140),
-		Loot = { First = "Epic", Legendary = 800, Mythic = 3e4, Secret = 1.2e6, Celestial = 5e7, Eternal = 6e9 },
+		Creatures = {
+			Uncommon = { "Scramble Cat" },
+			Rare = { "Circuit Owl", "Turbo Turtle" },
+			Epic = { "Hologram Hydra", "Synth Serpent" },
+			Legendary = { "Magma Dragon" },
+			Mythic = { "Hellwing Dragon", "Cryo Leviathan" },
+			Secret = { "ERR_EGG_NOT_FOUND", "Eggsistential Dread" },
+		},
+	},
+	{
+		Name = "Volcano",
+		EggAsset = "EggLavaCanyon",
+		Floor = rgb(62, 54, 66), Side = rgb(38, 32, 44), Glow = rgb(255, 110, 30),
+		FloorMaterial = Enum.Material.Basalt, Tint = rgb(255, 226, 210), Egg = rgb(255, 96, 40),
+		Creatures = {
+			Rare = { "Ember Gecko", "Basalt Crab" },
+			Epic = { "Magma Toad", "Ash Vulture" },
+			Legendary = { "Obsidian Rhino" },
+			Mythic = { "Caldera Colossus" },
+		},
+	},
+	{
+		Name = "Sunken Kingdom",
+		EggAsset = "EggCyberTundra",
+		Floor = rgb(60, 170, 190), Side = rgb(30, 104, 150), Glow = rgb(70, 240, 225),
+		FloorMaterial = Enum.Material.Sand, Tint = rgb(206, 240, 255), Egg = rgb(90, 214, 220),
+		Creatures = {
+			Rare = { "Coral Seahorse", "Bubble Puffer" },
+			Epic = { "Reef Manta", "Lantern Angler" },
+			Legendary = { "Abyss Shark" },
+			Mythic = { "Tidecrown Kraken" },
+		},
+	},
+	{
+		Name = "Sky Temple",
+		EggAsset = "EggBackyard",
+		Floor = rgb(250, 244, 226), Side = rgb(226, 190, 110), Glow = rgb(255, 224, 120),
+		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(255, 250, 236), Egg = rgb(255, 246, 214),
+		Creatures = {
+			Rare = { "Cloud Lamb", "Breeze Finch" },
+			Epic = { "Gale Pegasus", "Halo Tiger" },
+			Legendary = { "Solar Roc" },
+			Mythic = { "Aurora Qilin" },
+		},
 	},
 } :: { any }
+for _, biome in GameConfig.Biomes do
+	for key, value in Balance.Biomes[biome.Name] do
+		biome[key] = value
+	end
+	-- "SunkenKingdom": how its scripts, map folder and tags are called.
+	biome.Key = string.gsub(biome.Name, " ", "")
+end
 
 function GameConfig.getBiomeIndex(meters: number): number
 	for index = #GameConfig.Biomes, 1, -1 do
@@ -178,28 +271,77 @@ function GameConfig.getBiomeIndex(meters: number): number
 	return 1
 end
 
--- The chance of this rarity or better. The rest of the odds follow from it.
-local function atLeast(loot: any, tier: string, luck: number): number
-	if GameConfig.Tiers[tier].Rank <= GameConfig.Tiers[loot.First].Rank then
-		return 1
+-- A PLAYER'S LUCK: what is guaranteed to them and when. Saved as data.Luck.
+--   Throws    hatches so far          LuckyAt  the throw that is a sure big hatch
+--   Meters    { [tier] = throws since the last one that good }
+--   Hatched   { [biome's name] = true } once something hatched there
+export type Luck = { Throws: number, LuckyAt: number, LuckyDone: boolean, Meters: { [string]: number }, Hatched: { [string]: boolean } }
+-- `random` gives a number from 0 to 1.
+function GameConfig.newLuck(random: () -> number): Luck
+	local throw = Balance.LuckyThrow
+	local meters = {}
+	for _, meter in Balance.Meters do
+		meters[meter.Tier] = 0
 	end
-	return if loot[tier] then math.min(luck / loot[tier], 1) else 0
+	return { Throws = 0, LuckyAt = throw.From + math.floor(random() * (throw.To - throw.From + 1)), LuckyDone = false, Meters = meters, Hatched = {} }
+end
+
+-- Is the next throw the sure big hatch? The server keeps this to itself.
+function GameConfig.isLuckyThrow(luck: Luck): boolean
+	return not luck.LuckyDone and luck.Throws + 1 >= luck.LuckyAt
+end
+
+-- The least rank the next hatch can have in this biome.
+local function getFloor(biome: any, luck: Luck?, lucky: boolean?): number
+	local floor = GameConfig.Tiers[biome.Loot.First].Rank
+	if luck then
+		if biome.Start > 0 and not luck.Hatched[biome.Name] then
+			floor = math.max(floor, GameConfig.Tiers[Balance.FirstHatchTier].Rank)
+		end
+		if lucky then
+			floor = math.max(floor, GameConfig.Tiers[Balance.LuckyThrow.Tier].Rank)
+		end
+	end
+	return floor
+end
+
+-- What the meters add to the chance of this rarity or better on the next throw.
+local function withMeters(chance: number, rank: number, luck: Luck?): number
+	if luck then
+		for _, meter in Balance.Meters do
+			if GameConfig.Tiers[meter.Tier].Rank >= rank then
+				local throw = (luck.Meters[meter.Tier] or 0) + 1
+				local late = (throw / meter.Throws - 1) / Balance.MeterQuarter + 1 -- 0 to 1 over the last quarter
+				if late >= 1 then
+					return 1
+				elseif late > 0 then
+					chance += (1 - chance) * Balance.MeterClimb * late * late
+				end
+			end
+		end
+	end
+	return chance
 end
 
 -- Returns { {Name, Chance, AtLeast} }, Chance summing to 1, lowest tier first.
--- AtLeast is the chance of this one or better. `luck` is the dice total,
--- times the meteor shower's boost.
-function GameConfig.getTierOdds(biomeIndex: number, luck: number): { any }
-	local loot = GameConfig.Biomes[biomeIndex].Loot
+-- AtLeast is the chance of this one or better. `total` is the dice total, times the
+-- meteor shower's boost. With a player's Luck these are their own odds right now.
+function GameConfig.getTierOdds(biomeIndex: number, total: number, luck: Luck?, lucky: boolean?): { any }
+	local biome = GameConfig.Biomes[biomeIndex]
+	local floor = getFloor(biome, luck, lucky)
 	local entries: { any } = {}
 	local above = 0
-	for index = #GameConfig.TierOrder, GameConfig.Tiers[loot.First].Rank, -1 do
+	for index = #GameConfig.TierOrder, floor, -1 do
 		local name = GameConfig.TierOrder[index]
-		local reached = atLeast(loot, name, luck)
-		if reached > 0 then
-			table.insert(entries, 1, { Name = name, Chance = math.max(reached - above, 0), AtLeast = reached })
+		local reached = 1
+		if index > floor then
+			local oneIn = biome.Loot[name]
+			reached = math.max(withMeters(if oneIn then math.min(total / oneIn, 1) else 0, index, luck), above)
 		end
-		above = math.max(reached, above)
+		if reached > 0 then
+			table.insert(entries, 1, { Name = name, Chance = reached - above, AtLeast = reached })
+		end
+		above = reached
 	end
 	return entries
 end
@@ -241,10 +383,10 @@ end
 -- can make, counted by how often it comes up. These are the odds we show with a
 -- hatch, so a lucky roll never makes a rare creature look common. `boost` is the
 -- meteor shower's extra on the total (1 without one).
-function GameConfig.getLaunchOdds(biomeIndex: number, dice: number, boost: number): { any }
+function GameConfig.getLaunchOdds(biomeIndex: number, dice: number, boost: number, luck: Luck?, lucky: boolean?): { any }
 	local sums: { [string]: any } = {}
 	for _, roll in GameConfig.getDiceOdds(dice) do
-		for _, entry in GameConfig.getTierOdds(biomeIndex, roll.Total * boost) do
+		for _, entry in GameConfig.getTierOdds(biomeIndex, roll.Total * boost, luck, lucky) do
 			local sum = sums[entry.Name] or { Name = entry.Name, Chance = 0, AtLeast = 0 }
 			sum.Chance += entry.Chance * roll.Chance
 			sum.AtLeast += entry.AtLeast * roll.Chance
@@ -260,8 +402,9 @@ function GameConfig.getLaunchOdds(biomeIndex: number, dice: number, boost: numbe
 	return entries
 end
 
--- Sizes or Mutations as { {Name, Chance, AtLeast} }, without the retired ones.
-function GameConfig.getLayerOdds(layer: { any }): { any }
+-- Sizes or Mutations as { {Name, Chance, AtLeast} }, without the retired ones. With `least`
+-- everything below that one counts as that one: the lucky throw's size.
+function GameConfig.getLayerOdds(layer: { any }, least: string?): { any }
 	local entries: { any }, total, above = {}, 0, 0
 	for _, item in layer do
 		total += item.Weight
@@ -271,6 +414,10 @@ function GameConfig.getLayerOdds(layer: { any }): { any }
 		if item.Weight > 0 then
 			above += item.Weight / total
 			table.insert(entries, 1, { Name = item.Name, Chance = item.Weight / total, AtLeast = above })
+		end
+		if item.Name == least then
+			entries[1].Chance, entries[1].AtLeast = 1 - (above - item.Weight / total), 1
+			break
 		end
 	end
 	return entries
@@ -295,14 +442,22 @@ function GameConfig.isGiant(pet: any): boolean
 	return GameConfig.Tiers[pet.Tier].Rank >= GameConfig.GiantRank
 end
 
+-- The creatures of this rarity that hatch in this biome.
+function GameConfig.getCreatures(biomeIndex: number, tier: string): { string }
+	return GameConfig.Biomes[biomeIndex].Creatures[tier] or GameConfig.Pets[tier]
+end
+
+-- Biome is where it hatched. Creatures from before that was kept earn what they always did.
 function GameConfig.getPetIncome(pet: any): number
+	local biome = if pet.Biome then GameConfig.Biomes[pet.Biome] else nil
 	return GameConfig.Tiers[pet.Tier].Income
+		* (if biome then biome.Income else 1)
 		* GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Multiplier
 		* GameConfig.findByName(GameConfig.Sizes, pet.Size).Multiplier
 end
 
 function GameConfig.getSellValue(pet: any): number
-	return math.floor(GameConfig.getPetIncome(pet) * 30)
+	return math.floor(GameConfig.getPetIncome(pet) * Balance.SellSeconds)
 end
 
 -- DICE AND REVEAL --------------------------------------------------------------
@@ -311,9 +466,10 @@ end
 GameConfig.MaxDice = 7
 GameConfig.MaxLuck = 6 ^ GameConfig.MaxDice -- 279,936
 
--- METEOR SHOWER: every launch let go during it has its dice total multiplied by Boost.
+-- METEOR SHOWER: every launch let go during it has its dice total multiplied by Boost
+-- and goes Distance times as far.
 -- The server writes when the next one starts and ends on the workspace, in server time.
-GameConfig.Meteor = { Every = 15 * 60, Length = 2 * 60, Boost = 3 }
+GameConfig.Meteor = Balance.Meteor
 
 -- Is it on, and how many seconds until that changes? 0 seconds: not known yet.
 function GameConfig.getMeteor(): (boolean, number)
@@ -325,9 +481,11 @@ function GameConfig.getMeteor(): (boolean, number)
 	return now < to, math.max(to - now, 0)
 end
 
--- What the reveal shows, step by step. Every number is the true chance, for one
--- launch by this player into this biome, of getting this far or further. So it
--- only climbs, and it ends at Pet.OneIn: this creature, this size, this skin.
+-- What the reveal shows, step by step. Every number is the normal chance, for one
+-- launch with this many dice into this biome, of getting this far or further. So it
+-- only climbs, and it ends at Pet.OneIn: this creature, this size, this skin. The Lucky
+-- Meter isn't in it: a sure Epic is still worth "1 in 2,600", not "1 in 1". What a player's
+-- own chances are right now is on the odds screen.
 export type Step = { Name: string, OneIn: number }
 export type Reveal = { Tiers: { Step }, Creature: number, Sizes: { Step }, Skin: number }
 function GameConfig.getReveal(pet: any, biomeIndex: number, dice: number, boost: number): Reveal
@@ -340,7 +498,7 @@ function GameConfig.getReveal(pet: any, biomeIndex: number, dice: number, boost:
 			break
 		end
 	end
-	local creature = #GameConfig.Pets[pet.Tier] / chance
+	local creature = #GameConfig.getCreatures(biomeIndex, pet.Tier) / chance
 	local sizes: { Step } = {}
 	local withSize = creature
 	for _, entry in GameConfig.getLayerOdds(GameConfig.Sizes) do
@@ -365,6 +523,77 @@ function GameConfig.getReveal(pet: any, biomeIndex: number, dice: number, boost:
 	return { Tiers = tiers, Creature = creature, Sizes = sizes, Skin = skin }
 end
 
+local function pick(entries: { any }, random: () -> number): any
+	local at = random()
+	for _, entry in entries do
+		at -= entry.Chance
+		if at <= 0 then
+			return entry
+		end
+	end
+	return entries[#entries] -- rounding left a sliver over
+end
+
+-- Rolls one hatch: the creature, its size and its skin. `income` is what the pen earns
+-- now. Only reads `luck`: call countHatch afterwards.
+export type Forced = { Tier: string?, Size: string?, Skin: string? }
+function GameConfig.rollHatch(luck: Luck, biomeIndex: number, total: number, income: number, random: () -> number, forced: Forced?): any
+	local want: Forced = forced or {}
+	local lucky = GameConfig.isLuckyThrow(luck) and not want.Tier
+	local tier = want.Tier or pick(GameConfig.getTierOdds(biomeIndex, total, luck, lucky), random).Name
+	local names = GameConfig.getCreatures(biomeIndex, tier)
+	local pet: any = {
+		Name = names[math.min(math.floor(random() * #names) + 1, #names)],
+		Tier = tier, Biome = biomeIndex, Size = "Normal", Mutation = "Normal",
+	}
+	local least: string? = nil
+	if lucky then
+		-- The smallest size that is worth it.
+		local rule = Balance.LuckyThrow
+		local started = false
+		for _, size in GameConfig.Sizes do
+			started = started or size.Name == rule.Size
+			if started then
+				pet.Size, least = size.Name, size.Name
+				if size.Name == rule.MaxSize or GameConfig.getPetIncome(pet) >= income * rule.Worth then
+					break
+				end
+			end
+		end
+	end
+	pet.Size = want.Size or pick(GameConfig.getLayerOdds(GameConfig.Sizes, least), random).Name
+	pet.Mutation = want.Skin or pick(GameConfig.getLayerOdds(GameConfig.Mutations), random).Name
+	return pet
+end
+
+-- Counts a hatch: every meter goes up by one, and the ones it filled start again.
+function GameConfig.countHatch(luck: Luck, biomeIndex: number, tier: string)
+	if GameConfig.isLuckyThrow(luck) and GameConfig.Tiers[tier].Rank >= GameConfig.Tiers[Balance.LuckyThrow.Tier].Rank then
+		luck.LuckyDone = true
+	end
+	luck.Throws += 1
+	luck.Hatched[GameConfig.Biomes[biomeIndex].Name] = true
+	for _, meter in Balance.Meters do
+		local reached = GameConfig.Tiers[tier].Rank >= GameConfig.Tiers[meter.Tier].Rank
+		luck.Meters[meter.Tier] = if reached then 0 else (luck.Meters[meter.Tier] or 0) + 1
+	end
+end
+
+-- LUCKY METER for the screen: { { Tier, Throws, Count } }, Count = throws so far.
+-- Reads the player's attributes (Meter_Rare and so on), so it works on the client.
+GameConfig.Meters = Balance.Meters
+GameConfig.LuckyThrow = Balance.LuckyThrow
+function GameConfig.readLuck(player: Player): Luck
+	local luck: Luck = { Throws = 0, LuckyAt = math.huge, LuckyDone = true, Meters = {}, Hatched = {} }
+	for _, meter in Balance.Meters do
+		luck.Meters[meter.Tier] = player:GetAttribute("Meter_" .. meter.Tier) or 0
+	end
+	for name in string.gmatch(player:GetAttribute("HatchedIn") or "", "[^,]+") do
+		luck.Hatched[name] = true
+	end
+	return luck
+end
+
 GameConfig.Reveal = {
 	MinSeconds = 2.5, -- the server ignores a "done" sent sooner than this after launch
 	MaxSeconds = 75, -- then it finishes the reveal by itself
@@ -384,29 +613,9 @@ GameConfig.Launch = {
 	PerfectWindow = 0.025,
 	ClockTolerance = 0.25, -- seconds of network jitter forgiven
 
-	-- WHAT A THROW IS WORTH
-	WeakMin = 0.25, WeakRange = 0.65, -- a weak throw is worth 0.25x to 0.9x
-	OverchargeBoost = 1.5,
-	PerfectBoost = 1.1,
-	FramePerfectBoost = 1.75,
-
-	-- DISTANCE in metres: DistanceBase * Strength ^ DistancePower
-	DistanceBase = 3,
-	DistancePower = 1.2,
-	-- New players throw (1 + EarlyBoost) times as far. The extra fades as they
-	-- get stronger: +30% at 50 Strength, +8% at 180, +5% at 300.
-	EarlyBoost = 1.5,
-	MinThrow = 10,
-	Spread = 0.03, -- each throw varies by up to 3% either way
-	-- A brand new player's very first throw always lands in this range.
-	FirstThrowMin = 435,
-	FirstThrowMax = 465,
-
-	-- LUCKY RE-BOUNCE
-	BounceChance = 0.25,
-	BounceMin = 0.15,
-	BounceMax = 0.35,
-	BounceTime = 1.1,
+	-- WHAT A THROW IS WORTH, DISTANCE and how far bounces go: in Balance.
+	BounceTime = 1.1, -- how long a bounce takes
+	MegaBounceTime = 1.8,
 
 	-- FLIGHT TIME in seconds: long throws use FlightSpeed, short ones hang longer
 	FlightSpeed = 620, -- studs per second
@@ -446,9 +655,30 @@ GameConfig.Launch = {
 	WindPitchMin = 0.7, WindPitchMax = 1.5,
 }
 
+for key, value in Balance.Launch do
+	(GameConfig.Launch :: any)[key] = value
+end
+
+-- Where the egg bounces to after its first landing at `first`: { { To, Mega } }.
+export type Bounce = { To: number, Mega: boolean }
+function GameConfig.rollBounces(first: number, random: () -> number): { Bounce }
+	local bounces: { Bounce } = {}
+	local at = first
+	-- One roll for all of them, so 65% and 40% are shares of all throws.
+	local roll = random()
+	for _, bounce in Balance.Bounces do
+		if roll >= bounce.Chance then
+			break
+		end
+		at = math.min(at + first * (bounce.Min + (bounce.Max - bounce.Min) * random()), GameConfig.MaxDistance)
+		table.insert(bounces, { To = at, Mega = bounce.Mega == true })
+	end
+	return bounces
+end
+
 -- charge is 0..1. Returns a result table; Exploded means zero distance.
 function GameConfig.gradeCharge(charge: number): any
-	local L = GameConfig.Launch
+	local L = GameConfig.Launch :: any
 	if charge > 1 then
 		return { Grade = "SCRAMBLED!", Multiplier = 0, Exploded = true }
 	elseif charge >= L.FramePerfectStart then
@@ -465,24 +695,24 @@ function GameConfig.gradeCharge(charge: number): any
 end
 
 function GameConfig.getMaxDistance(strength: number, rebirths: number): number
-	local L = GameConfig.Launch
+	local L = GameConfig.Launch :: any
 	local early = 1 + L.EarlyBoost * GameConfig.StartStrength / math.max(strength, GameConfig.StartStrength)
 	return L.DistanceBase * strength ^ L.DistancePower * early * GameConfig.getRebirthDistance(rebirths)
 end
 
 function GameConfig.getFlightTime(meters: number): number
-	local L = GameConfig.Launch
+	local L = GameConfig.Launch :: any
 	local studs = math.max(meters / GameConfig.MetersPerStud, 1)
 	return math.clamp(math.max(L.FlightExtra + studs / L.FlightSpeed, L.ShortBase + L.ShortGrow * math.log(studs)), L.FlightMin, L.FlightMax)
 end
 
 -- PROGRESSION ----------------------------------------------------------------
-GameConfig.Training = { Interval = 0.8, BaseXP = 5 }
-GameConfig.StrengthPerLevel = 5
-GameConfig.StartStrength = 10
+GameConfig.Training = Balance.Training
+GameConfig.StrengthPerLevel = Balance.StrengthPerLevel
+GameConfig.StartStrength = Balance.StartStrength
 
 function GameConfig.getXPNeeded(level: number): number
-	return math.floor(65 * 1.25 ^ (level - 1))
+	return math.floor(Balance.xpNeeded(level))
 end
 
 function GameConfig.getStrength(level: number, bought: number): number
@@ -490,17 +720,16 @@ function GameConfig.getStrength(level: number, bought: number): number
 end
 
 function GameConfig.getStrengthCost(bought: number): number
-	-- Cheap to begin with, then the usual price from about the 20th upgrade on.
-	return math.floor(math.min(25 * 1.45 ^ bought, 50 * 1.4 ^ bought))
+	return math.floor(Balance.strengthCost(bought))
 end
 
 GameConfig.Trails = {
-	{ Id = "Basic", Name = "Basic Trail", Cost = 0, XP = 1, Colors = { rgb(255, 255, 255), rgb(200, 230, 255) }, Width = 1.6 },
-	{ Id = "Spark", Name = "Spark Trail", Cost = 750, XP = 1.5, Colors = { rgb(255, 240, 90), rgb(255, 170, 40) }, Width = 2 },
-	{ Id = "Ember", Name = "Ember Trail", Cost = 7500, XP = 2.5, Colors = { rgb(255, 150, 40), rgb(255, 40, 40) }, Width = 2.5 },
-	{ Id = "Neon", Name = "Neon Trail", Cost = 150000, XP = 4, Colors = { rgb(0, 255, 240), rgb(60, 90, 255) }, Width = 3 },
-	{ Id = "Plasma", Name = "Plasma Trail", Cost = 10000000, XP = 8, Colors = { rgb(255, 80, 255), rgb(120, 40, 255) }, Width = 3.6 },
-	{ Id = "Glitch", Name = "Glitch Trail", Cost = 1000000000, XP = 20, Colors = { rgb(255, 0, 140), rgb(0, 255, 220) }, Width = 4.4 },
+	{ Id = "Basic", Name = "Basic Trail", Colors = { rgb(255, 255, 255), rgb(200, 230, 255) }, Width = 1.6 },
+	{ Id = "Spark", Name = "Spark Trail", Colors = { rgb(255, 240, 90), rgb(255, 170, 40) }, Width = 2 },
+	{ Id = "Ember", Name = "Ember Trail", Colors = { rgb(255, 150, 40), rgb(255, 40, 40) }, Width = 2.5 },
+	{ Id = "Neon", Name = "Neon Trail", Colors = { rgb(0, 255, 240), rgb(60, 90, 255) }, Width = 3 },
+	{ Id = "Plasma", Name = "Plasma Trail", Colors = { rgb(255, 80, 255), rgb(120, 40, 255) }, Width = 3.6 },
+	{ Id = "Glitch", Name = "Glitch Trail", Colors = { rgb(255, 0, 140), rgb(0, 255, 220) }, Width = 4.4 },
 } :: { any }
 
 function GameConfig.getTrail(id: string): any
@@ -513,20 +742,28 @@ function GameConfig.getTrail(id: string): any
 end
 
 -- SLINGSHOTS -----------------------------------------------------------------
--- Prices and power. Their looks are in SlingshotModels, their sounds and trails
+-- Prices, power and dice are in Balance, looks in SlingshotModels, their sounds and trails
 -- in SlingshotView. Power multiplies distance, Dice is how many dice
 -- are rolled for luck at every launch.
 -- Never rename an Id: saves store it.
 GameConfig.Slingshots = {
-	{ Id = "Wooden", Name = "Wooden", Cost = 0, Power = 1, Dice = 2, Color = rgb(186, 118, 62) },
-	{ Id = "Reinforced", Name = "Reinforced", Cost = 400, Power = 1.15, Dice = 2, Color = rgb(222, 132, 58) },
-	{ Id = "Iron", Name = "Iron", Cost = 4000, Power = 1.3, Dice = 3, Color = rgb(168, 184, 212) },
-	{ Id = "Gold", Name = "Gold", Cost = 60000, Power = 1.5, Dice = 3, Color = rgb(255, 204, 40) },
-	{ Id = "Crystal", Name = "Crystal", Cost = 1200000, Power = 1.7, Dice = 4, Color = rgb(90, 232, 255) },
-	{ Id = "Inferno", Name = "Inferno", Cost = 50000000, Power = 1.95, Dice = 5, Color = rgb(255, 96, 30) },
-	{ Id = "Storm", Name = "Storm", Cost = 2000000000, Power = 2.25, Dice = 6, Color = rgb(96, 120, 255) },
-	{ Id = "Cosmic", Name = "Cosmic", Cost = 50000000000, Power = 2.6, Dice = 7, Color = rgb(196, 70, 255) },
+	{ Id = "Wooden", Name = "Wooden", Color = rgb(186, 118, 62) },
+	{ Id = "Reinforced", Name = "Reinforced", Color = rgb(222, 132, 58) },
+	{ Id = "Iron", Name = "Iron", Color = rgb(168, 184, 212) },
+	{ Id = "Gold", Name = "Gold", Color = rgb(255, 204, 40) },
+	{ Id = "Crystal", Name = "Crystal", Color = rgb(90, 232, 255) },
+	{ Id = "Inferno", Name = "Inferno", Color = rgb(255, 96, 30) },
+	{ Id = "Storm", Name = "Storm", Color = rgb(96, 120, 255) },
+	{ Id = "Cosmic", Name = "Cosmic", Color = rgb(196, 70, 255) },
+	{ Id = "Magma", Name = "Magma", Color = rgb(255, 70, 40) },
 } :: { any }
+for list, numbers in { [GameConfig.Slingshots] = Balance.Slingshots, [GameConfig.Trails] = Balance.Trails } :: any do
+	for _, item in list do
+		for key, value in numbers[item.Id] do
+			item[key] = value
+		end
+	end
+end
 
 -- The slingshot and its place in the list. Unknown ids give the wooden one.
 function GameConfig.getSlingshot(id: string): (any, number)
@@ -539,21 +776,32 @@ function GameConfig.getSlingshot(id: string): (any, number)
 end
 
 function GameConfig.getRebirthCost(rebirths: number): number
-	return 500000 * 9 ^ rebirths
+	return Balance.Rebirth.Cost * Balance.Rebirth.CostGrow ^ rebirths
 end
 function GameConfig.getRebirthStrength(rebirths: number): number
-	return 180 + 25 * rebirths
+	return Balance.Rebirth.Strength + Balance.Rebirth.StrengthGrow * rebirths
 end
 -- Multiplies everything the pen earns.
 function GameConfig.getRebirthMoney(rebirths: number): number
-	return 1 + 0.5 * rebirths
+	return 1 + Balance.Rebirth.Money * rebirths
 end
 function GameConfig.getRebirthDistance(rebirths: number): number
-	return 1 + 0.25 * rebirths
+	return 1 + Balance.Rebirth.Distance * rebirths
 end
 
-GameConfig.Offline = { Rate = 0.25, MaxSeconds = 8 * 3600 }
+GameConfig.Offline = Balance.Offline
 GameConfig.MaxBackpack = 24 -- creatures kept outside the pen, the held one included
+
+-- THE NEXT GOAL: the next biome this player hasn't landed in, and how far they are, 0 to 1.
+-- Nil once they have reached the last one.
+function GameConfig.getNextGoal(bestDistance: number): (any, number)
+	for _, biome in GameConfig.Biomes do
+		if bestDistance < biome.Start then
+			return biome, bestDistance / biome.Start
+		end
+	end
+	return nil, 1
+end
 
 -- FORMATTING -----------------------------------------------------------------
 local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi" }

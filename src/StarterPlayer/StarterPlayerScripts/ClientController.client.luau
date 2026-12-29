@@ -25,6 +25,8 @@ local PadFX = require(script.Parent:WaitForChild("PadFX"))
 local PenLife = require(script.Parent:WaitForChild("PenLife"))
 local SlingshotView = require(script.Parent:WaitForChild("SlingshotView"))
 local BiomeView = require(script.Parent:WaitForChild("BiomeView"))
+local MythicAura = require(script.Parent:WaitForChild("MythicAura"))
+local MythicBeam = require(script.Parent:WaitForChild("MythicBeam"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -33,11 +35,12 @@ local ui = UIBuilder.build()
 Animator.start()
 BiomeView.start()
 for _, biome in GameConfig.Biomes do
-	(require :: any)(script.Parent:WaitForChild(biome.Name .. "Life")).start()
+	(require :: any)(script.Parent:WaitForChild(biome.Key .. "Life")).start()
 end
 Flight.start(ui)
 HoldController.start(ui)
 PenLife.start(ui)
+MythicAura.start()
 GuideArrow.start()
 MeteorShower.start(ui)
 
@@ -111,6 +114,7 @@ local function readStats(): any
 		Rebirths = get("Rebirths", 0), Trail = get("Trail", "Basic"), OwnedTrails = get("OwnedTrails", "Basic"),
 		Infinite = get("InfiniteMoney", false),
 		Slingshot = get("Slingshot", "Wooden"), OwnedSlingshots = get("OwnedSlingshots", "Wooden"),
+		BestDistance = get("BestDistance", 0), Luck = GameConfig.readLuck(player),
 	}
 end
 local refreshQueued = false
@@ -124,6 +128,7 @@ local function refreshStats()
 		local stats = readStats()
 		ui.refresh(stats)
 		ui.refreshSlingshots(stats)
+		ui.refreshLuck(stats)
 		-- Points to the shop while a better slingshot is affordable. HoldController's
 		-- arrow to the pen goes first.
 		local offer = ui.nextSlingshot(stats)
@@ -224,10 +229,14 @@ local function ease(dt: number, rate: number): number
 	return 1 - math.exp(-dt * rate)
 end
 
-Remotes.Announce.OnClientEvent:Connect(function(who: string, pet: any)
+-- landedAt: the ground where it hatched.
+Remotes.Announce.OnClientEvent:Connect(function(who: string, pet: any, landedAt: Vector3, userId: number)
 	local extra = (if pet.Size ~= "Normal" then pet.Size .. " " else "") .. (if pet.Mutation ~= "Normal" then pet.Mutation .. " " else "")
 	ui.banner(`{who} hatched a {string.upper(pet.Tier)} {extra}{pet.Name}!{if GameConfig.isChance(pet.OneIn) then ` ({GameConfig.oneIn(pet.OneIn)})` else ""}`, pet.Tier)
 	fanfare(6)
+	if GameConfig.Tiers[pet.Tier].Rank >= GameConfig.AnnounceRank then
+		MythicBeam.show(pet, landedAt, userId == player.UserId)
+	end
 end)
 
 Remotes.Explode.OnClientEvent:Connect(function(userId: number, position: Vector3)

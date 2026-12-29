@@ -1,7 +1,7 @@
 --!strict
 -- BiomeView: what the biomes look like from this player's camera.
---   Shows the scenery chunks near the camera and hides the rest, so the whole
---   20,000 m lane costs no more than the stretch you can make out.
+--   Shows the scenery chunks near the camera and hides the rest, so the
+--   whole lane costs no more than the stretch you can make out.
 --   Blends the light and sky toward the biome the camera is in. The camera
 --   follows the egg, so this works for walking and flying.
 --   Lays a mood over that light: BiomeView.setMood(key, { Color, Tint, Dark, Dome, Seconds }).
@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local Config = require(ReplicatedStorage.Modules.BiomeConfig)
+local Audio = require(script.Parent:WaitForChild("Audio"))
 
 local BiomeView = {}
 
@@ -157,6 +158,7 @@ local function updateSky(x: number, dt: number)
 	local index = GameConfig.getBiomeIndex(x * GameConfig.MetersPerStud)
 	if index ~= lastIndex then
 		lastIndex, settled = index, false
+		Audio.place(GameConfig.Biomes[index].Key)
 	end
 	local air = Lighting:FindFirstChildOfClass("Atmosphere")
 	if not air then
