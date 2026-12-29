@@ -569,12 +569,11 @@ local function windGarden(far: Site, near: Site)
 		glow(sub(near, x, 0, z), w * 0.34, h * 0.12, 1, 0, h * 0.66, -w * 0.56, LIT)
 		windWheel(if index == 2 then far else near, radius, x, h * 0.82, z - w * 0.98, if index == 2 then CORAL else TEAL, MARBLE, 0.5 + index * 0.12)
 	end
-	for index, item in { { -100, -4 }, { 36, -14 }, { 102, 0 } } do
+	for index, item in { { -100, -4 }, { 102, 0 } } do
 		tree(near, 0.85 + index % 3 * 0.18, item[1], 0, item[2], if index % 2 == 0 then GINKGO else BLOSSOM, index * 1.7)
 	end
-	-- A small stream between marble kerbs
+	-- A small stream
 	block(near, 84, 1.4, 9, -10, -0.5, -40, WATER[2])
-	block(near, 86, 2.2, 2, -10, -0.5, -34.6, MARBLE[3])
 end
 
 local function cascadeIsles(far: Site, near: Site)
@@ -596,7 +595,6 @@ local function cascadeIsles(far: Site, near: Site)
 		block(near, 30, 1.8, 32, item[1] + 2, -0.4, item[2], WATER[2], rad(0, index * -9, 0))
 	end
 	cloud(near, 1.1, 0, 0, -12, 0.4)
-	cloud(near, 0.9, -104, 0, -24, 0.3)
 	-- Stepping stones that bob on the way up
 	for index = 0, 3 do
 		local p = big(near, 12 - index % 2 * 2, 5, 11, 20 - index * 7, 82 + index * 11, 14 + index * 7, if index % 2 == 0 then ROCK[3] else GRASS[2], rad(0, index * 25, 0))
@@ -789,8 +787,6 @@ local function fallIsles(far: Site, near: Site)
 		local s = item[3]
 		block(near, 46 * s, 1.6, 26 * s, item[1], -0.4, item[2], WATER[2], rad(0, index * 7, 0))
 	end
-	cloud(near, 1.2, -24, 0, 6, 0.4)
-	cloud(near, 1, -104, 0, -12, 0.2)
 	for index = 0, 1 do
 		bird(near, Vector3.new(14, 84 + index % 2 * 6, -34), 44, index * 0.5, 0.42)
 	end
@@ -936,7 +932,6 @@ local function crossing(far: Site, near: Site, side: number)
 	tree(near, 1.3, 27, 54, 24, s, 1)
 	tree(near, 1.15, -28, 54, 20, s, 2)
 	block(near, 64, 1.6, 30, 0, -0.4, -30, WATER[2], rad(0, 5, 0))
-	cloud(near, 1, 56, 0, -8, -0.4)
 end
 
 local function sunStair(far: Site, near: Site)
@@ -1226,7 +1221,7 @@ local function buildNear(chunkAt: Chunks, side: number, rng: Random)
 	end
 
 	-- Clouds well up along the second step
-	for offset = 58, LENGTH - 50, 36 do
+	for offset = 58, LENGTH - 50, 38 do
 		local step: Step? = nil
 		for _, stretch in STRETCHES[side] do
 			step = step or (if offset < stretch.To then stretch.Steps[2] else nil)
