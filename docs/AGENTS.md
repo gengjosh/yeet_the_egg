@@ -74,6 +74,8 @@ Helpers: `BiomeBuilder` also has placeNamed, terraceY, buildCliff, buildTerraces
 | 8 | Sunken Kingdom | 6500..8000 | 1500 | 25 |
 | 9 | Sky Temple | 8000..9750 | 1750 | 25 |
 
+Metres to X: always `GameConfig.toX(meters)` and `GameConfig.toMeters(x)`; 4 metres a stud up to the Sky Temple, more there.
+
 `biome.Key` is the name without spaces ("SunkenKingdom"): scripts, folders and tags use it. The last biome also builds what is seen behind the finish.
 
 **Builder.** `XBuilder.build(map, scenery): Folder` returns the folder `Biome{index}_{Name}` parented to `map`. MapBuilder parents the distance signs to it. Read positions from GameConfig and BiomeConfig, don't type them in. `MeadowBuilder` is the example to learn from; copy small helpers from it into your own file instead of requiring it. Its look is the bar, its layout is not: every biome needs its own silhouette, so don't hand in a recoloured Meadow.

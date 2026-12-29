@@ -179,7 +179,7 @@ end
 -- has to be streamed in ahead of it. Landing first: the hatch happens there.
 local function streamFlight(player: Player, total: number, z: number)
 	for _, part in { 1, 0.35, 0.7 } do
-		local x = total / GameConfig.MetersPerStud * part
+		local x = GameConfig.toX(total) * part
 		task.spawn(function()
 			local ok, problem = pcall(function()
 				player:RequestStreamAroundAsync(Vector3.new(x, GameConfig.getGroundY(x), z), 8)
@@ -293,7 +293,7 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	local isRarest = data.RarestHatch > 0 and pet.OneIn > data.RarestHatch
 	table.insert(data.Backpack, pet)
 	local flight = { Uid = pet.Uid, Pet = pet, Distance = score, At = os.clock(),
-		LandedAt = Vector3.new(total / GameConfig.MetersPerStud, GameConfig.getGroundY(total / GameConfig.MetersPerStud), origin.Z) }
+		LandedAt = Vector3.new(GameConfig.toX(total), GameConfig.getGroundY(GameConfig.toX(total)), origin.Z) }
 	session.InFlight = flight
 	session.Busy = true
 

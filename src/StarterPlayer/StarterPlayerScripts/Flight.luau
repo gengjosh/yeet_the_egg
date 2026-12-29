@@ -29,7 +29,6 @@ Flight.active = false -- true while our own launch owns the camera
 
 local player = Players.LocalPlayer
 local Launch = GameConfig.Launch
-local METERS = GameConfig.MetersPerStud
 local BASE_FOV = 70
 local WHITE = Color3.new(1, 1, 1)
 
@@ -102,26 +101,30 @@ local function addTrail(egg: BasePart, trail: any): (Trail, PointLight)
 end
 
 -- THE PATH ---------------------------------------------------------------------
--- Pure maths: one leg for the flight and one for each bounce. Distances in metres,
--- heights in studs. Each leg starts exactly where the one before it ended.
-type Leg = { From: number, To: number, Time: number, Peak: number, FromY: number, ToY: number, Turns: number, Mega: boolean }
+-- Pure maths: one leg for the flight and one for each bounce. From and To in metres,
+-- everything else in studs. Each leg starts exactly where the one before it ended.
+type Leg = { From: number, To: number, FromX: number, ToX: number, Time: number, Peak: number, FromY: number, ToY: number, Turns: number, Mega: boolean }
 
-local function buildPath(info: any, perMeter: number): { Leg }
+-- Stretch is over 1 for tiny throws, see below.
+local function buildPath(info: any, stretch: number): { Leg }
 	local bounces = info.Bounces
+	local function xOf(meters: number): number
+		return GameConfig.toX(meters) * stretch
+	end
 	local function restAt(meters: number, onPad: boolean): number
-		return GameConfig.getGroundY(meters * perMeter) + REST + (if onPad then PAD else 0)
+		return GameConfig.getGroundY(xOf(meters)) + REST + (if onPad then PAD else 0)
 	end
 	local legs: { Leg } = { {
-		From = 0, To = info.First, Time = info.FlightTime, Mega = false,
-		Peak = math.min(Launch.ArcBase + info.First * perMeter * Launch.ArcGrow, Launch.ArcMax),
+		From = 0, To = info.First, FromX = 0, ToX = xOf(info.First), Time = info.FlightTime, Mega = false,
+		Peak = math.min(Launch.ArcBase + xOf(info.First) * Launch.ArcGrow, Launch.ArcMax),
 		FromY = info.Origin.Y, ToY = restAt(info.First, #bounces > 0),
 		Turns = math.max(math.round(info.FlightTime * 11 / (2 * math.pi)), 1),
 	} }
 	for index, bounce in bounces do
 		local before = legs[index]
-		local length = (bounce.To - before.To) * perMeter
+		local length = xOf(bounce.To) - before.ToX
 		legs[index + 1] = {
-			From = before.To, To = bounce.To, Mega = bounce.Mega,
+			From = before.To, To = bounce.To, FromX = before.ToX, ToX = xOf(bounce.To), Mega = bounce.Mega,
 			-- A rising run: each one a little quicker than the last.
 			Time = if bounce.Mega then Launch.MegaBounceTime else Launch.BounceTime * (1 - 0.1 * (index - 1)),
 			-- As high as fits its length; the camera flies up to 12 studs above the egg.
@@ -133,12 +136,12 @@ local function buildPath(info: any, perMeter: number): { Leg }
 	return legs
 end
 
--- s = 0..1 through that leg. Returns metres, height and how far the egg has rolled.
+-- s = 0..1 through that leg. Returns x, height and how far the egg has rolled.
 -- It always comes down upright, so that it squashes flat and not sideways, and it
 -- only starts to roll once it has stretched off the pad.
 local function alongLeg(leg: Leg, first: boolean, s: number): (number, number, number)
 	if s >= 1 then
-		return leg.To, leg.ToY, 0
+		return leg.ToX, leg.ToY, 0
 	end
 	local way = if first then 1 - (1 - s) ^ Launch.FlightEase else s
 	local turn = s
@@ -146,7 +149,7 @@ local function alongLeg(leg: Leg, first: boolean, s: number): (number, number, n
 		local r = math.clamp((s - 0.2) / 0.8, 0, 1)
 		turn = r * r * (3 - 2 * r)
 	end
-	return leg.From + (leg.To - leg.From) * way,
+	return leg.FromX + (leg.ToX - leg.FromX) * way,
 		leg.FromY + (leg.ToY - leg.FromY) * s + 4 * leg.Peak * s * (1 - s),
 		-turn * leg.Turns * 2 * math.pi
 end
@@ -426,8 +429,8 @@ local function runFlight(info: any, stage: Folder)
 
 	-- A tiny throw is drawn a little longer than it scored, so the egg always
 	-- clears the platform's edge instead of coming down inside it.
-	local perMeter = math.max(1 / METERS, (GameConfig.PlatformEdge + 4) / info.First)
-	local studs = info.First * perMeter
+	local stretch = math.max(1, (GameConfig.PlatformEdge + 4) / GameConfig.toX(info.First))
+	local studs = GameConfig.toX(info.First) * stretch
 	-- THE RELEASE: the bands let go
 	if isMine then
 		local character = player.Character
@@ -496,8 +499,8 @@ local function runFlight(info: any, stage: Folder)
 	end
 
 	-- FLIGHT
-	local legs = buildPath(info, perMeter)
-	local wallX = GameConfig.MaxDistance / METERS - 10 -- stop short of the end wall
+	local legs = buildPath(info, stretch)
+	local wallX = GameConfig.toX(GameConfig.MaxDistance) - 10 -- stop short of the end wall
 	local legIndex, legTime = 1, 0
 	local elapsed, hold = 0, if isMine then 0 else Launch.ReleaseHold -- ours has just stood still long enough
 	local debt = 0 -- hitstop time still to catch up, so the flight keeps its length
@@ -570,16 +573,17 @@ local function runFlight(info: any, stage: Folder)
 			elapsed += dt + extra
 		end
 
-		local meters, y, roll = alongLeg(leg, legIndex == 1, legTime / leg.Time)
+		local x, y, roll = alongLeg(leg, legIndex == 1, legTime / leg.Time)
+		local meters = if legTime >= leg.Time then leg.To else GameConfig.toMeters(x / stretch)
 		local after = legs[legIndex + 1]
 		if after and not hitPad and leg.Time - legTime < PAD_LEAD then
-			local x = math.min(leg.To * perMeter, wallX)
-			if worthIt(Vector3.new(x, y, info.Origin.Z)) then
-				hitPad = bouncePad(x, info.Origin.Z, legIndex, after.Mega, stage)
+			local padX = math.min(leg.ToX, wallX)
+			if worthIt(Vector3.new(padX, y, info.Origin.Z)) then
+				hitPad = bouncePad(padX, info.Origin.Z, legIndex, after.Mega, stage)
 			end
 		end
 
-		local position = Vector3.new(math.min(meters * perMeter, wallX), y, info.Origin.Z)
+		local position = Vector3.new(math.min(x, wallX), y, info.Origin.Z)
 		if elapsed < Launch.ReleaseTime then
 			position = start:Lerp(position, (elapsed / Launch.ReleaseTime) ^ 2)
 		end
@@ -613,8 +617,7 @@ local function runFlight(info: any, stage: Folder)
 				VFX.streaks(position, biome.Glow, 50 * quality, 240, 5)
 			end
 			if isMine then
-				-- VFX has no wake of its own yet for the newest biomes: they keep the last one.
-				pcall(wake.setBiome, index, biome.Glow)
+				wake.setBiome(index, biome.Glow)
 				hold = math.max(hold, 0.055)
 				setShake(2.6 + index * 0.4)
 				ui.setBiome(biome)
@@ -672,7 +675,7 @@ local function runFlight(info: any, stage: Folder)
 	end
 	Hatch.play(isMine, {
 		Info = info, Stage = stage, Egg = egg, Light = light, BiomeIndex = biomeIndex, Side = side,
-		X = info.Total * perMeter, WallX = wallX,
+		X = legs[#legs].ToX, WallX = wallX,
 	})
 end
 

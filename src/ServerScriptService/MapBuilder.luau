@@ -120,10 +120,10 @@ end
 
 -- Billboards and lines every so many metres.
 local function buildMarkers(zone: Instance, biome: any, index: number)
-	local scale, half, line = GameConfig.MetersPerStud, GameConfig.RunwayHalfWidth, Biomes.getStyle(index).Line
-	local step = if index == 1 then 100 elseif index == 2 then 250 elseif index == 3 then 500 else 1000
+	local half, line = GameConfig.RunwayHalfWidth, Biomes.getStyle(index).Line
+	local step = if index == 1 then 100 elseif index == 2 then 250 elseif index == 3 then 500 elseif index < #GameConfig.Biomes then 1000 else 2000
 	for meters = biome.Start + step, biome.End, step do
-		local x = meters / scale
+		local x = GameConfig.toX(meters)
 		if meters < biome.End then
 			deco(zone, "MarkerLine", Vector3.new(1, 0.2, half * 2), CFrame.new(x, -5.02, 0), line).Transparency = 0.4
 			-- Between the outer lane and the things along the wall: low enough to
@@ -140,7 +140,7 @@ local NAME_Y = { [3] = 180 }
 local NAME_RANGE = { [2] = 128, [6] = 212 }
 
 local function buildRunway(map: Folder)
-	local scale, half = GameConfig.MetersPerStud, Biomes.LaneHalfWidth
+	local half = Biomes.LaneHalfWidth
 	-- Kept out of the workspace: BiomeView shows the chunks near the camera.
 	local old = ReplicatedStorage:FindFirstChild("YeetScenery")
 	if old then
@@ -149,7 +149,7 @@ local function buildRunway(map: Folder)
 	local scenery = Instance.new("Folder")
 	scenery.Name = "YeetScenery"
 	for index, biome in GameConfig.Biomes do
-		local x0, x1 = biome.Start / scale, biome.End / scale
+		local x0, x1 = GameConfig.toX(biome.Start), GameConfig.toX(biome.End)
 		local zone = persistentModel("Signs")
 		if index > 1 then
 			billboard(zone, Vector3.new(x0, NAME_Y[index] or 122, 0), UDim2.fromScale(120, 22), string.upper(biome.Name), biome.Glow, NAME_RANGE[index] or 1400)
@@ -161,7 +161,7 @@ local function buildRunway(map: Folder)
 	scenery.Parent = ReplicatedStorage
 
 	-- The canyon ends in a stepped wall, with the sky behind it.
-	local endX = GameConfig.MaxDistance / scale
+	local endX = GameConfig.toX(GameConfig.MaxDistance)
 	local style = Biomes.getStyle(#GameConfig.Biomes)
 	local finish = persistentModel("Finish")
 	for step = 0, 2 do

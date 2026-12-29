@@ -379,8 +379,8 @@ function BiomeBuilder.build(parent: Instance, scenery: Instance, biomeIndex: num
 	local style = Config.getStyle(biomeIndex)
 	local biome = GameConfig.Biomes[biomeIndex]
 	local first = biomeIndex == 1
-	local start = biome.Start / GameConfig.MetersPerStud
-	local x1 = biome.End / GameConfig.MetersPerStud
+	local start = GameConfig.toX(biome.Start)
+	local x1 = GameConfig.toX(biome.End)
 	-- The first lane starts at the platform; its walls carry on past it.
 	local laneStart = if first then EDGE else start
 	local x0 = if first then Config.Platform.HillStartX else laneStart

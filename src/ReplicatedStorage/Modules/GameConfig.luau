@@ -11,9 +11,21 @@ GameConfig.MaxPlayers = 5
 
 -- WORLD LAYOUT ---------------------------------------------------------------
 -- The runway runs along +X. x = 0 is the launch line.
-GameConfig.MetersPerStud = 4
+GameConfig.MetersPerStud = 4 -- everywhere but in the last biome: always use toX and toMeters
+GameConfig.LaneEnd = 9750 -- studs; the last biome fits its metres into what is left of the lane
 GameConfig.MaxDistance = Balance.Biomes["Sky Temple"].End -- metres
 GameConfig.RunwayHalfWidth = 72
+
+-- Where a distance in metres is on the lane, and back.
+local LAST = Balance.Biomes["Sky Temple"].Start
+local LAST_X = LAST / GameConfig.MetersPerStud
+local LAST_SCALE = (GameConfig.MaxDistance - LAST) / (GameConfig.LaneEnd - LAST_X)
+function GameConfig.toX(meters: number): number
+	return if meters <= LAST then meters / GameConfig.MetersPerStud else LAST_X + (meters - LAST) / LAST_SCALE
+end
+function GameConfig.toMeters(x: number): number
+	return if x <= LAST_X then x * GameConfig.MetersPerStud else LAST + (x - LAST_X) * LAST_SCALE
+end
 
 GameConfig.Hub = {
 	SpawnPosition = Vector3.new(-62, 1, 0),
@@ -702,7 +714,7 @@ end
 
 function GameConfig.getFlightTime(meters: number): number
 	local L = GameConfig.Launch :: any
-	local studs = math.max(meters / GameConfig.MetersPerStud, 1)
+	local studs = math.max(GameConfig.toX(meters), 1)
 	return math.clamp(math.max(L.FlightExtra + studs / L.FlightSpeed, L.ShortBase + L.ShortGrow * math.log(studs)), L.FlightMin, L.FlightMax)
 end
 

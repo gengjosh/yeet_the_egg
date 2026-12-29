@@ -28,7 +28,7 @@ local HOT, FIRE, EMBER = rgb(255, 232, 130), rgb(255, 122, 28), rgb(110, 26, 20)
 -- WHERE THEY FALL (studs)
 local CELL = 240 -- the lane is cut into stretches; each has meteors of its own
 local PERIOD = 1.5 -- seconds between two of one stretch; three stretches are live
-local MIN_X, MAX_X = GameConfig.Hub.GiantLawnEndX + 10, GameConfig.MaxDistance / GameConfig.MetersPerStud - 15
+local MIN_X, MAX_X = GameConfig.Hub.GiantLawnEndX + 10, GameConfig.toX(GameConfig.MaxDistance) - 15
 local HILL_X = BiomeConfig.Platform.HillStartX -- hub on one side, lane on the other
 -- Near, Middle, Far: |z| of the closest hits, the end of the near ones and of the
 -- far ones. Inside |z| Clear a meteor is still above ClearY: over the lane fly
@@ -665,7 +665,7 @@ function MeteorShower.start(ui: any)
 			readDevice()
 			if active and not resting then
 				-- Space is dark already.
-				local night = GameConfig.Biomes[GameConfig.getBiomeIndex(view.X * GameConfig.MetersPerStud)].Name == "Cosmic"
+				local night = GameConfig.Biomes[GameConfig.getBiomeIndex(GameConfig.toMeters(view.X))].Name == "Cosmic"
 				BiomeView.setMood(MOOD, { Color = rgb(150, 62, 104), Tint = 0.6, Dark = if night then 0.15 else 0.55, Dome = 1, Seconds = 3 })
 			else
 				BiomeView.setMood(MOOD, nil)

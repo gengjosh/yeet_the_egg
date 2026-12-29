@@ -155,7 +155,7 @@ local sky = table.clone(Config.Styles[1].Sky)
 local settled = false
 local lastIndex = 1
 local function updateSky(x: number, dt: number)
-	local index = GameConfig.getBiomeIndex(x * GameConfig.MetersPerStud)
+	local index = GameConfig.getBiomeIndex(GameConfig.toMeters(x))
 	if index ~= lastIndex then
 		lastIndex, settled = index, false
 		Audio.place(GameConfig.Biomes[index].Key)

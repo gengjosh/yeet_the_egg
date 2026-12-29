@@ -10,7 +10,7 @@ local SkyTempleBuilder = {}
 
 local INDEX = 9
 local style = Config.getStyle(INDEX)
-local X0, X1 = GameConfig.Biomes[INDEX].Start / GameConfig.MetersPerStud, GameConfig.Biomes[INDEX].End / GameConfig.MetersPerStud
+local X0, X1 = GameConfig.Biomes[INDEX].Start / GameConfig.MetersPerStud, GameConfig.LaneEnd
 local LANE_Y = GameConfig.getGroundY(X0)
 local WALL_Z = Config.LaneHalfWidth
 
