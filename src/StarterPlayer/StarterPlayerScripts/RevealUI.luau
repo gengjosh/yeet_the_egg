@@ -39,6 +39,7 @@ local LUCK_HOME, LUCK_CORNER = UDim2.new(0.5, 0, 0, 38), UDim2.new(0, 176, 0, 34
 local TIMES_Y, DIE_Y = 142, 264
 local CASH_HOME = UDim2.new(0.5, 0, 1, -202)
 local ICONS = 10
+local WORD_GAP = 36 -- between the mutation and the size
 
 type Word = { Frame: Frame, Scale: UIScale, Back: TextLabel, Front: TextLabel, Gradient: UIGradient, Base: number }
 type Job = { At: number, Time: number, Run: (s: number) -> () }
@@ -49,6 +50,11 @@ local function amount(value: number): string
 		return GameConfig.format(value)
 	end
 	return (string.gsub(string.format("%.2f", value), "%.?0+$", ""))
+end
+
+-- One decimal under 10: "1 in 1.4" means something, "1 in 1" doesn't.
+local function oneIn(value: number): string
+	return "1 in " .. (if value < 9.95 then GameConfig.format(value) else GameConfig.commas(value))
 end
 
 local function easeOut(s: number): number
@@ -190,8 +196,8 @@ return function(ui: any, screen: ScreenGui)
 	local name = makeWord("PetName", UDim2.new(0.5, 0, 0, 48), 900, 0.95)
 	local rarity = makeWord("Rarity", UDim2.new(0.5, 0, 0, 116), 700, 0.56)
 	local final = makeWord("FinalOdds", UDim2.new(0.5, 0, 0, 164), 900, 0.42)
-	local size = makeWord("Size", UDim2.new(0.5, 0, 1, -120), 420, 1)
-	local mutation = makeWord("Mutation", UDim2.new(0.5, 0, 1, -120), 420, 1)
+	local size = makeWord("Size", UDim2.new(0.5, 0, 1, -120), 600, 1)
+	local mutation = makeWord("Mutation", UDim2.new(0.5, 0, 1, -120), 600, 1)
 	local income = makeWord("Income", CASH_HOME, 700, 0.8)
 
 	-- "Luck x1" between two clovers.
@@ -264,11 +270,11 @@ return function(ui: any, screen: ScreenGui)
 	-- Counts a "1 in X" up through the zeros, so huge odds feel huge.
 	local function climb(word: Word, at: number, seconds: number, from: number, to: number, pitch: number)
 		from = math.clamp(from, 1, math.max(to, 1))
-		write(word, "1 in " .. GameConfig.commas(from))
+		write(word, oneIn(from))
 		local ticked = 0
 		play(at, seconds, function(s)
 			local shown = if s >= 1 then to else from * (to / from) ^ easeOut(s)
-			write(word, "1 in " .. GameConfig.commas(shown))
+			write(word, oneIn(shown))
 			local step = math.floor(s * 7)
 			if step > ticked and to > from then
 				ticked = step
@@ -596,14 +602,21 @@ return function(ui: any, screen: ScreenGui)
 		play(T * 0.4, 0, function()
 			final.Frame.Visible = true
 		end)
-		climb(final, T * 0.4, T * 0.13, if last then last.OneIn else 1, pet.OneIn, 1.1)
+		-- Pet.OneIn is rounded, so it can be a hair under the last stage. Never go down.
+		local reached = if last then last.OneIn else 1
+		climb(final, T * 0.4, T * 0.13, reached, math.max(pet.OneIn, reached), 1.1)
 
 		-- SIZE AND MUTATION, side by side when it has both
 		local sizeLabel = if last then last.Label else ""
 		local mutated = pet.Mutation ~= "Normal"
-		local apart = if mutated and sizeLabel ~= "" then 215 else 0
+		local sizeX, mutationX = 0, 0
+		if mutated and sizeLabel ~= "" then
+			-- The pair is centred as one line. A word 100 high has letters of about 82.
+			local sizeWide, mutationWide = ui.textWidth(sizeLabel, 82), ui.textWidth(string.upper(pet.Mutation), 82)
+			sizeX, mutationX = (mutationWide + WORD_GAP) / 2, -(sizeWide + WORD_GAP) / 2
+		end
 		if sizeLabel ~= "" then
-			size.Frame.Position = UDim2.new(0.5, apart, 1, -120)
+			size.Frame.Position = UDim2.new(0.5, sizeX, 1, -120)
 			write(size, sizeLabel)
 			paint(size, STAGE_COLORS[math.min(#info.Stages, #STAGE_COLORS)])
 			slamWord(size, T * 0.55, T * 0.1, function()
@@ -612,7 +625,7 @@ return function(ui: any, screen: ScreenGui)
 			end)
 		end
 		if mutated then
-			mutation.Frame.Position = UDim2.new(0.5, -apart, 1, -120)
+			mutation.Frame.Position = UDim2.new(0.5, mutationX, 1, -120)
 			write(mutation, string.upper(pet.Mutation))
 			paint(mutation, GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Color:Lerp(WHITE, 0.2))
 			slamWord(mutation, T * 0.62, T * 0.1, function()

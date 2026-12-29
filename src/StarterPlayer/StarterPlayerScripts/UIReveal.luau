@@ -66,6 +66,7 @@ return function(ui: any, screen: ScreenGui, _flashGui: ScreenGui)
 		end
 		return total * size / CALLOUT_SIZE
 	end
+	ui.textWidth = textWidth -- RevealUI lines words up with it
 	local calloutAt, calloutHold, calloutCount = 0, 0, 0
 	-- The luck roll needs the middle of the screen, so callouts sit low during it.
 	-- One already showing moves down too, but never jumps back up.
