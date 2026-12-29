@@ -443,8 +443,8 @@ end
 
 local function penguins(site: Site, y: number, z: number, count: number, range: number, seed: number)
 	for index = 1, count do
-		local s = seed + index * 1.9
-		moving(site.Parent, "Penguin", site.At * CFrame.new((index - (count + 1) / 2) * 7, y, z), "Waddle", { Seed = s, Range = range }, penguin)
+		-- In step, or they would walk through each other
+		moving(site.Parent, "Penguin", site.At * CFrame.new((index - (count + 1) / 2) * 7, y, z), "Waddle", { Seed = seed * 1.9, Range = range }, penguin)
 	end
 end
 
@@ -728,7 +728,7 @@ end
 local function buildVillage(zone: Instance, chunkAt: Chunks, rng: Random)
 	local walls, roofs = { WOOD, rgb(186, 96, 50), WOOD_LOW, rgb(176, 70, 48) }, { RED, WOOD_LOW, ICE_LOW, RED_LOW }
 	-- u, distance, width, depth, height, turn
-	for index, h in { { 104, 128, 24, 20, 17, 0.35 }, { 142, 132, 28, 20, 19, 0.15 }, { 180, 127, 23, 19, 21, 0.4 }, { 262, 129, 26, 20, 18, 0.2 }, { 300, 132, 29, 20, 21, 0.4 }, { 338, 127, 22, 18, 17, 0.1 }, { 124, 162, 27, 20, 20, 0.2 }, { 168, 162, 24, 19, 22, 0.35 }, { 626, 130, 26, 20, 19, 0.35 }, { 662, 128, 24, 19, 22, 0.15 } } do
+	for index, h in { { 104, 128, 24, 20, 17, 0.35 }, { 142, 132, 28, 20, 19, 0.15 }, { 180, 134, 23, 19, 21, 0.4 }, { 262, 129, 26, 20, 18, 0.2 }, { 300, 132, 29, 20, 21, 0.4 }, { 338, 127, 22, 18, 17, 0.1 }, { 124, 162, 27, 20, 20, 0.2 }, { 168, 162, 24, 19, 22, 0.35 }, { 626, 130, 26, 20, 19, 0.35 }, { 662, 128, 24, 19, 22, 0.15 } } do
 		chalet(facing(chunkAt(X0 + h[1]), LEFT, h[1], groundAt(LEFT, h[1], h[2]), h[2], h[6]), h[3], h[4], h[5], walls[index % 4 + 1], roofs[(index * 3) % 4 + 1], rng:NextNumber(), h[2] > 150 or h[1] == 662)
 	end
 
@@ -1032,7 +1032,7 @@ local function buildGlacier(zone: Instance, rng: Random)
 	-- The frozen waterfall: over the shelf and down the wall
 	local fall: Site = { Parent = model, At = CFrame.lookAlong(Vector3.new(X0 + u, LANE_Y, WALL_Z), Vector3.new(0, 0, -1)) }
 	local high = SHELF_Y - LANE_Y
-	block(fall, 46, 0.7, 15, 0, high - 0.3, 7.6, ICE_TOP)
+	block(fall, 46, 0.7, 15, 0, high - 0.15, 7.6, ICE_TOP)
 	for index, c in { { -19, 9, 33, 4, ICE_LOW }, { -11, 9, 35.4, 6, ICE }, { -2.6, 9, 36, 7.4, ICE_TOP }, { 6, 9, 35.6, 6.4, ICE }, { 14, 8, 34.6, 5, ICE_TOP }, { 20.6, 6.4, 32, 3.6, ICE_LOW }, { -7, 4, 24, 9.4, ICE_TOP }, { 2, 3.6, 17, 10, ICE }, { 10, 4, 22, 8.6, ICE_LOW }, { -15, 3.6, 18, 7.4, ICE_TOP } } :: { { any } } do
 		big(fall, c[2], c[3], c[4], c[1], -0.2, -c[4] / 2 - 0.5 - index * 0.06, c[5])
 	end

@@ -313,8 +313,8 @@ local function getKnots(): { Knot }
 	through({ Vector3.new(1020, 109, 104), Vector3.new(990, 100, 124), Vector3.new(952, 76, 122), Vector3.new(916, 53, 117), Vector3.new(890, 46.5, 116) })
 	addLoop(knots, X0 + 845, 46, 28, 116, 103, -1)
 	through({
-		Vector3.new(806, 47, 103), Vector3.new(765, 58, 104), Vector3.new(722, 74, 116), Vector3.new(680, 86, 140), Vector3.new(635, 94, 154), Vector3.new(595, 82, 146), Vector3.new(560, 58, 112), Vector3.new(528, 45, 90),
-		Vector3.new(496, 52, 86), Vector3.new(464, 44, 85), Vector3.new(432, 52, 86), Vector3.new(400, 44, 88), Vector3.new(364, 58, 98), Vector3.new(322, 84, 120), Vector3.new(284, 102, 130), Vector3.new(244, 109, 114),
+		Vector3.new(806, 47, 103), Vector3.new(765, 58, 104), Vector3.new(722, 74, 116), Vector3.new(680, 86, 140), Vector3.new(635, 94, 154), Vector3.new(595, 82, 146), Vector3.new(560, 62, 110), Vector3.new(528, 47, 85),
+		Vector3.new(496, 52, 86), Vector3.new(464, 44, 85), Vector3.new(432, 52, 86), Vector3.new(400, 44, 84), Vector3.new(364, 58, 98), Vector3.new(322, 84, 120), Vector3.new(284, 102, 130), Vector3.new(244, 109, 114),
 	})
 	return knots
 end
@@ -1110,7 +1110,7 @@ local function buildLandmarks(zone: Instance, chunkAt: Chunks)
 	end
 	iceCream(at(158, 104), 0.9, 1)
 	iceCream(at(204, 100), 0.6, 4)
-	castle(at(462, 112, "Castle"))
+	castle(at(462, 114, "Castle"))
 	rainbow(persistent(zone, "CastleRainbow"), CFrame.new(X0 + 462, 60, 166), 66, 5.4, 6, 6, 8, 0.12)
 	macarons(at(590, 108), 5, 24, 1)
 	macarons(at(622, 104), 3, 20, 4)

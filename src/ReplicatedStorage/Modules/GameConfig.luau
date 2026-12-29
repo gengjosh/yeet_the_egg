@@ -154,7 +154,7 @@ GameConfig.Biomes = {
 		Name = "Cosmic", Start = 14000, End = 20000,
 		EggAsset = "EggGlitchVoid",
 		Floor = rgb(64, 46, 134), Side = rgb(40, 28, 92), Glow = rgb(170, 110, 255),
-		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(232, 218, 255), Egg = rgb(206, 186, 255),
+		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(232, 218, 255), Egg = rgb(255, 226, 140),
 		Loot = { Legendary = 80, Mythic = 19.5, Secret = 0.5 },
 	},
 } :: { any }

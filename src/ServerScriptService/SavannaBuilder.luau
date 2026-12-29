@@ -1250,7 +1250,7 @@ local function buildAnimals(zone: Instance, chunkAt: Chunks)
 	-- Behind the watering hole, on the bone field, and on the termites' ledge
 	elephant(land(chunkAt(776), LEFT, 776, 117), 1.25, 22, 9, 40, 0)
 	elephant(land(chunkAt(776), LEFT, 776, 117), 0.75, 22, 9, 40, 0.86)
-	elephant(land(herd, LEFT, 838, 90), 1.05, 24, 5, 44, 0.3)
+	elephant(land(herd, LEFT, 844, 90), 1.05, 18, 5, 44, 0.3)
 	elephant(land(herd, RIGHT, 1138, 90), 1.15, 25, 5, 46, 0.6)
 	elephant(land(herd, RIGHT, 1138, 90), 0.7, 25, 5, 46, 0.46)
 	for index, spot in {

@@ -830,7 +830,7 @@ local function buildSky(zone: Instance, rng: Random)
 	-- Satellites on their rounds, low enough to see
 	for index = 0, 4 do
 		local side = if index % 2 == 0 then -1 else 1
-		local s: Site = { Parent = sky, At = CFrame.new(X0 + 230 + index * 255, 150 + index % 3 * 14, side * 190) }
+		local s: Site = { Parent = sky, At = CFrame.new(X0 + 230 + index * 255, 178 + index % 3 * 14, side * 190) }
 		group(s, CFrame.identity, {
 			block(s, 8, 8, 12, 46, -4, 0, GOLD[2]), block(s, 18, 1.2, 8, 33, -0.6, 0, COBALT[2]), block(s, 18, 1.2, 8, 59, -0.6, 0, COBALT[2]),
 			drum(s, 9, 2, 46, 4.4, 0, HULL[3]), glow(s, 2.4, 2.4, 2.4, 46, -6.4, 0, PINK),

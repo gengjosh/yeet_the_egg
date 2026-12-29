@@ -5,6 +5,7 @@
 -- plays it. See docs/AGENTS.md.
 local Debris = game:GetService("Debris")
 local GuiService = game:GetService("GuiService")
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -644,7 +645,8 @@ local function runFlight(info: any, stage: Folder)
 			local rush = math.max(fast, math.min(power * 0.6, 1) * (1 - math.min(elapsed / Launch.KickTime, 1)))
 			Audio.wind(Launch.WindIdle + (1 - Launch.WindIdle) * rush)
 			local eye = position + Vector3.new(-Launch.CameraBack - rush * Launch.CameraBackFast, Launch.CameraUp + rush * 3, Launch.CameraSide * side)
-			eye = keepClear(Vector3.new(eye.X, math.max(eye.Y, 6), eye.Z))
+			-- Never behind the launch pad: the training pad's dumbbell stands there.
+			eye = keepClear(Vector3.new(math.max(eye.X, -26), math.max(eye.Y, 6), eye.Z))
 			local wide = if VFX.calm() then Launch.CalmFov else Launch.FlightFov + (Launch.FastFov - Launch.FlightFov) * rush
 			fov += (wide - fov) * ease(dt, 9)
 			-- A clean cut from the slow-motion shot: turning round this fast is dizzying.
@@ -987,6 +989,25 @@ end
 
 function Flight.start(givenUi: any)
 	ui, reveal = givenUi, givenUi.reveal
+	-- The first time an egg takes on another biome's shape, Roblox prepares that
+	-- mesh for a quarter of a second. Do it now, not at the biome's border. It
+	-- only counts for an egg in the world, so this one hides under the map.
+	task.spawn(function()
+		local egg = PetFactory.createEgg(GameConfig.Biomes[1].Egg, 1)
+		egg.Position = Vector3.new(0, -80, 0)
+		egg.Parent = effects
+		-- A mesh that has not arrived yet does not count, so fetch them first.
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local eggs = assets and assets:FindFirstChild("Eggs")
+		if eggs then
+			ContentProvider:PreloadAsync({ eggs })
+		end
+		for index = 2, #GameConfig.Biomes do
+			PetFactory.setEggBiome(egg, index)
+			task.wait()
+		end
+		egg:Destroy()
+	end)
 end
 
 return Flight

@@ -1139,7 +1139,7 @@ end
 local function buildAnimals(chunkAt: Chunks)
 	local fur, furLow = rgb(196, 122, 64), rgb(150, 86, 48)
 	-- Deer along the edges, looking down the lane
-	for index, spot in { { 222, 100, SHELF_Y, LEFT }, { 328, 90, SHELF_Y, LEFT }, { 402, 81, SHELF_Y, RIGHT } } do
+	for index, spot in { { 220, 99, SHELF_Y, RIGHT }, { 328, 90, SHELF_Y, LEFT }, { 402, 81, SHELF_Y, RIGHT } } do
 		local at = CFrame.lookAlong(Vector3.new(spot[1], spot[3], spot[4] * (if spot[4] == LEFT then 95.5 else spot[2])), -Vector3.xAxis)
 		local site: Site = { Parent = chunkAt(spot[1]), At = at }
 		local parts: { BasePart } = {
@@ -1152,7 +1152,7 @@ local function buildAnimals(chunkAt: Chunks)
 			table.insert(parts, block(site, 0.8, 4.6, 0.9, way * 1.6, 14, -4.8, CREAM_LOW, CFrame.Angles(0, 0, -way * 0.35)))
 			table.insert(parts, block(site, 2.6, 0.8, 0.9, way * 3, 16, -4.8, CREAM_LOW, CFrame.Angles(0, 0, way * 0.5)))
 		end
-		group(site.Parent, at, parts, "Hop", { Run = 15, Hops = 3, Height = 3.4, Period = 9, Seed = index * 0.31 })
+		group(site.Parent, at, parts, "Hop", { Run = 12, Hops = 3, Height = 3.4, Period = 9, Seed = index * 0.31 })
 	end
 	-- Squirrels at the foot of the walls
 	for index, spot in { { 262, RIGHT, 67, LANE_Y }, { 426, RIGHT, 67, LANE_Y }, { 330, LEFT, 69, 4.8 }, { 200, RIGHT, 67, LANE_Y } } do

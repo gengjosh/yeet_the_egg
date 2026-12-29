@@ -72,6 +72,10 @@ return function(ui: any, screen: ScreenGui, _flashGui: ScreenGui)
 	-- One already showing moves down too, but never jumps back up.
 	local HOME, LOW = UDim2.fromScale(0.5, 0.34), UDim2.new(0.5, 0, 1, -130)
 	local lowered = false
+	-- Lower on phones, where the distance and biome name take up more height.
+	function ui.placeCallout(phone: boolean)
+		HOME = UDim2.fromScale(0.5, if phone then 0.5 else 0.34)
+	end
 	function ui.lowerCallouts(low: boolean)
 		lowered = low
 		if low then

@@ -123,12 +123,18 @@ local function buildMarkers(zone: Instance, biome: any, index: number)
 		local x = meters / scale
 		if meters < biome.End then
 			deco(zone, "MarkerLine", Vector3.new(1, 0.2, half * 2), CFrame.new(x, -5.02, 0), line).Transparency = 0.4
-			-- Beside the outer lane, never in front of an egg, and narrow enough
-			-- to stay out of the wall behind it.
-			billboard(zone, Vector3.new(x, 8, -half + 5.5), UDim2.fromScale(14, 4.2), GameConfig.commas(meters) .. "m", WHITE, 350)
+			-- Between the outer lane and the things along the wall: low enough to
+			-- stay under a flying egg, far enough out that nothing hides it.
+			local label = billboard(zone, Vector3.new(x, 1.5, -half + 12.5), UDim2.fromScale(12, 3.6), GameConfig.commas(meters) .. "m", WHITE, 350);
+			(label.Parent :: BillboardGui).StudsOffset = Vector3.new(0, 0, 8) -- toward the camera, clear of the props
 		end
 	end
 end
+
+-- Where the biome names hang, and from how far away they show. Some biomes end
+-- with a bridge over the lane, which would cut through the next name.
+local NAME_Y = { [3] = 180 }
+local NAME_RANGE = { [2] = 128, [6] = 212 }
 
 local function buildRunway(map: Folder)
 	local scale, half = GameConfig.MetersPerStud, Biomes.LaneHalfWidth
@@ -143,7 +149,7 @@ local function buildRunway(map: Folder)
 		local x0, x1 = biome.Start / scale, biome.End / scale
 		local zone = persistentModel("Signs")
 		if index > 1 then
-			billboard(zone, Vector3.new(x0, 122, 0), UDim2.fromScale(120, 22), string.upper(biome.Name), biome.Glow, 1400)
+			billboard(zone, Vector3.new(x0, NAME_Y[index] or 122, 0), UDim2.fromScale(120, 22), string.upper(biome.Name), biome.Glow, NAME_RANGE[index] or 1400)
 		end
 		buildMarkers(zone, biome, index)
 		buildAir(zone, index, x0, x1)
@@ -156,7 +162,8 @@ local function buildRunway(map: Folder)
 	local style = Biomes.getStyle(#GameConfig.Biomes)
 	local finish = persistentModel("Finish")
 	for step = 0, 2 do
-		for index = -3, 2 do
+		-- Wider than the lane, so no gap shows beside it.
+		for index = -5, 4 do
 			local size = Vector3.new(12, 16 + step * 14, half / 3)
 			part(finish, "EndWall", size, Vector3.new(endX + 6 + step * 12, size.Y / 2 - 5, (index + 0.5) * half / 3), if (index + step) % 2 == 0 then style.WallA else style.WallB, nil, { MaterialVariant = Biomes.StudVariant })
 		end
@@ -166,6 +173,11 @@ local function buildRunway(map: Folder)
 end
 
 local function setupLighting()
+	-- Roblox's photo of the moon would hang over the Cosmic biome's own planets.
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	-- Tiny, not 0: a size of exactly 0 may upset the renderer.
+	sky.MoonAngularSize = 0.05
+	sky.Parent = Lighting
 	Lighting.ClockTime = 13.6
 	Lighting.GeographicLatitude = 28
 	Lighting.Brightness = 2.3

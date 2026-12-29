@@ -57,6 +57,7 @@ function UIBuilder.build(): any
 			scale = math.max(scale, math.min(scale * 1.2, size.X / 1060)) -- fingers need bigger buttons
 		end
 		ui.fitReveal(scale / plain)
+		ui.placeCallout(phone)
 		uiScale.Scale = scale
 		Kit.setStrokeScale(scale)
 		-- Any touch screen has a thumbstick, tablets too.

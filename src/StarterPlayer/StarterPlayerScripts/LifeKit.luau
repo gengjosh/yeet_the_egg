@@ -21,6 +21,10 @@ export type Mover = {
 export type Pose = (mover: Mover, now: number, calm: number) -> CFrame
 
 local PICK_EVERY = 20 -- frames between looking which movers are close enough
+local FAR = 280 -- studs along the lane; beyond it a part moves every other frame
+
+-- Parts moved together, in the same order. Reused every frame.
+type Batch = { Movers: { Mover }, Parts: { BasePart }, Goals: { CFrame } }
 
 -- Moves every part tagged `tag` while the camera is between minX and maxX. A
 -- part further than `reach` from the camera along the lane rests, unless its
@@ -29,10 +33,8 @@ function LifeKit.run(tag: string, minX: number, maxX: number, reach: number, pos
 	local movers: { [BasePart]: Mover } = {}
 	-- A part that leaves and comes back must not start from mid-swing.
 	local rest: { [Instance]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
-	-- The ones being moved now, in the same order. Reused every frame.
-	local active: { Mover } = {}
-	local parts: { BasePart } = {}
-	local goals: { CFrame } = {}
+	local near: Batch = { Movers = {}, Parts = {}, Goals = {} }
+	local far: Batch = { Movers = {}, Parts = {}, Goals = {} }
 	local stale = true
 
 	local function add(item: Instance)
@@ -55,6 +57,15 @@ function LifeKit.run(tag: string, minX: number, maxX: number, reach: number, pos
 	end
 
 	local frame, calm = 0, 1
+	local function moveAll(batch: Batch)
+		if #batch.Parts > 0 then
+			local now = workspace:GetServerTimeNow()
+			for index, mover in batch.Movers do
+				batch.Goals[index] = pose(mover, now, calm)
+			end
+			workspace:BulkMoveTo(batch.Parts, batch.Goals, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+	end
 	RunService.RenderStepped:Connect(function()
 		local camera = workspace.CurrentCamera
 		if not camera then
@@ -68,23 +79,23 @@ function LifeKit.run(tag: string, minX: number, maxX: number, reach: number, pos
 		if stale or frame % PICK_EVERY == 0 then
 			stale = false
 			calm = if VFX.calm() then 0.3 else 1
-			table.clear(active)
-			table.clear(parts)
-			table.clear(goals)
+			for _, batch in { near, far } do
+				table.clear(batch.Movers)
+				table.clear(batch.Parts)
+				table.clear(batch.Goals)
+			end
 			for part, mover in movers do
 				if mover.Data.Always or math.abs(mover.Base.X - x) < reach then
-					table.insert(active, mover)
-					table.insert(parts, part)
-					table.insert(goals, mover.Base)
+					local batch = if math.abs(part.Position.X - x) < FAR then near else far
+					table.insert(batch.Movers, mover)
+					table.insert(batch.Parts, part)
+					table.insert(batch.Goals, mover.Base)
 				end
 			end
 		end
-		if #parts > 0 then
-			local now = workspace:GetServerTimeNow()
-			for index, mover in active do
-				goals[index] = pose(mover, now, calm)
-			end
-			workspace:BulkMoveTo(parts, goals, Enum.BulkMoveMode.FireCFrameChanged)
+		moveAll(near)
+		if frame % 2 == 0 then
+			moveAll(far)
 		end
 	end)
 end
