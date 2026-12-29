@@ -35,8 +35,9 @@ def scripts(folder):
     return "".join(script(p) for p in sorted((SRC / folder).glob("*.luau")))
 
 
-EVENTS = ["ChargeStart", "ChargeRelease", "Launch", "Explode", "Hatch", "Announce", "Rep", "Notify"]
-remotes = "".join(item("RemoteEvent", n) for n in EVENTS) + item("RemoteFunction", "Purchase") + item("RemoteFunction", "Dev")
+EVENTS = ["ChargeStart", "ChargeRelease", "Launch", "Explode", "RevealDone", "Announce", "Rep", "Notify", "Pets", "SetSetting"]
+FUNCTIONS = ["Purchase", "Dev", "Creature"]
+remotes = "".join(item("RemoteEvent", n) for n in EVENTS) + "".join(item("RemoteFunction", n) for n in FUNCTIONS)
 
 # Without these, Studio treats the file as a very old place and falls back to
 # legacy lighting and chat.

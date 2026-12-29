@@ -11,28 +11,25 @@ local ServerStorage = game:GetService("ServerStorage")
 local TextChatService = game:GetService("TextChatService")
 
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
-local PetFactory = require(ReplicatedStorage.Modules.PetFactory)
 local DataManager = require(ServerScriptService.DataManager)
 local DevService = require(ServerScriptService.DevService)
+local CreatureService = require(ServerScriptService.CreatureService)
 local MapBuilder = require(ServerScriptService.MapBuilder)
+local PenBuilder = require(ServerScriptService.PenBuilder)
+local StationBuilder = require(ServerScriptService.StationBuilder)
 
 local Remotes = ReplicatedStorage.Remotes
 local Hub = GameConfig.Hub
 local Launch = GameConfig.Launch
 
 local map = MapBuilder.ensure()
-local petFolder = Instance.new("Folder")
-petFolder.Name = "Pets"
-petFolder.Parent = workspace
-
 local rng = Random.new()
 
 type Session = {
 	Pen: number?,
 	Busy: boolean,
 	ChargeStart: number?,
-	Carrying: string?, -- Uid of the carried pet
-	InFlight: any?, -- { Uid, Distance } of an egg that has not been revealed yet
+	InFlight: any?, -- the egg that has not been revealed yet; see the Launch section
 	PlacedAt: number,
 	Models: { [string]: Model },
 	Markers: { [string]: Model }, -- on the slots of giants, which stand behind the pen
@@ -40,7 +37,7 @@ type Session = {
 	NextRep: number,
 	-- Dev panel only. Never saved.
 	InfiniteMoney: boolean,
-	Slingshot: number,
+	DevSlingshot: string?, -- used instead of the equipped one
 	ForceLuck: number?, -- both apply to the next launch, then clear
 	ForceTier: string?,
 }
@@ -71,6 +68,12 @@ local function getIncome(data: any): number
 	return total
 end
 
+-- The slingshot in use: the equipped one, unless the dev panel picked another.
+local function getSlingshot(player: Player): any
+	local data, session = DataManager.get(player), sessions[player]
+	return (GameConfig.getSlingshot(session and session.DevSlingshot or data.Slingshot))
+end
+
 local function publish(player: Player)
 	local data = DataManager.get(player)
 	if not data then
@@ -87,6 +90,20 @@ local function publish(player: Player)
 	player:SetAttribute("Trail", data.Trail)
 	player:SetAttribute("OwnedTrails", table.concat(data.OwnedTrails, ","))
 	player:SetAttribute("BestDistance", data.BestDistance)
+	player:SetAttribute("OwnedSlingshots", table.concat(data.OwnedSlingshots, ","))
+	player:SetAttribute("FastReveal", data.Settings.FastReveal == true)
+	local slingshot = getSlingshot(player)
+	local session = sessions[player]
+	if session and session.Pen then
+		local pen = session.Pen :: number
+		PenBuilder.setIncome(pen, getIncome(data))
+		PenBuilder.setUpgrade(pen, strength, strength + GameConfig.StrengthPerLevel, GameConfig.getStrengthCost(data.StrengthBought))
+		if player:GetAttribute("Slingshot") ~= slingshot.Id or player:GetAttribute("SlingshotLane") ~= pen then
+			StationBuilder.setSlingshot(pen, slingshot.Id)
+			player:SetAttribute("SlingshotLane", pen)
+		end
+	end
+	player:SetAttribute("Slingshot", slingshot.Id)
 
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -96,345 +113,17 @@ local function publish(player: Player)
 	end
 end
 
--- Prompts are triggered by the client, so check the distance here too.
-local function isNear(player: Player, target: BasePart?): boolean
-	local root = getRoot(player)
-	return root ~= nil and target ~= nil and (root.Position - target.Position).Magnitude <= 22
-end
-
 local function getPenModel(index: number): Model
 	return map.Pens:FindFirstChild("Pen" .. index) :: Model
 end
 
--- PETS IN THE WORLD ----------------------------------------------------------
-local function getPending(data: any, uid: string): (any, number?)
-	for index, pet in data.Pending do
-		if pet.Uid == uid then
-			return pet, index
-		end
-	end
-	return nil, nil
-end
-
-local function destroyModel(session: Session, uid: string)
-	local model = session.Models[uid]
-	if model then
-		model:Destroy()
-		session.Models[uid] = nil
-	end
-	local marker = session.Markers[uid]
-	if marker then
-		marker:Destroy()
-		session.Markers[uid] = nil
-	end
-end
-
-local pickUpPet: (Player, string) -> ()
-local sellPending: (Player, string) -> ()
-
-local function spawnPending(player: Player, pet: any, order: number)
-	local session = sessions[player]
-	if not session or not session.Pen then
-		return
-	end
-	destroyModel(session, pet.Uid)
-	local model = PetFactory.createPet(pet, "Small")
-	local z = GameConfig.getLaneZ(session.Pen :: number) + (order - 2) * 7
-	PetFactory.placeOnGround(model, CFrame.new(Hub.HatchDropX, GameConfig.getGroundY(Hub.HatchDropX), z) * CFrame.Angles(0, math.rad(90), 0))
-	PetFactory.addLabel(model, pet, false)
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Pick up"
-	prompt.ObjectText = pet.Name
-	prompt.HoldDuration = 0.15
-	prompt.MaxActivationDistance = 11
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("OwnerUserId", player.UserId)
-	prompt:SetAttribute("Kind", "PickUp")
-	prompt.Parent = model.PrimaryPart
-	CollectionService:AddTag(prompt, "OwnerPrompt")
-	prompt.Triggered:Connect(function(who)
-		if who == player and isNear(who, model.PrimaryPart) then
-			pickUpPet(player, pet.Uid)
-		end
-	end)
-
-	-- Unwanted pets can be sold on the spot, so a full pen never blocks launching.
-	local sell = Instance.new("ProximityPrompt")
-	sell.ActionText = "Sell for $" .. GameConfig.format(GameConfig.getSellValue(pet))
-	sell.ObjectText = pet.Name
-	sell.KeyboardKeyCode = Enum.KeyCode.Q
-	sell.GamepadKeyCode = Enum.KeyCode.ButtonY
-	sell.HoldDuration = 1.2
-	sell.MaxActivationDistance = 11
-	sell.RequiresLineOfSight = false
-	sell.UIOffset = Vector2.new(0, 84) -- sits under "Pick up"
-	sell:SetAttribute("OwnerUserId", player.UserId)
-	sell:SetAttribute("Kind", "SellPending")
-	sell.Parent = model.PrimaryPart
-	CollectionService:AddTag(sell, "OwnerPrompt")
-	sell.Triggered:Connect(function(who)
-		if who == player and isNear(who, model.PrimaryPart) then
-			sellPending(player, pet.Uid)
-		end
-	end)
-	model.Parent = petFolder
-	session.Models[pet.Uid] = model
-end
-
-local function refreshPending(player: Player)
-	local data, session = DataManager.get(player), sessions[player]
-	if not data or not session then
-		return
-	end
-	for order, pet in data.Pending do
-		local flight = session.InFlight
-		if pet.Uid ~= session.Carrying and not (flight and flight.Uid == pet.Uid) then
-			spawnPending(player, pet, order)
-		end
-	end
-end
-
-function pickUpPet(player: Player, uid: string)
-	local data, session, root = DataManager.get(player), sessions[player], getRoot(player)
-	if not data or not session or not root then
-		return
-	end
-	if session.Carrying then
-		notify(player, "Your hands are full!")
-		return
-	end
-	local pet = getPending(data, uid)
-	if not pet then
-		return
-	end
-	destroyModel(session, uid)
-	local model = PetFactory.createPet(pet, "Small")
-	PetFactory.addLabel(model, pet, false)
-	local primary = model.PrimaryPart :: BasePart
-	PetFactory.placeOnGround(model, root.CFrame * CFrame.new(0, 3.2, 0))
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
-	weld.Part1 = primary
-	weld.Parent = primary
-	primary.Anchored = false
-	model.Parent = petFolder
-	session.Models[uid] = model
-	session.Carrying = uid
-	player:SetAttribute("Carrying", true)
-	notify(player, "Carry it to an open slot in your pen!", true)
-end
-
-function sellPending(player: Player, uid: string)
-	local data, session = DataManager.get(player), sessions[player]
-	if not data or not session then
-		return
-	end
-	local flight = session.InFlight
-	if session.Carrying == uid or (flight and flight.Uid == uid) then
-		return
-	end
-	local pet, index = getPending(data, uid)
-	if not pet then
-		return
-	end
-	table.remove(data.Pending, index)
-	local value = GameConfig.getSellValue(pet)
-	data.Cash += value
-	destroyModel(session, uid)
-	refreshPending(player) -- the others shuffle up, leaving room for the next one
-	publish(player)
-	notify(player, `Sold {pet.Name} for ${GameConfig.format(value)}`, true)
-end
-
-local function dropCarried(player: Player)
-	local session = sessions[player]
-	if session and session.Carrying then
-		destroyModel(session, session.Carrying)
-		session.Carrying = nil
-		player:SetAttribute("Carrying", false)
-		refreshPending(player)
-	end
-end
-
-local FACE_RUNWAY = CFrame.Angles(0, math.rad(-90), 0)
-
--- Lines the giants up behind the pen, smallest in front, facing the runway.
-local function layoutGiants(player: Player)
-	local data, session = DataManager.get(player), sessions[player]
-	if not data or not session or not session.Pen then
-		return
-	end
-	local penIndex = session.Pen :: number
-	local row: { any } = {}
-	for slotIndex, pet in data.Slots do
-		if pet and GameConfig.isGiant(pet) and session.Models[pet.Uid] then
-			local _, depth, height, front = PetFactory.getFootprint(pet)
-			table.insert(row, { Model = session.Models[pet.Uid], Slot = slotIndex, Depth = depth, Height = height, Front = front, Start = 0 })
-		end
-	end
-	if #row == 0 then
-		return
-	end
-	table.sort(row, function(a, b)
-		if a.Height ~= b.Height then
-			return a.Height < b.Height
-		end
-		return a.Slot < b.Slot
-	end)
-	local length = 0
-	for _, giant in row do
-		giant.Start = length -- how far back its front edge is
-		length += giant.Depth + Hub.GiantGap
-	end
-	local rowX = Hub.GiantRowX - (if penIndex % 2 == 0 then Hub.GiantStagger else 0)
-	local last = row[#row]
-	-- A row too long for the lawn is squeezed; giants may overlap a little.
-	local room = math.max(rowX - Hub.GiantLawnEndX - last.Depth, 0)
-	local squeeze = if last.Start > room then room / last.Start else 1
-	for _, giant in row do
-		local x = rowX - giant.Start * squeeze - giant.Front
-		PetFactory.placeOnGround(giant.Model, CFrame.new(x, 1, GameConfig.getLaneZ(penIndex)) * FACE_RUNWAY)
-		if not giant.Model.Parent then
-			giant.Model.Parent = petFolder
-		end
-	end
-end
-
--- Shows which slot belongs to which giant.
-local function createMarker(pet: any, top: Vector3): Model
-	local color = GameConfig.Tiers[pet.Tier].Color
-	local marker = Instance.new("Model")
-	marker.Name = "GiantMarker"
-	local function add(name: string, size: Vector3, at: CFrame, material: Enum.Material): Part
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.CFrame = at
-		part.Color = color
-		part.Material = material
-		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
-		part.Parent = marker
-		return part
-	end
-	local upright = CFrame.Angles(0, 0, math.rad(90))
-	add("Base", Vector3.new(0.4, 4, 4), CFrame.new(top + Vector3.new(0, 0.2, 0)) * upright, Enum.Material.SmoothPlastic).Shape = Enum.PartType.Cylinder
-	add("Stand", Vector3.new(0.8, 2, 2), CFrame.new(top + Vector3.new(0, 0.8, 0)) * upright, Enum.Material.SmoothPlastic).Shape = Enum.PartType.Cylinder
-	local egg = add("Egg", Vector3.new(1.5, 2, 1.5), CFrame.new(top + Vector3.new(0, 2.3, 0)), Enum.Material.Neon)
-	if pet.Mutation ~= "Normal" then
-		egg.Color = GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Color
-	end
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = egg
-	return marker
-end
-
--- `isNew` plays the landing on every client. Call layoutGiants afterwards: it
--- is what puts a giant into the world.
-local function showSlot(player: Player, slotIndex: number, isNew: boolean?)
-	local data, session = DataManager.get(player), sessions[player]
-	if not session or not session.Pen then
-		return
-	end
-	local slot = getPenModel(session.Pen :: number):FindFirstChild("Slot" .. slotIndex) :: BasePart
-	local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
-	local pet = data and data.Slots[slotIndex]
-	if pet then
-		destroyModel(session, pet.Uid)
-		local top = slot.Position + Vector3.new(0, slot.Size.Y / 2, 0)
-		local model = PetFactory.createPet(pet)
-		PetFactory.addLabel(model, pet, true)
-		if isNew then
-			model:SetAttribute("PlacedAt", workspace:GetServerTimeNow())
-		end
-		if GameConfig.isGiant(pet) then
-			local marker = createMarker(pet, top)
-			marker.Parent = petFolder
-			session.Markers[pet.Uid] = marker
-		else
-			PetFactory.placeOnGround(model, CFrame.new(top) * FACE_RUNWAY)
-			model.Parent = petFolder
-		end
-		session.Models[pet.Uid] = model
-		prompt.ActionText = "Sell for $" .. GameConfig.format(GameConfig.getSellValue(pet))
-		prompt.ObjectText = pet.Name
-		prompt.HoldDuration = 1.2
-	else
-		prompt.ActionText = "Place pet"
-		prompt.ObjectText = "Slot " .. slotIndex
-		prompt.HoldDuration = 0.15
-	end
-	prompt:SetAttribute("Kind", if pet then "Sell" else "Place")
-end
-
-local function fillSlot(player: Player, data: any, session: Session, slotIndex: number, pet: any)
-	data.Slots[slotIndex] = pet
-	session.PlacedAt = os.clock()
-	showSlot(player, slotIndex, true)
-	layoutGiants(player)
-	publish(player)
-	notify(player, `{pet.Name} is earning ${GameConfig.format(GameConfig.getPetIncome(pet))}/sec!`, true)
-end
-
-local function useSlot(player: Player, penIndex: number, slotIndex: number)
-	local data, session = DataManager.get(player), sessions[player]
-	if not data or not session or session.Pen ~= penIndex then
-		return
-	end
-	if not isNear(player, getPenModel(penIndex):FindFirstChild("Slot" .. slotIndex) :: BasePart?) then
-		return
-	end
-	local placed = data.Slots[slotIndex]
-	if placed then
-		-- A laggy double tap on "Place" must not sell the pet just placed.
-		-- Real sells need a 1.2 second hold, so they always arrive later.
-		if os.clock() - session.PlacedAt < 1 then
-			return
-		end
-		data.Slots[slotIndex] = false
-		local value = GameConfig.getSellValue(placed)
-		data.Cash += value
-		destroyModel(session, placed.Uid)
-		showSlot(player, slotIndex)
-		layoutGiants(player)
-		publish(player)
-		notify(player, `Sold {placed.Name} for ${GameConfig.format(value)}`, true)
-	elseif session.Carrying then
-		local pet, index = getPending(data, session.Carrying :: string)
-		if not pet then
-			return
-		end
-		table.remove(data.Pending, index)
-		destroyModel(session, pet.Uid)
-		session.Carrying = nil
-		player:SetAttribute("Carrying", false)
-		fillSlot(player, data, session, slotIndex, pet)
-	end
-end
-
 -- PENS -----------------------------------------------------------------------
 local function setPenOwner(index: number, player: Player?)
-	local pen = getPenModel(index)
-	local label = pen:FindFirstChild("OwnerLabel", true) :: TextLabel
-	label.Text = if player then player.DisplayName .. "'s Pen" else "Empty Pen"
-	for slotIndex = 1, Hub.SlotsPerPen do
-		local slot = pen:FindFirstChild("Slot" .. slotIndex) :: BasePart
-		local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
-		prompt:SetAttribute("OwnerUserId", if player then player.UserId else 0)
-		prompt:SetAttribute("Kind", "Place")
-	end
-end
-
-for index = 1, GameConfig.MaxPlayers do
-	setPenOwner(index, nil)
-	for slotIndex = 1, Hub.SlotsPerPen do
-		local slot = getPenModel(index):FindFirstChild("Slot" .. slotIndex) :: BasePart
-		local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
-		prompt.Triggered:Connect(function(who)
-			useSlot(who, index, slotIndex)
-		end)
-	end
+	PenBuilder.setOwner(index, player)
+	PenBuilder.setIncome(index, 0)
+	StationBuilder.setOwner(index, player)
+	StationBuilder.setSlingshot(index, GameConfig.Slingshots[1].Id)
+	CreatureService.setPenOwner(index, player)
 end
 
 -- 3-LAYER RNG ----------------------------------------------------------------
@@ -462,13 +151,15 @@ local function getForcedTier(name: string, biomeIndex: number, luck: number): an
 	return nil
 end
 
-local function rollPet(biomeIndex: number, luck: number, forcedTier: string?): any
+-- Returns the pet and the stages its egg shows on the way (see GameConfig).
+local function rollPet(biomeIndex: number, luck: number, forcedTier: string?): (any, { any })
 	local tier = (if forcedTier then getForcedTier(forcedTier, biomeIndex, luck) else nil)
 		or roll(GameConfig.getTierOdds(biomeIndex, luck))
 	local mutation = roll(GameConfig.getLayerOdds(GameConfig.Mutations, luck))
-	local size = roll(GameConfig.getLayerOdds(GameConfig.Sizes, luck))
+	local sizeOdds = GameConfig.getLayerOdds(GameConfig.Sizes, luck)
+	local size = roll(sizeOdds)
 	local names = GameConfig.Pets[tier.Name]
-	return {
+	local pet = {
 		Uid = HttpService:GenerateGUID(false),
 		Name = names[rng:NextInteger(1, #names)],
 		Tier = tier.Name,
@@ -477,6 +168,22 @@ local function rollPet(biomeIndex: number, luck: number, forcedTier: string?): a
 		-- True odds of this exact pet, with this player's luck, in this biome.
 		OneIn = math.max(1, #names / (tier.Chance * mutation.Chance * size.Chance)),
 	}
+	return pet, GameConfig.getRevealStages(size.Name, { Tier = tier.Chance, Mutation = mutation.Chance, Sizes = sizeOdds })
+end
+
+local function rollDie(): number
+	local total = 0
+	for _, face in GameConfig.LuckDie do
+		total += face.Weight
+	end
+	local pick = rng:NextNumber() * total
+	for _, face in GameConfig.LuckDie do
+		pick -= face.Weight
+		if pick <= 0 then
+			return face.Multiplier
+		end
+	end
+	return 1
 end
 
 -- LAUNCH ---------------------------------------------------------------------
@@ -501,7 +208,7 @@ Remotes.ChargeStart.OnServerEvent:Connect(function(player: Player)
 	if not data or not session or not root or session.Busy then
 		return
 	end
-	if not session.Pen or session.Carrying or #data.Pending >= GameConfig.MaxPending then
+	if not session.Pen or CreatureService.isFull(player) then
 		return -- the client explains why
 	end
 	if not GameConfig.isOnPad(Hub.LaunchPad, root.Position) then
@@ -513,6 +220,9 @@ Remotes.ChargeStart.OnServerEvent:Connect(function(player: Player)
 		return
 	end
 	session.ChargeStart = startedAt
+	if data.Held then
+		CreatureService.stow(player) -- hands free for the egg; it waits in the backpack
+	end
 	-- Forget charges whose release never arrives.
 	task.delay(Launch.ChargeTime + 2, function()
 		if session.ChargeStart == startedAt then
@@ -520,6 +230,21 @@ Remotes.ChargeStart.OnServerEvent:Connect(function(player: Player)
 		end
 	end)
 end)
+
+-- Ends a launch once: the creature lands in its owner's hands.
+local function finishFlight(player: Player, flight: any)
+	local data, session = DataManager.get(player), sessions[player]
+	if not data or not session or session.InFlight ~= flight then
+		return
+	end
+	session.InFlight, session.Busy = nil, false
+	data.BestDistance = math.max(data.BestDistance, flight.Distance)
+	CreatureService.finishReveal(player, flight.Uid)
+	publish(player)
+	if GameConfig.Tiers[flight.Pet.Tier].Rank >= GameConfig.AnnounceRank then
+		Remotes.Announce:FireAllClients(player.DisplayName, flight.Pet)
+	end
+end
 
 Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: unknown)
 	local data, session, root = DataManager.get(player), sessions[player], getRoot(player)
@@ -539,7 +264,7 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	end
 
 	local grade = GameConfig.gradeCharge(charge)
-	local origin = Vector3.new(0, 4, GameConfig.getNearestLaneZ(root.Position.Z)) -- from the nearest slingshot
+	local origin = Vector3.new(0, 4, GameConfig.getLaneZ(session.Pen or 3)) -- from your own slingshot
 	if grade.Exploded then
 		session.Busy = true
 		Remotes.Explode:FireAllClients(player.UserId, root.Position)
@@ -549,7 +274,8 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 		return
 	end
 
-	local maxDistance = GameConfig.getMaxDistance(GameConfig.getStrength(data.Level, data.StrengthBought), data.Rebirths)
+	local slingshot = getSlingshot(player)
+	local maxDistance = GameConfig.getMaxDistance(GameConfig.getStrength(data.Level, data.StrengthBought), data.Rebirths) * slingshot.Power
 	local first = math.clamp(maxDistance * grade.Multiplier * rng:NextNumber(1 - Launch.Spread, 1 + Launch.Spread), Launch.MinThrow, GameConfig.MaxDistance)
 	-- The very first throw is a gift. The best distance records what the player
 	-- would have thrown without it, so real throws can still set a new best.
@@ -564,50 +290,49 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	end
 	local bounced = total > first
 	local score = math.floor(if isFirst then unaided else total)
-	local flightTime = GameConfig.getFlightTime(first)
-	local landTime = flightTime + (if bounced then Launch.BounceTime else 0)
-
-	-- The pet is stored now, so leaving mid-flight can't lose it. Clients learn
-	-- nothing about it until landing.
-	local luck = GameConfig.getRebirthLuck(data.Rebirths) * grade.Luck * (session.ForceLuck or 1)
+	-- Everything is decided here, before the first frame of the animation. The
+	-- creature goes into the save now, so leaving mid-reveal can't lose it.
+	local base = GameConfig.getRebirthLuck(data.Rebirths) * grade.Luck * slingshot.Luck
+	local die = session.ForceLuck or rollDie()
 	local biomeIndex = GameConfig.getBiomeIndex(total)
-	local pet = rollPet(biomeIndex, luck, session.ForceTier)
+	local pet, stages = rollPet(biomeIndex, base * die, session.ForceTier)
 	session.ForceLuck, session.ForceTier = nil, nil
-	table.insert(data.Pending, pet)
-	session.InFlight = { Uid = pet.Uid, Distance = score }
+	table.insert(data.Backpack, pet)
+	local flight = { Uid = pet.Uid, Pet = pet, Distance = score, At = os.clock() }
+	session.InFlight = flight
 	session.Busy = true
 
 	Remotes.Launch:FireAllClients({
-		UserId = player.UserId, Origin = origin, Trail = data.Trail,
-		Grade = grade.Grade, First = first, Total = total, Bounced = bounced,
-		FlightTime = flightTime, Charge = math.min(charge, 1), FirstThrow = isFirst, NewBest = data.BestDistance > 0 and score > data.BestDistance,
+		UserId = player.UserId, Origin = origin, Trail = data.Trail, Slingshot = slingshot.Id,
+		Grade = grade.Grade, First = first, Total = total, Bounced = bounced, FlightTime = GameConfig.getFlightTime(first),
+		Charge = math.min(charge, 1), FirstThrow = isFirst, NewBest = data.BestDistance > 0 and score > data.BestDistance,
+		Biome = biomeIndex, Pet = pet, Stages = stages, Income = GameConfig.getPetIncome(pet),
+		Luck = { Base = base, Die = die, Total = base * die },
 	})
 	streamFlight(player, total, origin.Z)
 
-	task.delay(landTime, function()
-		if sessions[player] ~= session then
-			return
-		end
-		data.BestDistance = math.max(data.BestDistance, score)
-		Remotes.Hatch:FireAllClients(player.UserId, pet, biomeIndex)
+	task.delay(GameConfig.Reveal.MaxSeconds, finishFlight, player, flight)
+end)
 
-		if GameConfig.Tiers[pet.Tier].Rank >= GameConfig.AnnounceRank then
-			task.delay(1.7, function()
-				Remotes.Announce:FireAllClients(player.DisplayName, pet)
-			end)
-		end
-		task.wait(Launch.RevealTime)
-		if sessions[player] == session then
-			session.Busy = false
-			session.InFlight = nil
-			refreshPending(player)
-			publish(player)
-		end
-	end)
+-- The client has shown it all. Skipping ahead only skips the show.
+Remotes.RevealDone.OnServerEvent:Connect(function(player: Player)
+	local session = sessions[player]
+	local flight = session and session.InFlight
+	if flight then
+		task.delay(math.max(GameConfig.Reveal.MinSeconds - (os.clock() - flight.At), 0), finishFlight, player, flight)
+	end
+end)
+
+Remotes.SetSetting.OnServerEvent:Connect(function(player: Player, name: unknown, value: unknown)
+	local data = DataManager.get(player)
+	if data and sessions[player] and name == "FastReveal" and type(value) == "boolean" then
+		data.Settings.FastReveal = value
+		publish(player)
+	end
 end)
 
 -- SHOP -----------------------------------------------------------------------
-Remotes.Purchase.OnServerInvoke = function(player: Player, kind: unknown, id: unknown): (boolean, string)
+local function purchase(player: Player, kind: unknown, id: unknown): (boolean, string)
 	local data, session = DataManager.get(player), sessions[player]
 	if not data or not session then
 		return false, "Still loading..."
@@ -641,6 +366,24 @@ Remotes.Purchase.OnServerInvoke = function(player: Player, kind: unknown, id: un
 		data.Trail = id
 		publish(player)
 		return true, trail.Name .. " equipped!"
+	elseif kind == "Slingshot" and type(id) == "string" then
+		local slingshot = GameConfig.getSlingshot(id)
+		if slingshot.Id ~= id then
+			return false, "Unknown slingshot"
+		end
+		if not table.find(data.OwnedSlingshots, id) then
+			if not free then
+				if data.Cash < slingshot.Cost then
+					return false, "Not enough cash!"
+				end
+				data.Cash -= slingshot.Cost
+			end
+			table.insert(data.OwnedSlingshots, id)
+		end
+		data.Slingshot = id
+		session.DevSlingshot = nil
+		publish(player)
+		return true, slingshot.Name .. " slingshot equipped!"
 	elseif kind == "Rebirth" then
 		local cost = GameConfig.getRebirthCost(data.Rebirths)
 		local needed = GameConfig.getRebirthStrength(data.Rebirths)
@@ -656,6 +399,12 @@ Remotes.Purchase.OnServerInvoke = function(player: Player, kind: unknown, id: un
 		return true, "REBORN! Luck and Distance up forever!"
 	end
 	return false, "Unknown purchase"
+end
+Remotes.Purchase.OnServerInvoke = purchase
+
+PenBuilder.onUpgrade = function(player: Player)
+	local ok, message = purchase(player, "Strength", nil)
+	notify(player, message, ok)
 end
 
 -- TRAINING -------------------------------------------------------------------
@@ -752,7 +501,7 @@ local function trainStep(player: Player, session: Session, now: number)
 	if not data then
 		return
 	end
-	local training = root ~= nil and not session.Carrying and GameConfig.isOnPad(Hub.TrainingPad, (root :: BasePart).Position)
+	local training = root ~= nil and not data.Held and GameConfig.isOnPad(Hub.TrainingPad, (root :: BasePart).Position)
 	if not training then
 		if session.Barbell then
 			setTraining(player, session, nil)
@@ -813,7 +562,7 @@ local function resetCharacter(player: Player)
 	if session then
 		session.ChargeStart = nil
 		setTraining(player, session, nil)
-		dropCarried(player)
+		CreatureService.onCharacterGone(player)
 	end
 end
 
@@ -825,6 +574,8 @@ local function onCharacter(player: Player, character: Model)
 	humanoid.Died:Connect(function()
 		resetCharacter(player)
 	end)
+	character:WaitForChild("HumanoidRootPart", 10)
+	CreatureService.onCharacter(player)
 end
 
 -- Gives the player the first free pen, if there is one.
@@ -836,11 +587,8 @@ local function claimPen(player: Player): boolean
 			session.Pen = index
 			player:SetAttribute("Pen", index)
 			setPenOwner(index, player)
-			for slotIndex = 1, Hub.SlotsPerPen do
-				showSlot(player, slotIndex)
-			end
-			layoutGiants(player)
-			refreshPending(player)
+			CreatureService.showPen(player)
+			CreatureService.onCharacter(player)
 			return true
 		end
 	end
@@ -872,7 +620,7 @@ local function onPlayer(player: Player)
 	if not data then
 		return
 	end
-	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, Carrying = nil, InFlight = nil, PlacedAt = 0, Models = {}, Markers = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, Slingshot = 1, ForceLuck = nil, ForceTier = nil }
+	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, InFlight = nil, PlacedAt = 0, Models = {}, Markers = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, DevSlingshot = nil, ForceLuck = nil, ForceTier = nil }
 	sessions[player] = session
 	player:SetAttribute("Pen", 0)
 	player:SetAttribute("Carrying", false)
@@ -897,14 +645,14 @@ end
 
 local function onLeave(player: Player)
 	local session = sessions[player]
+	if session then
+		CreatureService.clear(player) -- models only: the save still names what was held
+	end
 	sessions[player] = nil
 	if session then
 		local data, flight = DataManager.get(player), session.InFlight
 		if data and flight then
 			data.BestDistance = math.max(data.BestDistance, flight.Distance)
-		end
-		for uid in table.clone(session.Models) do
-			destroyModel(session, uid)
 		end
 		if session.Pen then
 			penOwners[session.Pen :: number] = nil
@@ -923,23 +671,6 @@ local function onLeave(player: Player)
 end
 
 -- DEV PANEL ------------------------------------------------------------------
--- Puts a new pet straight into the first open slot.
-local function spawnPet(player: Player, name: string, tier: string, size: string, mutation: string?): (boolean, string)
-	local data, session = DataManager.get(player), sessions[player]
-	if not data or not session or not session.Pen then
-		return false, "No pen yet"
-	end
-	for slotIndex = 1, Hub.SlotsPerPen do
-		if not data.Slots[slotIndex] then
-			fillSlot(player, data, session, slotIndex, {
-				Uid = HttpService:GenerateGUID(false), Name = name, Tier = tier, Mutation = mutation or "Normal", Size = size, OneIn = 1,
-			})
-			return true, `{size} {name} is in slot {slotIndex}`
-		end
-	end
-	return false, "Your pen is full - sell a creature first"
-end
-
 local function resetPlayer(player: Player): (boolean, string)
 	local data, session = DataManager.get(player), sessions[player]
 	if not data or not session then
@@ -948,19 +679,13 @@ local function resetPlayer(player: Player): (boolean, string)
 		return false, "Wait for your egg to hatch first"
 	end
 	setTraining(player, session, nil)
-	session.ChargeStart, session.Carrying = nil, nil
-	session.InfiniteMoney, session.Slingshot, session.ForceLuck, session.ForceTier = false, 1, nil, nil
-	player:SetAttribute("Carrying", false)
+	session.ChargeStart = nil
+	session.InfiniteMoney, session.DevSlingshot, session.ForceLuck, session.ForceTier = false, nil, nil, nil
 	player:SetAttribute("InfiniteMoney", false)
-	player:SetAttribute("Slingshot", 1)
-	for uid in table.clone(session.Models) do
-		destroyModel(session, uid)
-	end
+	CreatureService.clear(player)
 	DataManager.reset(player)
 	if session.Pen then
-		for slotIndex = 1, Hub.SlotsPerPen do
-			showSlot(player, slotIndex)
-		end
+		CreatureService.showPen(player)
 	end
 	publish(player)
 	return true, "Your data was reset. You're a new player!"
@@ -970,7 +695,7 @@ DevService.start({
 	getSession = function(player: Player): any
 		return sessions[player]
 	end,
-	publish = publish, spawnPet = spawnPet, reset = resetPlayer,
+	publish = publish, spawnPet = CreatureService.spawn, reset = resetPlayer,
 })
 
 -- STUDIO TESTING -------------------------------------------------------------
@@ -1013,10 +738,10 @@ if RunService:IsStudio() then
 			for slotIndex, pet in data.Slots do
 				if pet then
 					data.Slots[slotIndex] = false
-					destroyModel(session, pet.Uid)
-					showSlot(player, slotIndex)
 				end
 			end
+			CreatureService.clear(player)
+			CreatureService.showPen(player)
 			publish(player)
 			return true, "Slots emptied"
 		end
@@ -1030,7 +755,7 @@ if RunService:IsStudio() then
 		elseif not mutation then
 			return false, `No mutation called "{mutationText}"`
 		end
-		return spawnPet(player, name, tier :: string, size, mutation)
+		return CreatureService.spawn(player, name, tier :: string, size, mutation)
 	end
 
 	local hook = Instance.new("BindableFunction")
@@ -1063,6 +788,16 @@ if RunService:IsStudio() then
 		notify(player, result, ok)
 	end)
 	command.Parent = TextChatService
+end
+
+CreatureService.start({
+	getSession = function(player: Player): any
+		return sessions[player]
+	end,
+	getRoot = getRoot, getPenModel = getPenModel, publish = publish, notify = notify,
+})
+for index = 1, GameConfig.MaxPlayers do
+	setPenOwner(index, nil)
 end
 
 Players.PlayerAdded:Connect(onPlayer)

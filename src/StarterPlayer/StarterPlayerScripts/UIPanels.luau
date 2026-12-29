@@ -49,7 +49,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	end
 
 	local panelHeight = HEIGHT
-	local function panel(name: string, title: string, color: Color3): ScrollingFrame
+	local function panel(name: string, title: string, color: Color3, icon: string?): ScrollingFrame
 		local frame = make("Frame", { Name = name, Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, SHIFT, 0.5, 4), Size = UDim2.fromOffset(WIDTH, panelHeight), ZIndex = 40, Active = true }, screen)
 		local body = make("Frame", { Name = "Body", Position = UDim2.fromOffset(OVERHANG, HEADER - 10), Size = UDim2.new(1, -OVERHANG * 2, 1, 10 - HEADER), BackgroundColor3 = BASE, BorderSizePixel = 0, Active = true }, frame)
 		round(body, 10)
@@ -68,7 +68,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		stripes(header, WHITE, 0.16, 8, -45)
 		rim(header, 8)
 		addShine(header, 8, 5)
-		UIIcons.make(name, 112, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(68, 36), ZIndex = 3 }, header)
+		UIIcons.make(icon or name, 112, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(68, 36), ZIndex = 3 }, header)
 		plain(header, 52, { Text = title, Position = UDim2.fromOffset(136, 0), Size = UDim2.new(1, -230, 1, 0), TextXAlignment = LEFT, ZIndex = 3 }, 6)
 		local close = button(header, { Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(62, 62), ZIndex = 4 }, "X", rgb(255, 60, 70))
 		close.Activated:Connect(function()
@@ -94,10 +94,10 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	local shop: ScrollingFrame
 	local shopSection = "Strength"
 	local tabs: { any } = {}
-	local tabColumn = make("Frame", { Name = "PanelTabs", Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, SHIFT + WIDTH / 2 + 74, 0.5, 20), Size = UDim2.fromOffset(132, 470), ZIndex = 41 }, screen)
+	local tabColumn = make("Frame", { Name = "PanelTabs", Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, SHIFT + WIDTH / 2 + 74, 0.5, 20), Size = UDim2.fromOffset(132, 590), ZIndex = 41 }, screen)
 	make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, tabColumn)
 	local function refreshTabs()
-		tabColumn.Visible = ui.OpenPanel ~= nil and ui.OpenPanel ~= "Dev"
+		tabColumn.Visible = ui.OpenPanel == "Shop" or ui.OpenPanel == "Rebirth" or ui.OpenPanel == "Odds" or ui.OpenPanel == "Slingshots"
 		for _, tab in tabs do
 			local active = tab.Panel == ui.OpenPanel and (tab.Section == nil or tab.Section == shopSection)
 			if active ~= tab.Active then
@@ -141,6 +141,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	end
 	addTab(1, "Strength", "Strength", "Shop", "Strength")
 	addTab(2, "Trails", "Trail", "Shop", "Trails")
+	addTab(5, "Slings", "Slingshot", "Slingshots")
 	addTab(3, "Rebirth", "Rebirth", "Rebirth")
 	addTab(4, "Odds", "Odds", "Odds")
 
@@ -289,7 +290,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	end
 	local setNeedCash = needRow(2, "Cash", rgb(255, 170, 30))
 	local setNeedStrength = needRow(3, "Strength", rgb(255, 120, 50))
-	plain(rebirth, 20, { Name = "Note", Text = "Resets Cash and Strength. You keep your pets and trails.", Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 4, TextColor3 = rgb(255, 190, 200) }, 3)
+	plain(rebirth, 20, { Name = "Note", Text = "Resets Cash and Strength. You keep your creatures, trails and slingshots.", Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 4, TextColor3 = rgb(255, 190, 200) }, 3)
 	local rebirthBuy = button(rebirth, { Name = "Buy", Size = UDim2.new(1, 0, 0, 82), LayoutOrder = 5 }, "REBIRTH!", buyColors.Buy)
 	rebirthBuy.Activated:Connect(function() ui.onPurchase("Rebirth") end)
 
@@ -388,7 +389,10 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		oddsCard(11, "Size", "every egg", rgb(150, 130, 255), GameConfig.getLayerOdds(GameConfig.Sizes, luck), function(_, index)
 			return sizeColors[math.min(index, #sizeColors)]
 		end)
-		local tip = plain(odds, 19, { Text = `Your luck: {luck}x.  PERFECT! throws add 1.1x and FRAME PERFECT! adds 1.25x.`, Size = UDim2.new(1, 0, 0, 48), TextWrapped = true, LayoutOrder = 12, TextColor3 = SOFT })
+		oddsCard(12, "Luck die", "every launch", rgb(120, 220, 120), GameConfig.getDieOdds(), function(_, index)
+			return Color3.fromHSV(0.36 - index * 0.055 % 1, 0.7, 1)
+		end)
+		local tip = plain(odds, 19, { Text = `Your luck: {luck}x.  PERFECT! throws add 1.1x and FRAME PERFECT! adds 1.25x. Better slingshots and the luck die multiply it too.`, Size = UDim2.new(1, 0, 0, 48), TextWrapped = true, LayoutOrder = 13, TextColor3 = SOFT })
 		tip.Name = "OddsCard"
 	end
 end

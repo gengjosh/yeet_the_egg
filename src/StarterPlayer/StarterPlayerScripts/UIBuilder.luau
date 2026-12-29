@@ -9,6 +9,9 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local buildLaunch = require(script.Parent:WaitForChild("UILaunch"))
 local buildReveal = require(script.Parent:WaitForChild("UIReveal"))
 local buildPanels = require(script.Parent:WaitForChild("UIPanels"))
+local buildReveals = require(script.Parent:WaitForChild("RevealUI"))
+local buildBackpack = require(script.Parent:WaitForChild("UIBackpack"))
+local buildSlingshots = require(script.Parent:WaitForChild("UISlingshots"))
 local buildHud = require(script.Parent:WaitForChild("UIHud"))
 
 local make, calm = Kit.make, Kit.calm
@@ -40,6 +43,9 @@ function UIBuilder.build(): any
 	buildLaunch(ui, screen)
 	buildReveal(ui, screen, flashGui)
 	buildPanels(ui, screen, flashGui)
+	buildBackpack(ui, screen)
+	buildSlingshots(ui, screen)
+	buildReveals(ui, screen)
 
 	local function fit()
 		local size = (workspace.CurrentCamera :: Camera).ViewportSize

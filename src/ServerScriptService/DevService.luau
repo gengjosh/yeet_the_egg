@@ -54,13 +54,14 @@ function DevService.start(hooks: Hooks)
 		return true, if session.InfiniteMoney then "Infinite money ON: everything is free" else "Infinite money OFF"
 	end
 
+	-- Lent for this visit: it isn't added to the ones the player owns.
 	function actions.Slingshot(player, _, session, tier)
 		if type(tier) ~= "number" or not GameConfig.Slingshots[tier] then
 			return false, "Unknown slingshot"
 		end
-		session.Slingshot = tier
-		player:SetAttribute("Slingshot", tier)
-		return true, `{GameConfig.Slingshots[tier].Name} slingshot set (it has no power until Step 6)`
+		session.DevSlingshot = GameConfig.Slingshots[tier].Id
+		hooks.publish(player)
+		return true, `{GameConfig.Slingshots[tier].Name} slingshot set for this visit`
 	end
 
 	function actions.Spawn(player, _, _, name, size)
@@ -110,7 +111,7 @@ function DevService.start(hooks: Hooks)
 		local ok, message = run(player, data, session, a, b)
 		return ok, message, {
 			Money = DevConfig.MoneyAmounts, Lucks = DevConfig.LuckAmounts,
-			Infinite = session.InfiniteMoney, Slingshot = session.Slingshot,
+			Infinite = session.InfiniteMoney, Slingshot = select(2, GameConfig.getSlingshot(session.DevSlingshot or data.Slingshot)),
 			Luck = session.ForceLuck, Tier = session.ForceTier,
 		}
 	end

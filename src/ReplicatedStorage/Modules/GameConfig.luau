@@ -21,7 +21,10 @@ GameConfig.Hub = {
 	PenDepth = 36,
 	PenWidth = 26,
 	PenSpacing = 28,
-	HatchDropX = -24, -- hatched pets are delivered here, in the owner's lane
+	-- Where the hub keeps things. Builders stay inside their own box (studs).
+	ShopStall = Vector3.new(-54, 1, 92), -- faces -Z; its box is X -70..-36, Z 76..106
+	PenFrontX = -78,
+	ReturnX = -66, -- where you stand after a reveal, in your own lane, facing your pen
 	SlotsPerPen = 8,
 	GiantRowX = -136, -- giants stand in a row behind their pen, from here toward -X
 	GiantGap = 6, -- studs between one giant and the next
@@ -91,7 +94,7 @@ GameConfig.Heights = {
 	Mythic = { Min = 60, Max = 100 },
 	Secret = { Min = 100, Max = 120 },
 } :: { [string]: { Min: number, Max: number } }
-GameConfig.CarryHeight = 5 -- waiting and carried pets are never taller than this
+GameConfig.CarryHeight = 5 -- height of the "Small" form, for icons and previews
 GameConfig.GiantRank = 4 -- Epic and up stand behind the pen instead of on their slot
 
 GameConfig.TierLuckExponent = 0.5
@@ -216,6 +219,75 @@ function GameConfig.getSellValue(pet: any): number
 	return math.floor(GameConfig.getPetIncome(pet) * 30)
 end
 
+-- LUCK DIE AND EGG REVEAL -----------------------------------------------------
+-- Rolled by the server on every launch. It multiplies the luck of that egg.
+GameConfig.LuckDie = {
+	{ Multiplier = 1, Weight = 45 },
+	{ Multiplier = 2, Weight = 30 },
+	{ Multiplier = 3, Weight = 14 },
+	{ Multiplier = 5, Weight = 8 },
+	{ Multiplier = 10, Weight = 2.6 },
+	{ Multiplier = 25, Weight = 0.4 },
+}
+
+-- Returns { {Name, Chance} } summing to 1, like the other odds.
+function GameConfig.getDieOdds(): { any }
+	local entries, total = {}, 0
+	for _, face in GameConfig.LuckDie do
+		total += face.Weight
+	end
+	for _, face in GameConfig.LuckDie do
+		table.insert(entries, { Name = "x" .. face.Multiplier, Chance = face.Weight / total })
+	end
+	return entries
+end
+
+-- What the egg goes through before it hatches. OneIn is the true chance of
+-- everything shown so far, so it can only climb. Labels are display only: the
+-- saved size names stay Tiny, Normal, Huge and Titanic.
+export type Stage = { Label: string, OneIn: number, Scale: number }
+function GameConfig.getRevealStages(sizeName: string, chances: { Tier: number, Mutation: number, Sizes: { any } }): { Stage }
+	local function atLeast(from: number): number
+		local total = 0
+		for index = from, #chances.Sizes do
+			total += chances.Sizes[index].Chance
+		end
+		return total
+	end
+	local base = 1 / chances.Tier
+	local stages: { Stage } = { { Label = if sizeName == "Tiny" then "TINY" else "", OneIn = base, Scale = if sizeName == "Tiny" then 0.7 else 1 } }
+	if sizeName == "Tiny" then
+		return stages
+	end
+	table.insert(stages, { Label = "BIG", OneIn = base / atLeast(2), Scale = 1.7 })
+	if sizeName ~= "Normal" then
+		table.insert(stages, { Label = "LARGE", OneIn = base / atLeast(3), Scale = 2.6 })
+		table.insert(stages, { Label = "HUGE", OneIn = base / atLeast(3) / chances.Mutation, Scale = 3.8 })
+	end
+	if sizeName == "Titanic" then
+		table.insert(stages, { Label = "TITANIC", OneIn = base / atLeast(4) / chances.Mutation, Scale = 5.4 })
+	end
+	return stages
+end
+
+GameConfig.Reveal = {
+	MinSeconds = 1, -- the server ignores a "done" sent sooner than this after launch
+	MaxSeconds = 45, -- then it finishes the reveal by itself
+	FastSpeed = 2.5, -- playback speed of the fast mode setting
+	ClickSpeed = 3, -- and while the player clicks to hurry
+	-- Seconds each part of the show takes at normal speed. Camera and words both
+	-- read these, so they always agree. The flight itself adds 1.5 to 7.
+	Timing = {
+		Die = 2.2, -- light burst, tumbling die, the multiplier
+		Settle = 0.5, -- after the landing, before the egg grows
+		Stage = 0.85, -- each size stage
+		Crack = 1.1, -- cracks spread and the rarity slams on
+		RankCrack = 0.18, -- more of that per rarity rank above Common
+		Creature = 2.6, -- name, rarity, odds, size and $/s
+		RankCreature = 0.2,
+	},
+}
+
 -- LAUNCH ---------------------------------------------------------------------
 -- Every launch number lives in this table: distance, timing and feel.
 GameConfig.Launch = {
@@ -259,7 +331,6 @@ GameConfig.Launch = {
 	ShortGrow = 0.42,
 	FlightMin = 1.5,
 	FlightMax = 7,
-	RevealTime = 4.2, -- from the hatch until the pet is delivered
 
 	-- FLIGHT PATH
 	ArcBase = 10, ArcGrow = 0.18, ArcMax = 66, -- height in studs
@@ -295,11 +366,6 @@ GameConfig.Launch = {
 	LandShake = 3.4,
 	CraterSize = 6,
 }
-
-function GameConfig.getNearestLaneZ(z: number): number
-	local lane = math.round(z / GameConfig.Hub.PenSpacing) + 3
-	return GameConfig.getLaneZ(math.clamp(lane, 1, GameConfig.MaxPlayers))
-end
 
 -- charge is 0..1. Returns a result table; Exploded means zero distance.
 function GameConfig.gradeCharge(charge: number): any
@@ -367,11 +433,30 @@ function GameConfig.getTrail(id: string): any
 	return GameConfig.Trails[1]
 end
 
--- Names only for now; Step 6 adds their prices, power and models.
+-- SLINGSHOTS -----------------------------------------------------------------
+-- Prices and power. Their looks are in SlingshotModels, their sounds and trails
+-- in SlingshotView. Power multiplies distance, Luck multiplies luck.
+-- Never rename an Id: saves store it.
 GameConfig.Slingshots = {
-	{ Name = "Wooden" }, { Name = "Reinforced" }, { Name = "Iron" }, { Name = "Gold" },
-	{ Name = "Crystal" }, { Name = "Inferno" }, { Name = "Storm" }, { Name = "Cosmic" },
+	{ Id = "Wooden", Name = "Wooden", Cost = 0, Power = 1, Luck = 1, Color = rgb(186, 118, 62) },
+	{ Id = "Reinforced", Name = "Reinforced", Cost = 400, Power = 1.15, Luck = 1, Color = rgb(222, 132, 58) },
+	{ Id = "Iron", Name = "Iron", Cost = 3500, Power = 1.3, Luck = 1, Color = rgb(168, 184, 212) },
+	{ Id = "Gold", Name = "Gold", Cost = 25000, Power = 1.5, Luck = 1.05, Color = rgb(255, 204, 40) },
+	{ Id = "Crystal", Name = "Crystal", Cost = 150000, Power = 1.7, Luck = 1.1, Color = rgb(90, 232, 255) },
+	{ Id = "Inferno", Name = "Inferno", Cost = 900000, Power = 1.95, Luck = 1.15, Color = rgb(255, 96, 30) },
+	{ Id = "Storm", Name = "Storm", Cost = 6000000, Power = 2.25, Luck = 1.2, Color = rgb(96, 120, 255) },
+	{ Id = "Cosmic", Name = "Cosmic", Cost = 40000000, Power = 2.6, Luck = 1.3, Color = rgb(196, 70, 255) },
 } :: { any }
+
+-- The slingshot and its place in the list. Unknown ids give the wooden one.
+function GameConfig.getSlingshot(id: string): (any, number)
+	for index, slingshot in GameConfig.Slingshots do
+		if slingshot.Id == id then
+			return slingshot, index
+		end
+	end
+	return GameConfig.Slingshots[1], 1
+end
 
 function GameConfig.getRebirthCost(rebirths: number): number
 	return 350000 * 4 ^ rebirths
@@ -387,7 +472,7 @@ function GameConfig.getRebirthDistance(rebirths: number): number
 end
 
 GameConfig.Offline = { Rate = 0.25, MaxSeconds = 8 * 3600 }
-GameConfig.MaxPending = 3 -- hatched pets waiting to be carried
+GameConfig.MaxBackpack = 24 -- creatures kept outside the pen, the held one included
 
 -- FORMATTING -----------------------------------------------------------------
 local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi" }

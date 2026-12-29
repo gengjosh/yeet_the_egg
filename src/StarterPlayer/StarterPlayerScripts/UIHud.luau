@@ -15,7 +15,7 @@ type Spring = Kit.Spring
 
 return function(ui: any, screen: ScreenGui)
 	-- MENU TILES (left edge)
-	local menu = make("Frame", { Name = "Menu", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(96, 312) }, screen)
+	local menu = make("Frame", { Name = "Menu", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(96, 420) }, screen)
 	make("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, menu)
 	local function menuTile(name: string, order: number, color: Color3): TextButton
 		local item, label = button(menu, { Name = name, LayoutOrder = order, Size = UDim2.fromOffset(96, 96) }, name, color)
@@ -23,7 +23,7 @@ return function(ui: any, screen: ScreenGui)
 		Kit.stripes(face, WHITE, 0.1, 12, 45)
 		UIIcons.make(name, 74, { Position = UDim2.new(0.5, 0, 0, 34), ZIndex = 2 }, face)
 		label.AnchorPoint, label.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -3)
-		label.Size, label.TextScaled, label.TextSize = UDim2.new(1, 0, 0, 26), false, if #name > 5 then 19 else 24
+		label.Size, label.TextScaled, label.TextSize = UDim2.new(1, 0, 0, 26), false, if #name > 7 then 16 elseif #name > 5 then 19 else 24
 		item.Activated:Connect(function()
 			ui.togglePanel(name)
 		end)
@@ -32,6 +32,7 @@ return function(ui: any, screen: ScreenGui)
 	local shopTile = menuTile("Shop", 1, rgb(226, 74, 190))
 	local rebirthTile = menuTile("Rebirth", 2, rgb(44, 148, 255))
 	menuTile("Odds", 3, rgb(255, 146, 24))
+	ui.BackpackTile = menuTile("Backpack", 4, rgb(120, 200, 60))
 
 	-- STATS (bottom left): an icon and a big coloured number, no box.
 	local stats = make("Frame", { Name = "Stats", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Size = UDim2.fromOffset(300, 150) }, screen)

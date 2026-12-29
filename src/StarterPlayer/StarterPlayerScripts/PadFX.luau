@@ -1,5 +1,5 @@
 --!strict
--- PadFX: brings the launch pad, its catapults and the training pad to life.
+-- PadFX: brings the launch pad and the training pad to life.
 -- Client only and purely cosmetic. The server tags the models; every part's
 -- rest pose is read once when it arrives, and each effect ends by putting back
 -- exactly that. VFX.launch draws the big burst and ClientController owns the
@@ -22,13 +22,6 @@ local DUST = Color3.fromRGB(235, 225, 210)
 local RANGE = 500 -- the idle glow stops when the camera is further away
 local CHEVRON_CYCLE = 1.2
 local FLASH_TIME = 0.45
-local PRESS, SPRING = 0.06, 0.35 -- seconds down, then back up
-local SQUASH = 0.3
-local SLING_REACH = 2.5 -- studs
-local SLING_DEPTH = 3.8 -- studs from the hooks back to the rear of the cup
-local PULL = -GameConfig.Launch.PullBack.X / SLING_DEPTH -- extra length at full charge
-local PULL_DROP = 0.2
-local WHIP = GameConfig.Launch.ReleaseHold + GameConfig.Launch.ReleaseTime
 local BOUNCE_TIME, BOUNCE = 0.35, 0.14
 local DUST_WAYS = 8
 
@@ -36,7 +29,6 @@ local DUST_WAYS = 8
 type Piece = { Part: BasePart, Model: Instance, CFrame: CFrame, Size: Vector3, Color: Color3, Pivot: Vector3, Order: number }
 local chevrons: { Piece } = {} -- Order: 1 nearest the player
 local edges: { Piece } = {}
-local arms: { Piece } = {} -- the moving catapult parts. Order: lane
 local glows: { Piece } = {}
 local features: { Piece } = {}
 
@@ -83,7 +75,7 @@ local function watch(tag: string, sort: (part: BasePart, model: Instance) -> ())
 			links[model]:Disconnect()
 			links[model] = nil
 		end
-		for _, list in { chevrons, edges, arms, glows, features } do
+		for _, list in { chevrons, edges, glows, features } do
 			for index = #list, 1, -1 do
 				if list[index].Model == model then
 					reset(list[index])
@@ -103,11 +95,6 @@ watch("LaunchPad", function(part, model)
 		add(chevrons, part, model, order)
 	elseif part.Name == "EdgeOrange" or part.Name == "EdgeWhite" then
 		add(edges, part, model, 0)
-	end
-end)
-watch("Catapult", function(part, model)
-	if part:GetAttribute("Pivot") then
-		add(arms, part, model, model:GetAttribute("Lane") or 0)
 	end
 end)
 watch("TrainingPad", function(part, model)
@@ -164,49 +151,16 @@ end
 -- EVENTS ---------------------------------------------------------------------
 local clock = 0 -- seconds into the chevron cycle
 local flash = 0 -- 1 at a launch, fading to 0
-local snaps: { [number]: number } = {} -- lane -> seconds since its launch
-local pulls: { [number]: number } = {} -- lane -> charge its throw was released at
-local stretchLane: number? = nil -- the lane our own player is pulling back
-local stretch = 0
 local bounceAge: number? = nil
 local training = false
 local effort = 0 -- 0 idle .. 1 training, eased
 local beat = 0 -- phase of the training glow, in turns
 local frame, calm = 0, false -- calm is refreshed while running; see VFX.calm
 
-local function laneAt(z: number): number
-	local lane = math.round((z - GameConfig.getLaneZ(1)) / GameConfig.Hub.PenSpacing) + 1
-	return math.clamp(lane, 1, GameConfig.MaxPlayers)
-end
-
-local function slingScale(amount: number): Vector3
-	return Vector3.new(1 + PULL * amount, 1 + PULL_DROP * amount, 1)
-end
-
--- Holds the bands stretched behind the egg. Call every frame; 0 lets go.
-function PadFX.stretch(z: number, amount: number)
-	local lane = laneAt(z)
-	if amount <= 0 and stretch <= 0 then
-		return
-	end
-	for _, piece in arms do
-		if piece.Part.Name == "Sling" and not snaps[piece.Order] then
-			if piece.Order == lane and amount > 0 then
-				pose(piece, slingScale(amount), Vector3.zero)
-			elseif piece.Order == stretchLane then
-				reset(piece)
-			end
-		end
-	end
-	stretchLane, stretch = lane, amount
-end
-
-function PadFX.launch(origin: Vector3, power: number, mine: boolean, charge: number)
+function PadFX.launch(origin: Vector3, power: number, mine: boolean)
 	local gentle = VFX.calm()
 	-- The edge and chevrons span every lane, so other players' throws only hint.
 	flash = math.max(flash, (if mine then 1 else 0.3) * (if gentle then 0.3 else 1))
-	local lane = laneAt(origin.Z)
-	snaps[lane], pulls[lane] = 0, charge
 	dust(Vector3.new(origin.X, GameConfig.getGroundY(origin.X) + 0.8, origin.Z), math.ceil(3 * power))
 end
 
@@ -229,40 +183,6 @@ function PadFX.rep()
 end
 
 -- UPDATE ---------------------------------------------------------------------
-local function updateSnaps(dt: number)
-	for lane, before in snaps do
-		local age = before + dt
-		local done = age >= WHIP + SPRING
-		snaps[lane] = if done then nil else age
-		local squash = age / PRESS
-		if age >= PRESS then
-			-- Crosses rest once, stretches past it, and settles.
-			local s = math.min((age - PRESS) / SPRING, 1)
-			squash = math.cos(s * math.pi * 1.5) * (1 - s)
-		end
-		local wide = 1 + squash * SQUASH * 0.4
-		local scale = Vector3.new(wide, 1 - squash * SQUASH, wide)
-		for _, piece in arms do
-			if piece.Order == lane then
-				if done then
-					reset(piece)
-				else
-					if piece.Part.Name ~= "Sling" then
-						pose(piece, if calm then Vector3.one else scale, Vector3.zero)
-					elseif age < WHIP then
-						local s = math.clamp((age - GameConfig.Launch.ReleaseHold) / GameConfig.Launch.ReleaseTime, 0, 1)
-						pose(piece, slingScale((pulls[lane] or 0) * (1 - s * s)), Vector3.zero)
-					else
-						-- Overshoots forward once, then settles.
-						local s = math.min((age - WHIP) / SPRING, 1)
-						pose(piece, Vector3.one, Vector3.new(math.sin(math.sqrt(s) * math.pi) * (if calm then 0 else SLING_REACH), 0, 0))
-					end
-				end
-			end
-		end
-	end
-end
-
 local function updateBounce(dt: number)
 	if not bounceAge then
 		return
@@ -314,7 +234,6 @@ function PadFX.step(dt: number)
 	if frame % 60 == 1 then
 		calm = VFX.calm()
 	end
-	updateSnaps(dt)
 	updateBounce(dt)
 	if flash > 0 then
 		flash = math.max(flash - dt / FLASH_TIME, 0)

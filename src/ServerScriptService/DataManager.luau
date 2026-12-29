@@ -44,9 +44,38 @@ local function newData(): any
 		Cash = 0, Level = 1, XP = 0, StrengthBought = 0, Rebirths = 0,
 		Trail = "Basic", OwnedTrails = { "Basic" }, BestDistance = 0,
 		Slots = slots, -- pets earning in the pen (false = empty)
-		Pending = {}, -- hatched but not placed yet
+		Backpack = {}, -- creatures not in the pen. The held one stays in here too
+		Held = false, -- Uid of the creature in the player's hands, or false
+		Slingshot = "Wooden", OwnedSlingshots = { "Wooden" },
+		Settings = { FastReveal = false },
 		LastSeen = 0,
 	}
+end
+
+-- Brings a save from an older version up to date. Runs on every load.
+-- Version 1 kept hatched creatures in Pending, on the ground by the launch pad.
+local function migrate(data: any, saved: any)
+	local known = {}
+	for _, list in { data.Slots, data.Backpack } do
+		for _, pet in list do
+			if pet then
+				known[pet.Uid] = true
+			end
+		end
+	end
+	for _, pet in if type(saved.Pending) == "table" then saved.Pending else {} do
+		if not known[pet.Uid] then
+			table.insert(data.Backpack, pet)
+			known[pet.Uid] = true
+		end
+	end
+	if data.Held then
+		local found = false
+		for _, pet in data.Backpack do
+			found = found or pet.Uid == data.Held
+		end
+		data.Held = if found then data.Held else false
+	end
 end
 
 local function keyFor(player: Player): string
@@ -127,6 +156,7 @@ function DataManager.load(player: Player): any
 			for index = 1, GameConfig.Hub.SlotsPerPen do
 				data.Slots[index] = data.Slots[index] or false
 			end
+			migrate(data, saved)
 		end
 	end
 	if player.Parent == nil then
@@ -241,5 +271,17 @@ game:BindToClose(function()
 		task.wait(0.1)
 	end
 end)
+
+-- For tests: what a save from an older version turns into.
+function DataManager.upgrade(saved: any): any
+	local data = newData()
+	for key in data do
+		if saved[key] ~= nil then
+			data[key] = saved[key]
+		end
+	end
+	migrate(data, saved)
+	return data
+end
 
 return DataManager
