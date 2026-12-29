@@ -140,11 +140,12 @@ return function(ui: any, screen: ScreenGui)
 	local name = makeWord("PetName", UDim2.new(0.5, 0, 0, 44), 1150, 0.95)
 	local rarity = makeWord("Rarity", UDim2.new(0.5, 0, 0, 104), 700, 0.56)
 	local final = makeWord("FinalOdds", UDim2.new(0.5, 0, 0, 150), 900, 0.5)
-	-- Mythical and up get a larger name, and the lines under it move down.
+	-- Mythical and up get a larger name, and the lines under it are smaller and further down.
 	local function placeNames(large: boolean)
 		name.Base = if large then MythicName.Size else 0.95
 		name.Frame.Size = UDim2.fromOffset(if large then MythicName.Width else 1150, 100)
 		name.Frame.Position = UDim2.new(0.5, 0, 0, if large then MythicName.At else 44)
+		rarity.Base, final.Base = if large then MythicName.Rarity else 0.56, if large then MythicName.Odds else 0.5
 		rarity.Frame.Position = UDim2.new(0.5, 0, 0, if large then MythicName.RarityAt else 104)
 		final.Frame.Position = UDim2.new(0.5, 0, 0, if large then MythicName.OddsAt else 150)
 	end

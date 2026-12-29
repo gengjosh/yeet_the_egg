@@ -26,6 +26,7 @@ local HatchCracks = require(script.Parent:WaitForChild("HatchCracks"))
 local HatchClear = require(script.Parent:WaitForChild("HatchClear"))
 local HatchSky = require(script.Parent:WaitForChild("HatchSky"))
 local MythicEntrance = require(script.Parent:WaitForChild("MythicEntrance"))
+local HatchProp = require(script.Parent:WaitForChild("HatchProp"))
 
 local Hatch = {}
 
@@ -56,12 +57,11 @@ local function setSky(key: Instance, name: string, share: number)
 	end
 end
 
--- The dark sky of a Mythical's egg, whatever rarity it shows by now.
-local function setDarkSky(key: Instance, name: string?, own: Color3)
-	local Sky = Mythic.Sky
-	local sky = name and Config.Eggs[name] and Config.Eggs[name].Sky
-	local color = if sky then sky.Color:Lerp(own, Sky.Own) else own
-	BiomeView.setMood(key, { Color = color, Tint = Sky.Tint, Dark = Sky.Dark, Dome = Sky.Tint, Seconds = 60 })
+-- A Mythical's sky is nearly black, with a hint of its own colour (`own`), whatever
+-- rarity its egg shows by now. light: Mythic.Night until the burst, Mythic.Dusk after it.
+local function setDarkSky(key: Instance, own: Color3, light: any)
+	BiomeView.setMood(key, { Color = BLACK:Lerp(own, light.Hint), Tint = 1, Dark = light.Dark, Dome = 1, Seconds = 60 })
+	HatchCamera.setDim(light.Dim)
 end
 
 -- Animator owns every creature's joints; an older one may not know poses yet.
@@ -313,13 +313,21 @@ local function playMine(show: any)
 	body.Ground = show.Nest
 	local dress = HatchLook.new(egg, stage, amount)
 	local cracks: any = nil
+	local cover = Instance.new("Highlight") -- turns the egg white before it bursts
+	cover.FillColor, cover.FillTransparency, cover.OutlineTransparency = WHITE, 1, 1
+	cover.DepthMode = Enum.HighlightDepthMode.Occluded
 
-	-- A MYTHICAL'S EGG is dark from the start, and its veins glow with its heartbeat.
+	-- A MYTHICAL'S EGG is dark from the start, and its veins glow with its heartbeat. The
+	-- world goes dark around it; its rim and its light keep it readable.
 	local theme = show.Theme
+	local shine = if theme then Mythic.Light else 1
 	local stepHeart: ((number) -> ())? = nil
 	if theme then
 		dress.omen(theme.Glow)
-		setDarkSky(stage, nil, theme.Glow)
+		setDarkSky(stage, theme.Glow, Mythic.Night)
+		cover.OutlineColor, cover.OutlineTransparency = theme.Glow, Mythic.Outline
+		cover.Parent = egg
+		light.Color, light.Brightness = theme.Glow, 0.8 * shine
 		local Heart = Mythic.Heart
 		-- The heart speeds up on the way to the burst, which is this far away.
 		local untilBurst = Timing.Settle + Timing.ClimbEnd + look.Omen + look.Final + Mythic.Split.Time
@@ -444,14 +452,12 @@ local function playMine(show: any)
 				changed = true
 				tone = GameConfig.Tiers[step.Name].Color
 				dress.set(step.Name)
-				if theme then
-					setDarkSky(stage, step.Name, theme.Glow)
-				else
+				if not theme then
 					setSky(stage, step.Name, 1)
 				end
 				sky.setSky(step.Name)
 				sky.setColor(tone)
-				light.Color, light.Brightness, light.Range = tone, 0.6 + index * 0.12, math.min(24 + index * 4, 56)
+				light.Color, light.Brightness, light.Range = tone, (0.6 + index * 0.12) * shine, math.min(24 + index * 4, 56)
 				local spot = egg.Position
 				VFX.burst(spot, tone, some(Amounts.ClimbSparks + index * 4), 20 + index * 2, 1.1 + index * 0.08)
 				VFX.streaks(spot, tone, some(Amounts.ClimbStreaks + index * 3), 40 + index * 6, 1.4)
@@ -654,9 +660,6 @@ local function playMine(show: any)
 
 	-- 5. THE LAST SHAKE: the cracks join up, and the kicks come harder and faster, up
 	-- to white.
-	local cover = Instance.new("Highlight")
-	cover.FillColor, cover.FillTransparency, cover.OutlineTransparency = WHITE, 1, 1
-	cover.DepthMode = Enum.HighlightDepthMode.Occluded
 	cover.Parent = egg
 	wild, tension = 1, 1
 	local nextKick, struck, final = 0, 0, look.Final
@@ -670,7 +673,7 @@ local function playMine(show: any)
 	end
 	during(final, function(dt, s, time)
 		cracks.Light = 0.3 + s * 0.6
-		light.Brightness = 0.8 + s * 0.8
+		light.Brightness = (0.8 + s * 0.8) * shine
 		body.Scale = 1 + s * s * EggMoves.Swell
 		if time >= nextKick then
 			nextKick = time + Shake.FinalEvery + (Shake.FinalLast - Shake.FinalEvery) * s
@@ -736,7 +739,21 @@ local function playMine(show: any)
 	show.Angle = angle -- the creature faces the camera, wherever it drifted to
 	table.clear(later)
 	tone = show.Color
-	setSky(stage, show.Pet.Tier, 0.6) -- lighter again, so the creature shows
+	-- Lighter again, so the creature shows.
+	local lamp: BasePart? = nil
+	if theme then
+		setDarkSky(stage, theme.Glow, Mythic.Dusk)
+		local holder = HatchProp(Vector3.one, WHITE, Enum.Material.SmoothPlastic)
+		holder.Transparency = 1
+		local front = Instance.new("PointLight")
+		front.Range, front.Brightness = 60, Mythic.Lamp
+		front.Parent = holder
+		holder.CFrame = CFrame.new(show.Home + toCamera() * (show.Front + 12) + UP * show.Height * 0.6)
+		holder.Parent = stage
+		lamp = holder
+	else
+		setSky(stage, show.Pet.Tier, 0.6)
+	end
 	reveal.burst()
 	if finishClear then
 		finishClear() -- the flash hides the change
@@ -805,6 +822,10 @@ local function playMine(show: any)
 		-- The planets stay behind it, and so do the rays.
 		sky.Far = math.clamp(HatchCamera.standOff(tallNow, wideNow, HatchCamera.creatureShare(tallNow), fov) + show.Depth * creature.Size + 60, 130, 420)
 		sky.RayCenter = spot:Lerp(show.Home, along) + UP * (tallNow * 0.5 + creature.Lift) - (if circle then circle.Way else toCamera()) * (math.max(show.Depth, show.Width) * creature.Size * 0.6 + 1)
+		if lamp then
+			-- Between it and the camera, all the way around.
+			lamp.CFrame = CFrame.new(show.Home + (if circle then circle.Way else toCamera()) * (math.max(show.Front, show.Width / 2) * creature.Size + 12) + UP * (tallNow * 0.6 + creature.Lift))
+		end
 		sky.RayReach = math.max(tallNow, 6) * Config.RayLength
 		sky.step(dt)
 	end
@@ -1023,7 +1044,7 @@ local function playMine(show: any)
 	end
 
 	-- 9. THE PAYOFF: RevealUI slams the name in and counts the money up.
-	raise = if theme then 0 else 0.03 -- the name needs the top of the screen
+	raise = if theme then -Mythic.Name.Low else 0.03 -- the name needs the top of the screen
 	reveal.showCreature()
 	pose(creature.Model, "Signature", Timing.Signature / math.max(reveal.speed(), 1))
 	if theme and theme.Tune then
