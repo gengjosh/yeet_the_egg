@@ -130,20 +130,15 @@ HatchConfig.Camera = {
 -- (real seconds). Strikes of lightning keep StrikeGap.
 HatchConfig.Flash = { Rise = 0.07, Fall = 0.4, Gap = 0.6, StrikeGap = 0.36 }
 
--- THE PLATFORM AND THE RAYS
-HatchConfig.Stage = {
-	High = 0.5, -- studs above the ground; shock waves run just above it
-	Radius = 7, -- under the egg; it grows along with the creature
-	Around = 1.15, -- how much wider than the creature it gets
-	Rays = 1.15, -- length of the light rays, in creature heights
-}
+-- THE LIGHT RAYS that turn behind the creature
+HatchConfig.RayLength = 1.15 -- in creature heights
 
 -- LIGHTNING. A rarity's Arcs, Bolts, Burst and Storm are further down. Every strike
 -- counts as a flash and keeps Flash.StrikeGap from the last one.
 HatchConfig.Lightning = {
 	ArcWidth = 0.13, BoltWidth = 0.8,
 	Branches = 3, -- side branches of a bolt
-	Near = 3, Far = 11, -- how far outside the platform bolts hit, in studs
+	Near = 7, Far = 15, -- how far from the side of the egg or the creature bolts hit, in studs
 }
 
 -- PARTICLES per effect. A rarity's own amounts are further down.
@@ -265,7 +260,7 @@ HatchConfig.Eggs = {
 --   Confetti, Cash                     amounts at the payoff
 --   Arcs        small arcs over the shell with every crack, and in the last shake
 --   Bolts       lightning strikes in the last shake
---   Burst       bolts that strike around the platform at the burst, all at once
+--   Burst       bolts that strike around the egg at the burst, all at once
 --   Storm       strikes after it, while the creature rises and grows
 --   Rays        strength of the rays behind the creature, 0 to 1
 --   Pillar      width of the pillar of light, times the creature's height (0 = none)

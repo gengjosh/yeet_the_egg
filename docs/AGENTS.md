@@ -13,7 +13,7 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 ## Who owns what
 | # | Job | Files | Map folder |
 |---|---|---|---|
-| 1 | Reveal and hatch | `StarterPlayerScripts/Flight.luau`, `Hatch.luau`, `HatchCamera.luau`, `HatchPieces.luau`, `HatchLook.luau`, `HatchCracks.luau`, `HatchStage.luau`, `HatchProp.luau`, `DiceShow.luau`, `RevealUI.luau`, `UIReveal.luau`, `BiomeView.luau`, `ReplicatedStorage/Modules/HatchConfig.luau` | - |
+| 1 | Reveal and hatch | `StarterPlayerScripts/Flight.luau`, `Hatch.luau`, `HatchCamera.luau`, `HatchPieces.luau`, `HatchLook.luau`, `HatchCracks.luau`, `HatchSky.luau`, `HatchProp.luau`, `DiceShow.luau`, `RevealUI.luau`, `UIReveal.luau`, `BiomeView.luau`, `ReplicatedStorage/Modules/HatchConfig.luau` | - |
 | 15 | Sound | `StarterPlayerScripts/Audio.luau`, `ReplicatedStorage/Modules/SoundConfig.luau` | - |
 | 16 | Meteor shower | `ServerScriptService/MeteorService.luau`, `StarterPlayerScripts/MeteorShower.luau` | - (client effects in a local folder) |
 | 2 | Creatures and pens | `ServerScriptService/CreatureService.luau`, `PenBuilder.luau`, `StarterPlayerScripts/HoldController.luau`, `UIBackpack.luau`, `Animator.luau`, `PenLife.luau` | `workspace.Pets`, `YeetMap.Pens` |
@@ -116,14 +116,14 @@ Buy or equip: `Remotes.Purchase:InvokeServer("Slingshot", id) -> ok, message`. T
 | `DiceDing` | die 1..7 | its number shows: each the next note up |
 | `DiceTotal` | number of dice | the total slams in: a bright chord |
 | `MeteorHit` | - | the meteor strikes the multiplier |
-| `EggLand` | - | the egg touches down on the platform |
+| `EggLand` | - | the egg touches down |
 | `TierUp` | step 1.. | the egg climbs one rarity: the next note of a major scale |
 | `Riser` | seconds | a quiet riser under the climb and the cracks; ends by itself or at the hush |
 | `Crack` | crack 1.. | shell cracks |
 | `CrackleSpread`, `CrackleBurst`, `Thunder` | rank | once per hatch each, as the cracks spread, right after `Burst`, and as the creature lands. The config decides from which rank each is heard (5, 4, 6). They never overlap, and lightning you see never plays a sound of its own |
 | `Burst` | rank 1..9 | shell crackle, soft thump, happy chord |
 | `Melody` | rank 1..9 | the creature shows its colours: longer for rarer |
-| `CreatureLand` | rank | feet on the platform |
+| `CreatureLand` | rank | feet on the ground |
 | `SizeUp` | step 1.. | it grows one size |
 | `SkinTick` | 0..1 how far through | each skin that flicks past |
 | `SkinLock` | skin 1..5 | the skin locks in |

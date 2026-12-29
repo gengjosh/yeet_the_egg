@@ -2,7 +2,7 @@
 -- Hatch: everything from the egg's landing to "Click to continue": the climb
 -- through the rarities, the cracks, the burst, the creature, its size and its skin.
 -- Flight plays the launch before it. The clock and camera are in HatchCamera, the
--- platform and the sky behind it in HatchStage, what the egg wears in HatchLook, its
+-- sky and the light rays behind it in HatchSky, what the egg wears in HatchLook, its
 -- cracks and broken shell in HatchCracks, other pieces in HatchPieces, the words in
 -- RevealUI and all amounts in HatchConfig. The server has already decided it all; this only plays it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +21,7 @@ local HatchCamera = require(script.Parent:WaitForChild("HatchCamera"))
 local HatchPieces = require(script.Parent:WaitForChild("HatchPieces"))
 local HatchLook = require(script.Parent:WaitForChild("HatchLook"))
 local HatchCracks = require(script.Parent:WaitForChild("HatchCracks"))
-local HatchStage = require(script.Parent:WaitForChild("HatchStage"))
+local HatchSky = require(script.Parent:WaitForChild("HatchSky"))
 
 local Hatch = {}
 
@@ -79,7 +79,7 @@ local function prepare(given: any): any
 	show.Width, show.Depth, show.Front = width, depth, front
 	local size = egg.Size
 
-	-- Keeps something this wide off the platform and out of the canyon walls.
+	-- Keeps something this wide off the launch platform and out of the canyon walls.
 	function show.clearSpot(reachX: number, reachZ: number): Vector3
 		local room = math.max(HatchCamera.SAFE_Z - reachZ, 0)
 		local x = math.max(math.min(show.Landing.X, given.WallX + 6 - reachX), GameConfig.PlatformEdge + 2 + reachX)
@@ -283,12 +283,7 @@ local function playMine(show: any)
 	local function toCamera(): Vector3
 		return Vector3.new(-back * math.cos(angle), 0, math.sin(angle))
 	end
-	-- The platform, and everything on top of it.
-	local nestFloor, homeFloor = show.Nest, show.Home
-	show.Nest += UP * Config.Stage.High
-	show.Home += UP * Config.Stage.High
-	local set = HatchStage.new(nestFloor, 1, -toCamera(), stage, amount)
-	set.Radius = Config.Stage.Radius
+	local sky = HatchSky.new(show.Nest, -toCamera(), stage, amount)
 	local body = HatchPieces.eggBody(egg)
 	body.Ground = show.Nest
 	local dress = HatchLook.new(egg, stage, amount)
@@ -316,7 +311,7 @@ local function playMine(show: any)
 			cracks.step(dt)
 		end
 		frameEgg(dt, 9)
-		set.step(dt)
+		sky.step(dt)
 	end
 	-- The egg comes back down: dust, stones, a thud.
 	local function slam(strength: number)
@@ -382,8 +377,8 @@ local function playMine(show: any)
 				tone = GameConfig.Tiers[step.Name].Color
 				dress.set(step.Name)
 				setSky(stage, step.Name, 1)
-				set.setSky(step.Name)
-				set.setColor(tone)
+				sky.setSky(step.Name)
+				sky.setColor(tone)
 				light.Color, light.Brightness, light.Range = tone, 0.6 + index * 0.12, math.min(24 + index * 4, 56)
 				local spot = egg.Position
 				VFX.burst(spot, tone, some(Amounts.ClimbSparks + index * 4), 20 + index * 2, 1.1 + index * 0.08)
@@ -418,11 +413,12 @@ local function playMine(show: any)
 		lastStrike = now
 		return true
 	end
-	-- One bolt beside or behind the platform, never in front. side: -1 left to 1 right.
+	-- One bolt beside or behind the egg or the creature, never in front. side: -1 left to 1 right.
+	local struckAt, halfWide = show.Nest, size.X / 2 -- what stands there now
 	local function bolt(side: number, high: number)
 		local way = math.atan2(-math.sin(angle), back * math.cos(angle)) + side * 1.4
-		local far = set.Radius + Lightning.Near + math.random() * (Lightning.Far - Lightning.Near)
-		local spot = set.Center + Vector3.new(math.cos(way) * far, 0.3, math.sin(way) * far)
+		local far = halfWide + Lightning.Near + math.random() * (Lightning.Far - Lightning.Near)
+		local spot = struckAt + Vector3.new(math.cos(way) * far, 0.3, math.sin(way) * far)
 		spot = Vector3.new(spot.X, spot.Y, math.clamp(spot.Z, -70, 70)) -- not inside the canyon wall
 		HatchPieces.bolt(spot, 70 + high, tone, math.floor(Lightning.Branches * math.min(amount * 1.4, 1) + 0.5))
 		VFX.shock(floorAt(spot), tone, 9 + tall * 0.3, 0.35, 1.4)
@@ -486,7 +482,7 @@ local function playMine(show: any)
 
 	-- 4. MYTHIC AND UP: the ground splits, stones float, the egg rises.
 	if look.Omen > 0 then
-		local setGround = HatchPieces.groundCracks(nestFloor, set.Radius * 1.05, set.Radius + 13, look.GroundCracks, tone, show.Earth, show.WallX + 8, stage, tall * 0.4)
+		local setGround = HatchPieces.groundCracks(body.Ground, tall * 0.35, tall * 0.35 + 18, look.GroundCracks, tone, show.Earth, show.WallX + 8, stage, tall * 0.4)
 		local stones = Instance.new("Folder")
 		stones.Name = "Stones"
 		stones.Parent = stage
@@ -636,10 +632,10 @@ local function playMine(show: any)
 		-- The jump is part of the picture, so its head never leaves the screen.
 		shoot(frame(spot:Lerp(show.Home, along), tallNow + creature.Lift, wideNow, back, orbit, HatchCamera.creatureShare(tallNow), raiseNow, fov), fov, dt, rate)
 		-- The planets stay behind it, and so do the rays.
-		set.Far = math.clamp(HatchCamera.standOff(tallNow, wideNow, HatchCamera.creatureShare(tallNow), fov) + show.Depth * creature.Size + 60, 130, 420)
-		set.RayCenter = spot:Lerp(show.Home, along) + UP * (tallNow * 0.5 + creature.Lift) - toCamera() * (math.max(show.Depth, show.Width) * creature.Size * 0.6 + 1)
-		set.RayReach = math.max(tallNow, 6) * Config.Stage.Rays
-		set.step(dt)
+		sky.Far = math.clamp(HatchCamera.standOff(tallNow, wideNow, HatchCamera.creatureShare(tallNow), fov) + show.Depth * creature.Size + 60, 130, 420)
+		sky.RayCenter = spot:Lerp(show.Home, along) + UP * (tallNow * 0.5 + creature.Lift) - toCamera() * (math.max(show.Depth, show.Width) * creature.Size * 0.6 + 1)
+		sky.RayReach = math.max(tallNow, 6) * Config.RayLength
+		sky.step(dt)
 	end
 
 	during(Timing.BurstFreeze, hold)
@@ -690,13 +686,10 @@ local function playMine(show: any)
 
 	-- 8. THE CREATURE rises as a bright shape, lands hard, and its colours flood in.
 	local shown, landedAt, storms, nextStorm = 0, -1, 0, 0.5
-	set.Rays = look.Rays * (if isCalm() then 0.6 else 1)
-	-- The platform grows with it, but not up the canyon walls or into the hub.
-	local room = math.min(68 - math.abs(homeFloor.Z), homeFloor.X - GameConfig.PlatformEdge - 1, show.WallX + 10 - homeFloor.X)
-	local function fitStage(share: number)
-		local wide = math.max(show.Width, show.Depth * 0.8) * share / 2 * Config.Stage.Around
-		set.Radius = math.max(math.min(wide, room), Config.Stage.Radius)
-		set.Center = homeFloor
+	sky.Rays = look.Rays * (if isCalm() then 0.6 else 1)
+	-- Bolts keep their distance from it as it grows.
+	local function widen(share: number)
+		struckAt, halfWide = show.Home, math.max(show.Width, show.Depth) * share / 2
 	end
 	local function thud(share: number, strength: number)
 		local high = height * share
@@ -713,7 +706,7 @@ local function playMine(show: any)
 		creature.step(dt)
 		if creature.Landed and landedAt < 0 then
 			landedAt = shown
-			fitStage(creature.Size)
+			widen(creature.Size)
 			thud(creature.Size, Shake.Creature)
 			kick(-2)
 			Audio.cue("CreatureLand", rank)
@@ -750,7 +743,7 @@ local function playMine(show: any)
 		reveal.showSize(index)
 		Audio.cue("SizeUp", index)
 		creature.grow(share, seconds * 0.6)
-		fitStage(share)
+		widen(share)
 		thud(share, Shake.Grow * (0.8 + index * 0.15))
 		kick(-2)
 		VFX.streaks(show.Home + UP * height * share * 0.5, GameConfig.findByName(GameConfig.Sizes, sizes[index].Name).Color, some(8 + index * 4), 30 + height * share, 1.6 + height * share * 0.03)
