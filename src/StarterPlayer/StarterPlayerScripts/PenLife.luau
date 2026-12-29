@@ -20,8 +20,9 @@ local PenLife = {}
 -- How a creature moves follows from its legs: four walk, two waddle, none hover.
 -- These are the exceptions.
 local GAITS: { [string]: string } = {
-	["Yolk Chick"] = "Hop", ["Egg Bunny"] = "Hop", ["Moss Frog"] = "Hop",
+	["Yolk Chick"] = "Hop", ["Egg Bunny"] = "Hop", ["Moss Frog"] = "Hop", ["Magma Toad"] = "Hop", ["Breeze Finch"] = "Hop",
 	["Circuit Owl"] = "Hover", ["Synth Serpent"] = "Hover", ["Cryo Leviathan"] = "Hover", ["Stormfeather Phoenix"] = "Hover",
+	["Solar Roc"] = "Hover", ["Ash Vulture"] = "Hover",
 }
 local PERIOD, GIANT_PERIOD = 10, 28 -- seconds between two walks
 local COLUMNS, ROWS = 4, 3 -- the pen as a grid: each creature goes to a square of its own

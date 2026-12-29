@@ -33,6 +33,7 @@ local MAX_WING: { [string]: number } = {
 	["Eggsistential Dread"] = 15, ["The Zeroth Hatchling"] = 15,
 }
 local MAX_HEAD: { [string]: number } = { ["Neon Panda"] = 15, ["Hologram Hydra"] = 15, ["The Zeroth Hatchling"] = 15 }
+local MAX_LEG: { [string]: number } = { ["Tidecrown Kraken"] = 5 } -- long arms on the floor would dig in
 local HOP_GROUND = 0.4 -- share of each hop spent on the ground
 
 -- Kind is what the part is: Body, Head, Ear, Wing, Foot, Leg, Tail, Halo, or
@@ -57,7 +58,7 @@ export type Walk = {
 export type Pet = {
 	Root: BasePart, Joints: { Joint }, Scale: number, Height: number, Feet: number, Rank: number, Seed: number, Born: number,
 	NextTrick: number, TrickAt: number, Glitchy: boolean, Giant: boolean, Pop: Pop?, BodyBase: CFrame, BodyBack: CFrame,
-	Legs: number, Length: number, Walk: Walk?, MaxWing: number, MaxHead: number,
+	Legs: number, Length: number, Walk: Walk?, MaxWing: number, MaxHead: number, MaxLeg: number,
 }
 
 local pets: { [Model]: Pet | false } = {}
@@ -203,6 +204,7 @@ local function bind(model: Model): Pet?
 		Glitchy = model:GetAttribute("Mutation") == "Glitch", Giant = giant, Pop = nil, BodyBase = bodyBase, BodyBack = bodyBase:Inverse(),
 		Legs = legs, Length = length, Walk = nil,
 		MaxWing = math.rad(MAX_WING[model.Name] or 360), MaxHead = math.rad(MAX_HEAD[model.Name] or 360),
+		MaxLeg = math.rad(MAX_LEG[model.Name] or 360),
 	}
 end
 
@@ -361,7 +363,7 @@ local function animatePet(pet: Pet, now: number)
 			local flap = math.sin(t * (if trick < 1 then 24 else 9)) * 0.6 * (1 - pOpen * 0.7)
 			swing(joint, wingTurn(pet, side, flap + pOpen))
 		elseif kind == "Foot" or kind == "Leg" then
-			swing(joint, CFrame.Angles((if joint.Beat == 0 then -1 else 1) * math.sin(t * 6.8) * (if posing then 0.1 else 0.4), 0, 0))
+			swing(joint, CFrame.Angles((if joint.Beat == 0 then -1 else 1) * math.sin(t * 6.8) * math.min(if posing then 0.1 else 0.4, pet.MaxLeg), 0, 0))
 		elseif kind == "Tail" then
 			swing(joint, CFrame.Angles(0, math.sin(t * 8) * 0.5, 0))
 		elseif kind == "Halo" then
@@ -516,7 +518,7 @@ local function animateWalk(pet: Pet, walk: Walk, now: number)
 				-- Long legs swing from the hip. Stubby feet mostly slide forward, or
 				-- their toes would dig in. What the turn leaves over is moved.
 				local length = joint.Length
-				local angle = math.asin(math.clamp(ahead / length, -0.8, 0.8)) * (if kind == "Leg" then 0.9 else 0.45)
+				local angle = math.clamp(math.asin(math.clamp(ahead / length, -0.8, 0.8)) * (if kind == "Leg" then 0.9 else 0.45), -pet.MaxLeg, pet.MaxLeg)
 				set = CFrame.new(0, up - length * (1 - math.cos(angle)), length * math.sin(angle) - ahead) * joint.To * CFrame.Angles(angle, 0, 0) * joint.From
 			else
 				set = joint.Base
