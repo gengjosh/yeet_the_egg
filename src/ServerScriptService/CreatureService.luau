@@ -79,6 +79,28 @@ local TAKE_WAIT = 0.25 -- seconds between two takes: each one builds a model
 local lastTake: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
 local poses: { [Player]: () -> () } = {} -- puts the arms back
 
+-- What E does on a slot. With full hands it never sells: it places or swaps.
+local function writePrompt(player: Player, slotIndex: number)
+	local data, session = DataManager.get(player), context.getSession(player)
+	if not data or not session or not session.Pen then
+		return
+	end
+	local slot = context.getPenModel(session.Pen :: number):FindFirstChild("Slot" .. slotIndex) :: BasePart
+	local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
+	local pet = data.Slots[slotIndex]
+	local kind = if not pet then "Place" elseif data.Held then "Swap" else "Sell"
+	prompt.ActionText = if kind == "Place" then "Place pet" elseif kind == "Swap" then "Swap" else "Sell for $" .. GameConfig.format(GameConfig.getSellValue(pet))
+	prompt.ObjectText = if pet then pet.Name else "Slot " .. slotIndex
+	prompt.HoldDuration = if kind == "Place" then 0.15 elseif kind == "Swap" then 0.4 else 1.2
+	prompt:SetAttribute("Kind", kind)
+end
+
+local function writePrompts(player: Player)
+	for slotIndex = 1, Hub.SlotsPerPen do
+		writePrompt(player, slotIndex)
+	end
+end
+
 local function relax(player: Player)
 	local undo = poses[player]
 	if undo then
@@ -140,6 +162,7 @@ local function letGo(player: Player)
 	end
 	relax(player)
 	player:SetAttribute("Carrying", false)
+	writePrompts(player)
 end
 
 -- Where the creature's feet go and where the right hand goes, from the root.
@@ -173,6 +196,14 @@ local function hold(player: Player, uid: string): boolean
 	-- Built first: if this ever fails, nothing has changed yet.
 	local model = PetFactory.createPet(pet)
 	PetFactory.addLabel(model, pet, false)
+	-- Others see the name and rarity. The holder has the bar on screen instead.
+	local label = (model.PrimaryPart :: BasePart):FindFirstChild("PetLabel") :: BillboardGui
+	label.PlayerToHideFrom = player
+	for _, line in label:GetChildren() do
+		if line:IsA("TextLabel") and line.Position.Y.Scale > 0.5 then
+			line:Destroy() -- the third line: "$0/sec - carry to pen!"
+		end
+	end
 	local feet, hands, overhead = getGrip(pet, root)
 	letGo(player)
 
@@ -197,6 +228,7 @@ local function hold(player: Player, uid: string): boolean
 	data.Held = uid
 	pose(player, root, hands, overhead)
 	player:SetAttribute("Carrying", true)
+	writePrompts(player)
 	return true
 end
 
@@ -296,7 +328,6 @@ local function showSlot(player: Player, slotIndex: number, isNew: boolean?)
 		return
 	end
 	local slot = context.getPenModel(session.Pen :: number):FindFirstChild("Slot" .. slotIndex) :: BasePart
-	local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
 	local pet = data and data.Slots[slotIndex]
 	if pet then
 		destroyModel(session, pet.Uid)
@@ -315,15 +346,8 @@ local function showSlot(player: Player, slotIndex: number, isNew: boolean?)
 			model.Parent = petFolder
 		end
 		session.Models[pet.Uid] = model
-		prompt.ActionText = "Sell for $" .. GameConfig.format(GameConfig.getSellValue(pet))
-		prompt.ObjectText = pet.Name
-		prompt.HoldDuration = 1.2
-	else
-		prompt.ActionText = "Place pet"
-		prompt.ObjectText = "Slot " .. slotIndex
-		prompt.HoldDuration = 0.15
 	end
-	prompt:SetAttribute("Kind", if pet then "Sell" else "Place")
+	writePrompt(player, slotIndex)
 end
 
 local function sellPet(player: Player, pet: any)
@@ -445,16 +469,20 @@ Remotes.Creature.OnServerInvoke = function(player: Player, action: unknown, valu
 	return ok, message
 end
 
--- PROMPTS on the slots: the keyboard and gamepad way to place and sell.
+-- PROMPTS on the slots: the keyboard and gamepad way to place, swap and sell.
+-- True when hands were full as the button went down. Emptying them before it
+-- triggers must not turn that press into a sale.
+local pressedFull: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function useSlot(player: Player, penIndex: number, slotIndex: number)
 	local data, session, root = DataManager.get(player), context.getSession(player), context.getRoot(player)
 	local slot = context.getPenModel(penIndex):FindFirstChild("Slot" .. slotIndex) :: BasePart
 	if not data or not session or not root or session.Pen ~= penIndex or (root.Position - slot.Position).Magnitude > 24 then
 		return
 	end
-	if not data.Slots[slotIndex] then
+	if data.Held or not data.Slots[slotIndex] then
 		actions.Place(player, data, session, slotIndex)
-	elseif os.clock() - session.PlacedAt >= 1 then -- a laggy double tap must not sell what it just placed
+	elseif not pressedFull[player] and os.clock() - session.PlacedAt >= 1 then -- a laggy double tap must not sell what it just placed
 		local pet = data.Slots[slotIndex]
 		data.Slots[slotIndex] = false
 		destroyModel(session, pet.Uid)
@@ -473,6 +501,10 @@ function CreatureService.start(given: Context)
 			local slot = given.getPenModel(index):FindFirstChild("Slot" .. slotIndex) :: BasePart
 			local prompt = slot:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
 			prompt:SetAttribute("OwnerUserId", 0)
+			prompt.PromptButtonHoldBegan:Connect(function(who)
+				local data = DataManager.get(who)
+				pressedFull[who] = data ~= nil and data.Held ~= false
+			end)
 			prompt.Triggered:Connect(function(who)
 				useSlot(who, index, slotIndex)
 			end)

@@ -35,8 +35,9 @@ local OTHERS = 0.4 -- effect quality
 local OTHERS_RANGE = 450 -- studs from the camera; further away the big effects are skipped
 local OTHERS_GROW, OTHERS_CRACK, OTHERS_CREATURE = 0.5, 0.6, 2.2 -- seconds
 
-local CREEP_TO = Vector3.new(5.2, 7.2, 0) -- how far the egg gets in slow motion, from the lane's middle
-local SPEED_UP = 0.3 -- seconds from slow motion to full speed
+local CREEP_LEFT = 0.65 -- share of the pull still in the bands when the slow motion ends
+local WHIP_TIME = 0.45 -- seconds to swing from the slow-motion shot to behind the egg
+local WHITE_OUT = 0.2 -- seconds before the burst when the shell finally turns white
 local CLOSE_FOV = 45 -- close-ups of the egg and small creatures; giants get a wider lens
 local STAGE_POP = 0.38 -- how long one growth step takes; the rest of the stage it sits there
 local GROW_TIME = 0.75 -- a hatched giant's burst up to full size
@@ -194,6 +195,42 @@ local function creatureFov(height: number): number
 	return CLOSE_FOV + math.min(height / 100, 1) * 15
 end
 
+-- WORLD TEXT --------------------------------------------------------------------
+-- The map's floating signs clutter the close-ups. Shrinking MaxDistance hides
+-- them without touching Enabled, which the server switches when players come
+-- and go. The old distances are kept, also for signs that stream out meanwhile.
+local HIDDEN = 0.05
+local signs: { [BillboardGui]: number } = {}
+local signLink: RBXScriptConnection? = nil
+local function hideSign(item: Instance)
+	if item:IsA("BillboardGui") then
+		if not signs[item] then
+			signs[item] = item.MaxDistance
+		end
+		item.MaxDistance = HIDDEN
+	end
+end
+local function showSigns()
+	if signLink then
+		signLink:Disconnect()
+		signLink = nil
+	end
+	for sign, distance in signs do
+		sign.MaxDistance = distance
+	end
+	table.clear(signs)
+end
+local function hideSigns()
+	showSigns()
+	local map = workspace:FindFirstChild("YeetMap")
+	if map then
+		signLink = map.DescendantAdded:Connect(hideSign)
+		for _, item in map:GetDescendants() do
+			hideSign(item)
+		end
+	end
+end
+
 local function restoreCamera()
 	Flight.active = false
 	ownThread = nil
@@ -239,6 +276,7 @@ local function handBack()
 			break
 		end
 	end
+	showSigns()
 	restoreCamera()
 end
 
@@ -345,9 +383,10 @@ local function eggPoser(egg: BasePart): (Vector3, Vector3, CFrame?) -> ()
 	end
 end
 
--- White cracks that branch out from the side facing `toward`. They are welded
--- to the egg, which must stand straight right now. Returns set(progress 0..1).
-local function crackShell(egg: BasePart, toward: Vector3, branches: number): (number) -> ()
+-- White cracks with an `edge` coloured rim that branch out from the side facing
+-- `toward`. They are welded to the egg, which must stand straight right now.
+-- Returns set(progress 0..1).
+local function crackShell(egg: BasePart, toward: Vector3, branches: number, edge: Color3): (number) -> ()
 	local half = egg.Size / 2
 	local front = (toward + UP * 0.25).Unit
 	local right = front:Cross(UP).Unit
@@ -366,19 +405,25 @@ local function crackShell(egg: BasePart, toward: Vector3, branches: number): (nu
 			local to = onShell(angle, reach)
 			local wide = width * (1 - 0.7 * (step - 1) / steps)
 			local middle = (from + to) / 2
-			-- Deep enough to show even where the egg isn't a perfect ellipsoid.
-			local part = prop(Vector3.new(wide, half.X * 0.16, (to - from).Magnitude + wide * 0.6), WHITE, Enum.Material.Neon)
-			part.Name = "Crack"
-			part.Transparency = 1
-			part.Anchored, part.Massless = false, true
 			local offset = CFrame.lookAt(middle, to, middle.Unit)
-			part.CFrame = egg.CFrame * offset
-			local weld = Instance.new("Weld")
-			weld.Part0, weld.Part1, weld.C0 = egg, part, offset
-			weld.Parent = part
-			part.Parent = egg
+			local long = (to - from).Magnitude
 			local at = start + step * 0.11
-			table.insert(pieces, { Part = part, Offset = offset, Weld = weld, At = at })
+			-- Deep enough to show even where the egg isn't a perfect ellipsoid.
+			-- The rim is wider but lower, so the white always lies on top.
+			for layer = 1, 2 do
+				local rim = layer == 1
+				local across = if rim then wide * 1.5 + half.X * 0.05 else wide
+				local part = prop(Vector3.new(across, half.X * (if rim then 0.13 else 0.2), long + across * 0.6), if rim then edge else WHITE, if rim then Enum.Material.SmoothPlastic else Enum.Material.Neon)
+				part.Name = "Crack"
+				part.Transparency = 1
+				part.Anchored, part.Massless = false, true
+				part.CFrame = egg.CFrame * offset
+				local weld = Instance.new("Weld")
+				weld.Part0, weld.Part1, weld.C0 = egg, part, offset
+				weld.Parent = part
+				part.Parent = egg
+				table.insert(pieces, { Part = part, Offset = offset, Weld = weld, At = at })
+			end
 			if steps > 4 and step == 3 then
 				branch(angle + 0.5, reach, 2, wide * 0.7, at)
 			end
@@ -399,29 +444,26 @@ local function crackShell(egg: BasePart, toward: Vector3, branches: number): (nu
 end
 
 -- THE SHOW ---------------------------------------------------------------------
--- Slow motion while the die rolls: the bands snap, light bursts, and the egg
--- creeps out of the slingshot. Returns where the egg ends up.
-local function slowRelease(egg: BasePart, wake: any, info: any, pulled: Vector3, side: number, colors: { Color3 }, stage: Instance): Vector3
+-- Slow motion while the die rolls: light opens up around the slingshot and the
+-- egg creeps forward in its bands. It stays on the line of the pull, because
+-- SlingshotView keeps the bands taut on it until SlingshotView.launch. Returns
+-- where the egg ends up.
+local function slowRelease(egg: BasePart, wake: any, info: any, side: number, colors: { Color3 }, stage: Instance): Vector3
 	local lane = Vector3.new(0, 0, info.Origin.Z)
-	local loaded, creepTo = lane + Launch.LoadedAt, lane + CREEP_TO
+	local loaded, pull = lane + Launch.LoadedAt, Launch.PullBack * info.Charge
 	local set = slowBurst(loaded, colors, stage)
-	local whip = Launch.ReleaseHold + Launch.ReleaseTime -- the bands snap in real time
 	during(Timing.Die, function(dt, s, time)
-		local position
-		if time < whip then
-			position = pulled:Lerp(loaded, math.clamp((time - Launch.ReleaseHold) / Launch.ReleaseTime, 0, 1) ^ 2)
-		else
-			position = loaded:Lerp(creepTo, (time - whip) / (Timing.Die - whip))
-		end
-		egg.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, -time * 1.2)
+		local position = loaded + pull * (1 - (1 - CREEP_LEFT) * s)
+		egg.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, -time * 0.5)
 		wake.update(position, time * 0.15, 0)
 		set(s)
-		-- Past the pad's edge, so no player can stand in the way. It aims above
-		-- the egg to keep the upper screen free for the die.
-		local eye = lane + Vector3.new(11 - 8 * s, 4.8 + s, side * (12.5 + s))
-		cutTo(CFrame.lookAt(eye, Vector3.new(position.X, 9 + s * 1.6, position.Z)), 56 - 5 * s, dt)
+		-- From down the lane, because the pad's spikes stand on both sides. It looks
+		-- between the arms at the egg and the player behind it, and aims above the
+		-- egg to keep the upper screen free for the die.
+		local eye = lane + Vector3.new(19 - 5 * s, 8.5 - s, side * 5)
+		cutTo(CFrame.lookAt(eye, lane + Vector3.new(-4, 7.4, 0)), 48 - 4 * s, dt)
 	end)
-	return creepTo
+	return loaded + pull * CREEP_LEFT
 end
 
 -- Everything it builds goes in `stage`, which the caller always destroys.
@@ -445,7 +487,8 @@ local function runFlight(info: any, stage: Folder)
 	local slingTrail = SlingshotView.decorate(egg, info.Slingshot)
 	local power = (Launch.Power[info.Grade] or 1) * (if isMine then 1 else 0.5)
 
-	-- RELEASE
+	-- SLOW MOTION, then the release
+	local charge: number = info.Charge -- what is left of the pull at the release
 	if isMine then
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -463,32 +506,30 @@ local function runFlight(info: any, stage: Folder)
 		}
 		ui.callout(info.Grade, gradeColors[info.Grade] or Color3.fromRGB(215, 215, 225))
 		local strong = info.Grade == "OVERCHARGED!" or info.Grade == "FRAME PERFECT!"
-		setShake(if strong then 3.4 else 1.8)
-		VFX.bloom(if strong then 0.9 else 0.55, 0.5)
+		setShake(1.4)
+		VFX.bloom(0.45, 0.4)
 		flash(trailConfig.Colors[1]:Lerp(WHITE, 0.6), 0.45, 0.35)
 		reveal.begin(info)
 		reveal.rollDie()
+		local loaded = Vector3.new(0, 0, info.Origin.Z) + Launch.LoadedAt
+		VFX.streaks(loaded, trailConfig.Colors[1], 24, 70, 2.2)
+		VFX.shock(CFrame.new(loaded) * CFrame.Angles(0, 0, math.pi / 2), WHITE, 12, 0.5, 1.6)
+		local slow = Instance.new("Folder")
+		slow.Name = "SlowMotion"
+		slow.Parent = stage
+		start = slowRelease(egg, wake, info, side, trailConfig.Colors, slow)
+		slow:Destroy()
+		charge *= CREEP_LEFT
+		-- Time snaps back to normal and the bands let go.
+		VFX.bloom(if strong then 0.7 else 0.45, 0.4)
+		setShake(if strong then 3.4 else 2.4)
 	end
 	if worthIt(info.Origin) then
 		VFX.launch(info.Origin, trailConfig.Colors[1], power)
 	end
 	PadFX.launch(info.Origin, power, isMine)
-	SlingshotView.launch(info.Origin.Z, info.Slingshot, power, isMine, info.Charge)
-	if isMine then
-		local slow = Instance.new("Folder")
-		slow.Name = "SlowMotion"
-		slow.Parent = stage
-		start = slowRelease(egg, wake, info, start, side, trailConfig.Colors, slow)
-		slow:Destroy()
-		-- Time snaps back to normal.
-		local across = CFrame.new(start) * CFrame.Angles(0, 0, math.pi / 2)
-		VFX.shock(across, WHITE, 16, 0.4, 2)
-		VFX.shock(across, trailConfig.Colors[1], 26, 0.55, 2.6)
-		VFX.streaks(start, trailConfig.Colors[1], 30, 120, 2.6)
-		VFX.bloom(0.45, 0.35)
-		setShake(2.4)
-		Audio.play("Whoosh", 1.25, 1)
-	end
+	-- This also plays the slingshot's own release sound.
+	SlingshotView.launch(info.Origin.Z, info.Slingshot, power, isMine, charge)
 
 	-- FLIGHT
 	-- A tiny throw is drawn a little longer than it scored, so the egg always
@@ -499,8 +540,7 @@ local function runFlight(info: any, stage: Folder)
 	local peak = math.min(Launch.ArcBase + studs * Launch.ArcGrow, Launch.ArcMax)
 	local bounceTime = if info.Bounced then Launch.BounceTime else 0
 	local duration = info.FlightTime + bounceTime
-	local blend = if isMine then SPEED_UP else Launch.ReleaseTime
-	local elapsed, hold = 0, if isMine then 0 else Launch.ReleaseHold -- a beat of hitstop on release
+	local elapsed, hold = 0, Launch.ReleaseHold -- a beat of hitstop on release
 	local biomeIndex, bouncedYet, padShown = 1, false, false
 	local debt = 0 -- hitstop time still to catch up, so the flight keeps its length
 	local lastX, fast = start.X, 0
@@ -556,8 +596,8 @@ local function runFlight(info: any, stage: Folder)
 		end
 
 		local position = Vector3.new(math.min(meters * perMeter, wallX), y, info.Origin.Z)
-		if elapsed < blend then
-			position = start:Lerp(position, (elapsed / blend) ^ 2)
+		if elapsed < Launch.ReleaseTime then
+			position = start:Lerp(position, (elapsed / Launch.ReleaseTime) ^ 2)
 		end
 		if hold <= 0 then -- keep the FOV kick through hitstop
 			local speed = (position.X - lastX) / math.max(dt, 1 / 1000)
@@ -606,7 +646,7 @@ local function runFlight(info: any, stage: Folder)
 			eye = keepClear(Vector3.new(eye.X, math.max(eye.Y, 6), eye.Z))
 			local wide = if VFX.calm() then Launch.CalmFov else Launch.FlightFov + (Launch.FastFov - Launch.FlightFov) * rush
 			fov += (wide - fov) * ease(dt, 9)
-			local whip = math.min(elapsed / Launch.CameraWhip, 1)
+			local whip = math.min(elapsed / WHIP_TIME, 1)
 			local chase = CFrame.lookAt(eye, position + Vector3.new(16, 0, 0))
 			cutTo(cameraFrom:Lerp(chase, whip * whip * (3 - 2 * whip)), fov, dt)
 			VFX.speedLines(rush, GameConfig.Biomes[biomeIndex].Glow, dt)
@@ -654,11 +694,15 @@ local function runFlight(info: any, stage: Folder)
 	end
 	slingTrail.stop()
 	ribbon.Enabled = false
+	light.Brightness, light.Range = 0.8, 24
+	if isMine then
+		hideSigns()
+	end
 	local groundColor = BiomeConfig.getStyle(biomeIndex).GroundA
 	local impact = landing + UP * 2
 	crater(landing, groundColor, Launch.CraterSize, stage)
 	if worthIt(landing) then
-		burst(impact, WHITE, 30 * quality, 34, 1.8)
+		burst(impact, groundColor, 24 * quality, 34, 1.6)
 		burst(landing + UP, groundColor:Lerp(WHITE, 0.6), 26 * quality, 30, 4, "Smoke")
 		VFX.shock(floorAt(landing), glow, 34, 0.6, 3)
 		VFX.shards(impact, { groundColor, groundColor:Lerp(WHITE, 0.25) }, math.floor(24 * quality), 46, 1.6, { Material = Enum.Material.SmoothPlastic })
@@ -670,14 +714,18 @@ local function runFlight(info: any, stage: Folder)
 		Audio.play("Boom", 1.1, 0.7)
 		ui.setDistance(info.Total)
 		setShake(Launch.LandShake)
-		VFX.bloom(0.5, 0.3)
+		VFX.bloom(0.15, 0.2)
 		VFX.speedLines(0, WHITE, 0)
+		-- Low on the screen and gone before the egg's own words come.
+		if info.NewBest or info.FirstThrow then
+			ui.lowerCallouts(true)
+		end
 		if info.NewBest then
 			ui.setNewBest()
-			ui.callout("NEW BEST!", Color3.fromRGB(255, 226, 60), 0.9)
+			ui.callout("NEW BEST!", Color3.fromRGB(255, 226, 60), 0.4)
 			Audio.fanfare(5)
 		elseif info.FirstThrow then
-			ui.callout("BEGINNER'S LUCK!", Color3.fromRGB(140, 255, 120), 0.9)
+			ui.callout("BEGINNER'S LUCK!", Color3.fromRGB(140, 255, 120), 0.4)
 			Audio.fanfare(4)
 		end
 		if back < 0 then
@@ -712,30 +760,33 @@ local function runFlight(info: any, stage: Folder)
 		cover.DepthMode = Enum.HighlightDepthMode.Occluded
 		cover.Parent = egg
 		whiten = cover
+		ui.callout("", WHITE, 0) -- in fast mode one may still be up
+		ui.lowerCallouts(false)
 		for index, item in stages do
 			reveal.showStage(index)
 			local from: number, to: number = scale, item.Scale
 			scale = to
-			local spot, tall = eggSpot(to), eggSize.Y * to
-			VFX.shock(floorAt(spot), if index % 2 == 0 then WHITE else glow, 9 + to * 7, 0.5, 1 + to * 0.4)
-			VFX.flare(spot + UP * (tall + 2), glow, 30 + index * 6, 0.5)
+			local spot = eggSpot(to)
+			-- Stage 1 is calm; every later one is louder. No bloom: a pale shell
+			-- would burn out and lose its spots.
 			if index > 1 then
+				VFX.shock(floorAt(spot), glow, 9 + to * 7, 0.5, 1 + to * 0.4)
 				burst(spot + UP, groundColor:Lerp(WHITE, 0.6), 8 + index * 4, 14 + to * 6, 2 + to, "Smoke")
 				VFX.shards(spot + UP, { groundColor, WHITE }, 4 + index * 3, 24 + to * 7, 0.6 + to * 0.25, {
 					Material = Enum.Material.SmoothPlastic, Spread = Vector3.new(eggSize.X * to, 0, eggSize.Z * to),
 				})
-				VFX.bloom(0.15 + index * 0.13, 0.4)
 			end
-			setShake(0.5 + index * 0.65)
+			setShake(0.15 + (index - 1) * 0.9)
 			light.Range = math.min(24 + index * 8, 60)
-			light.Brightness = 2 + index * 0.8
-			local glare = if VFX.calm() then 0.15 else 0.45 + index * 0.06
+			light.Brightness = 0.6 + index * 0.25
+			local glare = (index - 1) * (if VFX.calm() then 0.02 else 0.06)
+			local bump = if index == 1 then 0.03 else 0.06
 			during(Timing.Stage, function(dt, _, time)
 				local p = math.min(time / STAGE_POP, 1)
 				local pulse = math.sin(p * math.pi)
-				local size = from + (to - from) * popOut(p) + pulse * 0.06 * to
+				local size = from + (to - from) * popOut(p) + pulse * bump * to
 				-- It stretches up as it pops, then breathes until the next stage.
-				local stretch = pulse * 0.1 + math.sin(time * 9) * 0.012 * p
+				local stretch = pulse * bump * 1.6 + math.sin(time * 9) * 0.012 * p
 				poseEgg(Vector3.new(size * (1 - stretch), size * (1 + stretch), size * (1 - stretch)), spot)
 				cover.FillTransparency = 1 - glare * (1 - p)
 				shootEgg(to, 0, dt, 9)
@@ -759,19 +810,35 @@ local function runFlight(info: any, stage: Folder)
 	rays.Parent = stage
 	local setRays = VFX.crack(middle, tier.Color, rays, if isMine then 8 + rank else 4)
 	local setCracks: ((number) -> ())? = nil
+	local rayLight: PointLight? = nil
 	if isMine then
-		setCracks = crackShell(egg, Vector3.new(-back * math.cos(angle), 0, math.sin(angle)), 5 + math.floor(rank / 2))
+		-- Coloured and see-through, or they would hide the shell and its cracks.
+		for _, item in rays:GetDescendants() do
+			if item:IsA("Beam") then
+				item.Color = ColorSequence.new(tier.Color)
+				item.LightEmission, item.Brightness = 0.5, 0.8
+				item.Transparency = NumberSequence.new(0.55, 1)
+			elseif item:IsA("PointLight") then
+				rayLight = item
+			end
+		end
+		setCracks = crackShell(egg, Vector3.new(-back * math.cos(angle), 0, math.sin(angle)), 5 + math.floor(rank / 2), tier.Color:Lerp(Color3.new(0, 0, 0), 0.6))
 		reveal.crack()
 	end
 	local gentle = if VFX.calm() then 0.3 else 1
-	during(if isMine then Timing.Crack + Timing.RankCrack * rank else OTHERS_CRACK, function(dt, s, time)
+	local crackTime = if isMine then Timing.Crack + Timing.RankCrack * rank else OTHERS_CRACK
+	during(crackTime, function(dt, s, time)
 		setRays(s)
 		local rattle = (0.03 + s * 0.09) * gentle
 		local swell = scale * (1 + s * s * 0.06)
 		poseEgg(Vector3.one * swell, spot, CFrame.Angles(math.sin(time * 53) * rattle * 0.6, 0, math.sin(time * 41) * rattle))
 		if setCracks and whiten then
 			setCracks(math.min(s * 1.25, 1)) -- all open a moment before it bursts
-			whiten.FillTransparency = 1 - s ^ 3 * (if VFX.calm() then 0.35 else 0.75)
+			local last = math.clamp((time - crackTime + WHITE_OUT) / WHITE_OUT, 0, 1)
+			whiten.FillTransparency = 1 - last * last * (if VFX.calm() then 0.3 else 0.7)
+			if rayLight then
+				rayLight.Brightness = s * 1.2 -- after setRays, which makes it far brighter
+			end
 			setShake(s * (0.6 + rank * 0.14))
 			shootEgg(scale, s * 0.06, dt, 8)
 		end
@@ -811,8 +878,8 @@ local function runFlight(info: any, stage: Folder)
 
 	if isMine then
 		reveal.showCreature()
-		VFX.bloom(0.4 + rank * 0.08, 0.35)
-		flash(WHITE, 0.4, 0.25)
+		VFX.bloom(0.12 + rank * 0.03, 0.18)
+		flash(WHITE, 0.6, 0.18)
 		setShake(1.4 + rank * 0.35)
 		if pet.Tier == "Secret" then
 			VFX.glitch(1.1)

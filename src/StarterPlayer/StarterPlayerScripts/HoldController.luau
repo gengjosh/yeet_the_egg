@@ -25,7 +25,8 @@ local PREVIEW_RANGE = 45 -- studs from the middle of the pen
 local GRACE = 0.6 -- the click that ended the reveal must not place the creature too
 local SURE_TIME = 2.5 -- seconds to press Sell again
 local TAP_TIME, TAP_MOVE = 0.35, 14 -- a longer or wider touch turns the camera
-local FADE, FADE_GROW = 0.8, Vector3.one * 0.4
+local FADE, FADE_GROW = 0.84, Vector3.one * 0.4
+local TALL = 9 -- studs. Anything taller hides the pen, so all of it fades
 
 local HoldController = {}
 
@@ -356,8 +357,9 @@ local function buildBar()
 	}
 end
 
--- OUR OWN VIEW: parts of the held creature between the camera and us turn
--- see-through, on this screen only.
+-- OUR OWN VIEW, on this screen only: a tall creature in our hands turns
+-- see-through until we zoom out. Of a smaller one only the parts between the
+-- camera and us do.
 local heldModel: Model? = nil
 local heldParts: { BasePart } = {}
 local nextScan = 0
@@ -402,11 +404,16 @@ local function clearView(root: BasePart, dt: number)
 	if firstPerson then
 		way = view.LookVector * 12
 	end
+	local height = model:GetAttribute("Height") or 0
+	local isTall = height > TALL
 	-- One in the arms only gets in the way in first person.
-	local check = firstPerson or model:GetAttribute("Overhead") == true
+	local check = not isTall and (firstPerson or model:GetAttribute("Overhead") == true)
+	-- Bigger ones need more distance before they fit on the screen again.
+	local near = 15 + height * 0.6
+	local whole = if isTall then FADE * math.clamp((near * 1.5 - way.Magnitude) / (near * 0.5), 0, 1) else 0
 	local amount = math.min(dt * 10, 1)
 	for _, part in heldParts do
-		local goal = 0
+		local goal = whole
 		if check then
 			local at, half = part.CFrame, part.Size / 2 + FADE_GROW
 			local enter = hitBox(at:PointToObjectSpace(view.Position), at:VectorToObjectSpace(way), -half, half)
