@@ -147,14 +147,29 @@ function DevPanel.start(ui: any)
 			end
 			return options
 		end
-		local dice, rarities = {}, {}
-		for _, face in GameConfig.LuckDie do
-			table.insert(dice, { Caption = "x" .. face.Multiplier, Value = face.Multiplier, Color = face.Color })
+		heading("NEXT LAUNCH: DICE (tap a die to change it)")
+		local diceRow = grid(GameConfig.MaxDice, 60)
+		for index = 1, GameConfig.MaxDice do
+			local _, label = add(diceRow, `Die {index}`, OFF, function()
+				ask("Dice", index, (state.Dice[index] + 1) % 7)
+			end, function()
+				return state.Dice[index] > 0
+			end)
+			table.insert(refreshers, function()
+				label.Text = if state.Dice[index] > 0 then tostring(state.Dice[index]) else "?"
+			end)
 		end
+		local allDice = grid(3, 60)
+		for _, option in { { "ALL 1s", 1 }, { "ALL 6s", 6 }, { "ROLL THEM ALL", 0 } } :: { any } do
+			add(allDice, option[1], OFF, function()
+				ask("Dice", 0, option[2])
+			end)
+		end
+
+		local rarities = {}
 		for _, tier in GameConfig.TierOrder do
 			table.insert(rarities, { Caption = tier, Value = tier, Color = GameConfig.Tiers[tier].Color })
 		end
-		force("MULTIPLIER", "Luck", "Luck", dice)
 		force("RARITY", "Rarity", "Tier", rarities)
 		force("SIZE", "Size", "Size", fromLayer(GameConfig.Sizes))
 		force("SKIN", "Skin", "Skin", fromLayer(GameConfig.Mutations))

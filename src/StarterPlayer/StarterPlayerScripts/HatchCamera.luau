@@ -1,6 +1,6 @@
 --!strict
 -- HatchCamera: the clock and the camera of our own launch, shared by Flight,
--- DieShow and Hatch. Shake, flashes and the framing of shots live here, so the
+-- DiceShow and Hatch. Shake, flashes and the framing of shots live here, so the
 -- "Reduce shake and flashes" setting is obeyed in one place.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -129,12 +129,7 @@ local function updateGrade()
 end
 
 -- SHOTS ----------------------------------------------------------------------------
-HatchCamera.free = false -- DieShow films high above the lane, outside the box
-
 function HatchCamera.keepClear(position: Vector3): Vector3
-	if HatchCamera.free then
-		return position
-	end
 	return Vector3.new(position.X, math.clamp(position.Y, GameConfig.getGroundY(position.X) + 1.5, SAFE_Y), math.clamp(position.Z, -SAFE_Z, SAFE_Z))
 end
 local keepClear = HatchCamera.keepClear
@@ -174,7 +169,6 @@ end
 
 local function reset()
 	shake, punch, grey, flashAt = 0, 0, 0, -10
-	HatchCamera.free = false
 end
 -- Around our own launch, from the thread that plays it.
 function HatchCamera.take()

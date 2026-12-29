@@ -202,11 +202,11 @@ local SOUNDS: { [string]: { { any } } } = {
 	-- Glass: high, quick and ringing.
 	Crystal = { { 0, "Tick", 2.2, 0.5 }, { 0.09, "Whoosh", 1.5, 0.8 }, { 0.16, "Boom", 2.6, 0.5 }, { 0.16, "Tick", 3.2, 1 }, { 0.2, "Tick", 4, 0.8 }, { 0.27, "Tick", 3.6, 0.6 }, { 0.36, "Tick", 4.4, 0.4 } },
 	-- A roar and a hiss.
-	Inferno = { { 0, "Splat", 0.45, 0.6 }, { 0.08, "Whoosh", 0.5, 1 }, { 0.15, "Boom", 0.85, 0.75 }, { 0.24, "Splat", 1.9, 0.5 } },
-	-- The crack of a bolt, then thunder rolling after it.
-	Storm = { { 0, "Tick", 5, 0.5 }, { 0.05, "Tick", 6, 0.5 }, { 0.1, "Boom", 3, 0.7 }, { 0.13, "Whoosh", 1.7, 0.8 }, { 0.2, "Boom", 0.9, 0.7 }, { 0.42, "Boom", 0.55, 0.45 } },
-	-- Space holds its breath, then a huge low boom and falling stars.
-	Cosmic = { { 0, "Whoosh", 0.35, 0.8 }, { 0.12, "Boom", 0.42, 1 }, { 0.16, "Boom", 0.8, 0.6 }, { 0.16, "Whoosh", 1.2, 0.8 }, { 0.32, "Tick", 4.5, 0.7 }, { 0.4, "Tick", 3.8, 0.6 }, { 0.48, "Tick", 3.2, 0.5 }, { 0.58, "Tick", 2.6, 0.4 } },
+	Inferno = { { 0, "Splat", 0.45, 0.6 }, { 0.08, "Whoosh", 0.5, 1 }, { 0.15, "Boom", 1.5, 0.5 }, { 0.24, "Splat", 1.9, 0.5 } },
+	-- A sharp snap and one soft thump. The dice come right after it.
+	Storm = { { 0, "Tick", 5, 0.5 }, { 0.05, "Tick", 6, 0.5 }, { 0.1, "Boom", 2.6, 0.5 }, { 0.13, "Whoosh", 1.7, 0.8 } },
+	-- Space holds its breath, then a soft thump and falling stars.
+	Cosmic = { { 0, "Whoosh", 0.35, 0.8 }, { 0.14, "Boom", 1.6, 0.5 }, { 0.16, "Whoosh", 1.2, 0.8 }, { 0.32, "Tick", 4.5, 0.7 }, { 0.4, "Tick", 3.8, 0.6 }, { 0.48, "Tick", 3.2, 0.5 }, { 0.58, "Tick", 2.6, 0.4 } },
 }
 
 -- A launch leaves this lane. Snaps the bands and plays the slingshot's sound.

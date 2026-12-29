@@ -96,14 +96,22 @@ function DevService.start(hooks: Hooks)
 			return false
 		end
 	end
-	actions.Luck = force("ForceLuck", "multiplier", function(amount)
-		for _, face in GameConfig.LuckDie do
-			if face.Multiplier == amount then
-				return true
+	-- One die (1 to MaxDice), or 0 for all of them. 0 pips: roll it normally.
+	-- A slingshot with fewer dice only uses the first ones.
+	function actions.Dice(_, _, session, index, pips)
+		local function isWhole(value: any, most: number): boolean
+			return type(value) == "number" and value % 1 == 0 and value >= 0 and value <= most
+		end
+		if not isWhole(index, GameConfig.MaxDice) or not isWhole(pips, 6) then
+			return false, "Unknown die"
+		end
+		for die = 1, GameConfig.MaxDice do
+			if index == 0 or index == die then
+				session.ForceDice[die] = pips
 			end
 		end
-		return false
-	end)
+		return true, `Next launch, {if index == 0 then "every die" else "die " .. index}: {if pips == 0 then "rolled" else pips}`
+	end
 	actions.Rarity = force("ForceTier", "rarity", function(tier)
 		return type(tier) == "string" and GameConfig.Tiers[tier] ~= nil
 	end)
@@ -140,7 +148,7 @@ function DevService.start(hooks: Hooks)
 		return ok, message, {
 			Money = DevConfig.MoneyAmounts, Meteor = MeteorService.isActive(),
 			Infinite = session.InfiniteMoney, Slingshot = select(2, GameConfig.getSlingshot(session.DevSlingshot or data.Slingshot)),
-			Luck = session.ForceLuck, Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin,
+			Dice = session.ForceDice, Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin,
 		}
 	end
 

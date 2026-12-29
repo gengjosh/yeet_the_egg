@@ -1,5 +1,5 @@
 --!strict
--- HatchConfig: every number of the golden die and the egg hatch that you may
+-- HatchConfig: every number of the dice and the egg hatch that you may
 -- want to tune. Change a number, press Play, and use the dev panel's "NEXT
 -- LAUNCH" buttons to see it. Times are in seconds at normal speed; clicking and
 -- fast mode shorten all of them. Nothing in here changes the odds: the server has
@@ -21,37 +21,40 @@
 --   Secret          14.8             23.6                28.4
 --   Celestial       16.2             25.4                30.4
 --   Eternal         18.4             28.0                33.2
--- The die takes 3.8 (x100 and up: +0.9, meteor shower: +1.8). The longest whole
--- show, with the longest flight and no clicks at all, is about 61 seconds.
+-- The dice take 3.4 (two of them) to 4.5 (seven) before that, and 0.7 more in a
+-- meteor shower. The longest whole show, with the longest flight and no clicks at
+-- all, is about 59 seconds.
 local HatchConfig = {}
 
 local rgb = Color3.fromRGB
 
--- THE GOLDEN DIE -------------------------------------------------------------------
-HatchConfig.Die = {
-	Before = 0.6, -- the egg creeping forward in the slingshot, before the die
-	After = 0.35, -- and after it, just before the release
-
-	Size = 5, -- studs along one side
-	Ring = 13, -- how far the glowing ring is from the middle
-	-- It drops in from the left and touches the floor once after the drop and once
-	-- after every hop. Time and height (studs) of each hop.
-	Drop = 0.42, DropHeight = 16,
-	Hops = { { Time = 0.44, Height = 5 }, { Time = 0.36, Height = 3 }, { Time = 0.28, Height = 1.4 } },
-	Turns = 2.25, -- full turns it rolls while hopping
-	Rise = 0.3, -- rolls up onto an edge
-	Teeter = 0.75, Wobble = 6, -- balances there, wobbling this many degrees
-	Fall = 0.2, -- tips over onto the result
-	Freeze = 0.12, -- frozen beat before the multiplier slams in
-	Show = 0.95, -- the multiplier stays up
-	BigFrom = 100, -- this multiplier and up gets lightning and the gold burst
-	BigExtra = 0.9, -- and stays up this much longer
-	Bolts = 4,
-	Shake = { Bounce = 0.7, Land = 1.6, Big = 2.6, Meteor = 3 },
-
-	-- Meteor shower: a meteor hits the multiplier
-	MeteorFly = 0.65, MeteorFreeze = 0.08, MeteorShow = 1.1,
+-- THE DICE -------------------------------------------------------------------------
+-- Seconds after the release, for any number of dice: fewer are just done sooner.
+HatchConfig.Dice = {
+	-- The release: a white burst, seen from the front, then the camera swings aside
+	Near = 0.16, Swing = 0.18, Burst = 0.5, EggOut = 0.28,
 	Fov = 45,
+	Dim = 0.55, -- how dark everything behind the dice gets, 0 to 1
+
+	-- They drop in one after another
+	DropAt = 0.55, DropEvery = 0.06, DropTime = 0.2, DropBounce = 0.14,
+	-- Each jumps, grows and spins onto its number, overlapping with the next
+	SpinEvery = 0.16, SpinTime = 0.55,
+	Turns = 2, -- whole turns only
+	Jump = 1.5, Grow = 1.55, -- how high (in dice) and how much larger in mid-air
+	-- Its number stays above it, then flies up into the counter
+	NumberStay = 0.3, NumberFly = 0.2,
+	-- The total slams in, stays, and shrinks back up; then time goes on
+	TotalStay = 0.78, TotalShrink = 0.2, After = 0.16,
+	Flash = 0.22, Shake = 1.2,
+	-- Meteor shower: this long after the total a meteor sets off and hits it
+	MeteorAfter = 0.3, MeteorFly = 0.38,
+
+	-- Sizes, as shares of the screen's height; Widest: of its width, for the whole row
+	Size = 0.18, Smaller = 0.009, -- a die, and less for every die in the row
+	Gap = 1.28, -- from one die to the next, in dice
+	Widest = 0.76,
+	RowAt = 0.77, TotalAt = 0.4, -- from the top of the screen
 }
 
 -- THE HATCH ------------------------------------------------------------------------

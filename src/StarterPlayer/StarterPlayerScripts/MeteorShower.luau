@@ -553,7 +553,7 @@ local function buildCountdown(ui: any): (boolean, boolean, number) -> ()
 	local spring = Kit.spring(pill)
 	local icon, iconScale = meteorIcon(pill)
 	local title = Kit.plain(pill, 22, { Text = "METEOR SHOWER", Position = UDim2.fromOffset(42, 7), Size = UDim2.new(1, -50, 0, 27), ZIndex = 4 }, 3)
-	local boost = Kit.plain(pill, 26, { Text = `x{GameConfig.Meteor.DieBoost} LUCK`, Position = UDim2.fromOffset(42, 35), Size = UDim2.fromOffset(134, 29), TextColor3 = rgb(255, 238, 90), ZIndex = 4 }, 4)
+	local boost = Kit.plain(pill, 26, { Text = `x{GameConfig.Meteor.Boost} LUCK`, Position = UDim2.fromOffset(42, 35), Size = UDim2.fromOffset(134, 29), TextColor3 = rgb(255, 238, 90), ZIndex = 4 }, 4)
 	local timer = Kit.plain(pill, 26, { Text = "", ZIndex = 4 }, 4)
 
 	local shown, mode, last = false, "", -1

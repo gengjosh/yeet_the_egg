@@ -110,7 +110,7 @@ return function(ui: any, _screen: ScreenGui)
 	local priceLabel = plain(stage, 28, { Position = UDim2.fromOffset(SIDE_X, 56), Size = UDim2.fromOffset(SIDE_WIDTH, 34), TextXAlignment = LEFT, TextColor3 = GREEN, ZIndex = 2 }, 4)
 
 	-- "x1.00 > x1.30", or just "x1.30" when nothing would change.
-	local function compareRow(y: number, icon: string, caption: string): (number, number) -> ()
+	local function compareRow(y: number, icon: string, caption: string, pattern: string): (number, number) -> ()
 		local row = make("Frame", { Name = caption, BackgroundTransparency = 1, Position = UDim2.fromOffset(SIDE_X, y), Size = UDim2.fromOffset(SIDE_WIDTH, 48), ZIndex = 2 }, stage)
 		UIIcons.make(icon, 46, { Position = UDim2.new(0, 23, 0.5, 0) }, row)
 		plain(row, 19, { Text = caption, Position = UDim2.fromOffset(52, 0), Size = UDim2.new(0, 74, 1, 0), TextXAlignment = LEFT }, 3)
@@ -128,12 +128,12 @@ return function(ui: any, _screen: ScreenGui)
 		local after = plain(values, 32, { LayoutOrder = 3, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X }, 5)
 		return function(now: number, new: number)
 			before.Visible, arrow.Visible = now ~= new, now ~= new
-			before.Text, after.Text = string.format("x%.2f", now), string.format("x%.2f", new)
+			before.Text, after.Text = string.format(pattern, now), string.format(pattern, new)
 			after.TextColor3 = if new > now then YELLOW elseif new < now then WORSE else WHITE
 		end
 	end
-	local setPower = compareRow(96, "Distance", "POWER")
-	local setLuck = compareRow(146, "Luck", "LUCK")
+	local setPower = compareRow(96, "Distance", "POWER", "x%.2f")
+	local setDice = compareRow(146, "Odds", "DICE", "%d")
 	local throwLabel = plain(stage, 18, { RichText = true, Position = UDim2.fromOffset(SIDE_X, 200), Size = UDim2.fromOffset(SIDE_WIDTH, 28), TextXAlignment = LEFT, ZIndex = 2 }, 3)
 
 	local main, mainCaption = Kit.button(stage, { Name = "Buy", Position = UDim2.fromOffset(SIDE_X, STAGE_HEIGHT - 92), Size = UDim2.new(1, -SIDE_X - 14, 0, 78), ZIndex = 3 }, "", BUY)
@@ -257,7 +257,7 @@ return function(ui: any, _screen: ScreenGui)
 		paintMain()
 		local current = GameConfig.getSlingshot(latest.Slingshot)
 		setPower(current.Power, chosen.Power)
-		setLuck(current.Luck, chosen.Luck)
+		setDice(current.Dice, chosen.Dice)
 		-- The same sum the server does for a clean throw, before its 3% spread.
 		local base = GameConfig.getMaxDistance(latest.Strength, latest.Rebirths)
 		local now = GameConfig.commas(math.min(base * current.Power, GameConfig.MaxDistance)) .. "m"

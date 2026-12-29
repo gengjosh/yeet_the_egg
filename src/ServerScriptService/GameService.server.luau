@@ -39,7 +39,7 @@ type Session = {
 	-- Dev panel only. Never saved.
 	InfiniteMoney: boolean,
 	DevSlingshot: string?, -- used instead of the equipped one
-	ForceLuck: number?, -- these four apply to the next launch, then clear
+	ForceDice: { number }, -- 1 to 6 for each die, 0 rolls it. These four apply to the next launch, then clear
 	ForceTier: string?,
 	ForceSize: string?,
 	ForceSkin: string?,
@@ -68,7 +68,7 @@ local function getIncome(data: any): number
 			total += GameConfig.getPetIncome(pet)
 		end
 	end
-	return total
+	return total * GameConfig.getRebirthMoney(data.Rebirths)
 end
 
 -- The slingshot in use: the equipped one, unless the dev panel picked another.
@@ -143,9 +143,17 @@ end
 -- What the dev panel picked for the next launch. Nil = roll it.
 type Forced = { Tier: string?, Size: string?, Skin: string? }
 
+local function multiply(dice: { number }): number
+	local total = 1
+	for _, pips in dice do
+		total *= pips
+	end
+	return total
+end
+
 -- Rolls the creature, its size and its skin, one after the other. Returns the pet
 -- and the true odds the reveal shows on the way (GameConfig.getReveal).
-local function rollPet(biomeIndex: number, baseLuck: number, die: number, boost: number, forced: Forced): (any, any)
+local function rollPet(biomeIndex: number, dice: { number }, boost: number, forced: Forced): (any, any)
 	local tier = forced.Tier
 	if tier then
 		-- Its odds have to come from a biome that has it.
@@ -154,7 +162,7 @@ local function rollPet(biomeIndex: number, baseLuck: number, die: number, boost:
 			biomeIndex -= 1
 		end
 	end
-	local tierName: string = tier or roll(GameConfig.getTierOdds(biomeIndex, baseLuck * die * boost)).Name
+	local tierName: string = tier or roll(GameConfig.getTierOdds(biomeIndex, multiply(dice) * boost)).Name
 	local names = GameConfig.Pets[tierName]
 	local pet = {
 		Uid = HttpService:GenerateGUID(false),
@@ -164,7 +172,7 @@ local function rollPet(biomeIndex: number, baseLuck: number, die: number, boost:
 		Mutation = forced.Skin or roll(GameConfig.getLayerOdds(GameConfig.Mutations)).Name,
 		OneIn = 1,
 	}
-	local reveal = GameConfig.getReveal(pet, biomeIndex, baseLuck, boost)
+	local reveal = GameConfig.getReveal(pet, biomeIndex, #dice, boost)
 	pet.OneIn = reveal.Skin
 	return pet, reveal
 end
@@ -276,12 +284,16 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	local score = math.floor(if isFirst then unaided else total)
 	-- Everything is decided here, before the first frame of the animation. The
 	-- creature goes into the save now, so leaving mid-reveal can't lose it.
-	local base = GameConfig.getRebirthLuck(data.Rebirths) * grade.Luck * slingshot.Luck
-	local die = session.ForceLuck or roll(GameConfig.getDieOdds()).Multiplier
-	local boost = if MeteorService.isActive() then GameConfig.Meteor.DieBoost else 1
+	local dice = {}
+	for index = 1, slingshot.Dice do
+		local forced = session.ForceDice[index]
+		dice[index] = if forced > 0 then forced else rng:NextInteger(1, 6)
+	end
+	local boost = if MeteorService.isActive() then GameConfig.Meteor.Boost else 1
 	local biomeIndex = GameConfig.getBiomeIndex(total)
-	local pet, reveal = rollPet(biomeIndex, base, die, boost, { Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin })
-	session.ForceLuck, session.ForceTier, session.ForceSize, session.ForceSkin = nil, nil, nil, nil
+	local pet, reveal = rollPet(biomeIndex, dice, boost, { Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin })
+	session.ForceDice = table.create(GameConfig.MaxDice, 0)
+	session.ForceTier, session.ForceSize, session.ForceSkin = nil, nil, nil
 	local isRarest = data.RarestHatch > 0 and pet.OneIn > data.RarestHatch
 	table.insert(data.Backpack, pet)
 	local flight = { Uid = pet.Uid, Pet = pet, Distance = score, At = os.clock() }
@@ -293,7 +305,7 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 		Grade = grade.Grade, First = first, Total = total, Bounced = bounced, FlightTime = GameConfig.getFlightTime(first),
 		Charge = math.min(charge, 1), FirstThrow = isFirst, NewBest = data.BestDistance > 0 and score > data.BestDistance,
 		NewRarest = isRarest, Biome = biomeIndex, Pet = pet, Reveal = reveal, Income = GameConfig.getPetIncome(pet),
-		Luck = { Base = base, Die = die, Boost = boost, Total = base * die * boost },
+		Luck = { Dice = dice, Boost = boost, Total = multiply(dice) * boost },
 	})
 	streamFlight(player, total, origin.Z)
 
@@ -387,7 +399,7 @@ local function purchase(player: Player, kind: unknown, id: unknown): (boolean, s
 		data.Cash = if free then data.Cash else 0
 		data.Level, data.XP, data.StrengthBought = 1, 0, 0
 		publish(player)
-		return true, "REBORN! Luck and Distance up forever!"
+		return true, "REBORN! Money and Distance up forever!"
 	end
 	return false, "Unknown purchase"
 end
@@ -616,7 +628,7 @@ local function onPlayer(player: Player)
 	if not data then
 		return
 	end
-	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, InFlight = nil, PlacedAt = 0, Models = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, DevSlingshot = nil, ForceLuck = nil, ForceTier = nil, ForceSize = nil, ForceSkin = nil }
+	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, InFlight = nil, PlacedAt = 0, Models = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, DevSlingshot = nil, ForceDice = table.create(GameConfig.MaxDice, 0), ForceTier = nil, ForceSize = nil, ForceSkin = nil }
 	sessions[player] = session
 	player:SetAttribute("Pen", 0)
 	player:SetAttribute("Carrying", false)
@@ -691,7 +703,8 @@ local function resetPlayer(player: Player): (boolean, string)
 	setTraining(player, session, nil)
 	session.ChargeStart = nil
 	session.InfiniteMoney, session.DevSlingshot = false, nil
-	session.ForceLuck, session.ForceTier, session.ForceSize, session.ForceSkin = nil, nil, nil, nil
+	session.ForceDice = table.create(GameConfig.MaxDice, 0)
+	session.ForceTier, session.ForceSize, session.ForceSkin = nil, nil, nil
 	player:SetAttribute("InfiniteMoney", false)
 	CreatureService.clear(player)
 	DataManager.reset(player)

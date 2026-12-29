@@ -12,6 +12,7 @@ local rgb = Color3.fromRGB
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local YELLOW, OFF, ON, HOT = rgb(255, 232, 70), rgb(92, 84, 160), rgb(255, 150, 30), rgb(255, 96, 40)
 local ROW, TALL = 62, 82 -- creatures get a second line for their names
+local MILESTONES = { 10, 100, 1000, 10000, 100000, 0 } -- dice totals; the last row is the best roll
 
 return function(ui: any)
 	local list = ui.makePanel("Odds", "Your Odds", rgb(165, 85, 255))
@@ -20,7 +21,7 @@ return function(ui: any)
 		order += 1
 		return order
 	end
-	local face = 0 -- the starting multiplier picked, or 0 for a whole launch
+	local dice, pickedDice = 2, false
 	local biome = 1
 	local pickedBiome = false
 	local stats: any = nil
@@ -85,13 +86,13 @@ return function(ui: any)
 
 	local summary = plain(list, 20, { Size = UDim2.new(1, 0, 0, 54), LayoutOrder = nextOrder(), TextWrapped = true, TextXAlignment = LEFT, TextColor3 = SOFT }, 3)
 
-	heading("STARTING MULTIPLIER")
-	local paintFaces = choices(5, #GameConfig.LuckDie + 1, function(index)
-		return if index == 1 then "ANY ROLL" else "x" .. GameConfig.LuckDie[index - 1].Multiplier, OFF
+	heading("HOW MANY DICE")
+	local paintDice = choices(6, GameConfig.MaxDice - 1, function(index)
+		return `{index + 1} DICE`, OFF
 	end, function(index)
-		face = index - 1
+		dice, pickedDice = index + 1, true
 	end, function(index)
-		return face == index - 1
+		return dice == index + 1
 	end)
 	heading("WHERE IT LANDS")
 	local paintBiomes = choices(3, #GameConfig.Biomes, function(index)
@@ -133,43 +134,40 @@ return function(ui: any)
 		local item = GameConfig.findByName(GameConfig.Mutations, entry.Name)
 		return entry.Name, `earns x{item.Multiplier}`, item.Color:Lerp(WHITE, 0.25)
 	end)
-	local dieRows = fixed("THE GOLDEN DIE", "Rolled at every launch. It multiplies your luck for that egg.", GameConfig.getDieOdds(), function(entry)
-		for _, item in GameConfig.LuckDie do
-			if item.Multiplier == entry.Multiplier then
-				return entry.Name, "", item.Color
-			end
-		end
-		return entry.Name, "", WHITE
-	end)
+	-- What the picked number of dice can multiply up to.
+	local diceTitle = heading("THE DICE")
+	local diceCard = card(#MILESTONES * ROW + 12)
+	local diceRows: { Row } = {}
+	for index in MILESTONES do
+		diceRows[index] = row(diceCard, index, ROW)
+	end
+	plain(list, 17, { Text = "Every die is a fair 1 to 6. Your luck is all of them multiplied together.", Size = UDim2.new(1, 0, 0, 24), LayoutOrder = nextOrder(), TextXAlignment = LEFT, TextColor3 = SOFT }, 2)
 
 	function refresh()
 		if not stats then
 			return
 		end
 		local active = GameConfig.getMeteor()
-		local boost = if active then GameConfig.Meteor.DieBoost else 1
+		local boost = if active then GameConfig.Meteor.Boost else 1
 		local slingshot = GameConfig.getSlingshot(stats.Slingshot)
-		local base = GameConfig.getRebirthLuck(stats.Rebirths) * slingshot.Luck
+		if not pickedDice then
+			dice = slingshot.Dice
+		end
 		if not pickedBiome then
 			local reach = GameConfig.getMaxDistance(stats.Strength, stats.Rebirths) * slingshot.Power
 			biome = GameConfig.getBiomeIndex(math.min(reach, GameConfig.MaxDistance))
 		end
-		local key = `{active} {base} {face} {biome}`
+		local key = `{active} {slingshot.Id} {dice} {biome}`
 		if key == shownKey then
 			return
 		end
 		shownKey = key
-		paintFaces()
+		paintDice()
 		paintBiomes()
 
-		local entries: { any }
-		if face == 0 then
-			entries = GameConfig.getLaunchOdds(biome, base, boost)
-		else
-			entries = GameConfig.getTierOdds(biome, base * GameConfig.LuckDie[face].Multiplier * boost)
-		end
+		local entries = GameConfig.getLaunchOdds(biome, dice, boost)
 		local place = string.upper(GameConfig.Biomes[biome].Name)
-		creatureTitle.Text = if face == 0 then `CREATURES IN {place}, ANY ROLL` else `CREATURES IN {place} AFTER AN x{GameConfig.LuckDie[face].Multiplier * boost}`
+		creatureTitle.Text = `CREATURES IN {place} WITH {dice} DICE`
 		for index, name in GameConfig.TierOrder do
 			local item, chance = tierRows[index], 0
 			for _, entry in entries do
@@ -183,14 +181,27 @@ return function(ui: any)
 			item.Share.Text = if chance > 0 then percent(chance) else ""
 			item.Note.Text = (if chance > 0 and #names > 1 then `Each {GameConfig.oneIn(#names / chance)}: ` else "") .. table.concat(names, ", ")
 		end
-		for index, item in dieRows do
-			local multiplier = GameConfig.LuckDie[index].Multiplier
-			item.Note.Text = if active then `METEOR SHOWER: counts as x{multiplier * boost}` else ""
+		diceTitle.Text = `WHAT {dice} DICE CAN ROLL`
+		local rolls, best = GameConfig.getDiceOdds(dice), 6 ^ dice
+		for index, item in diceRows do
+			-- The last row is every die on 6. Totals these dice can't reach say so.
+			local goal = if index == #MILESTONES then best else MILESTONES[index]
+			local chance = 0
+			for _, roll in rolls do
+				if roll.Total >= goal then
+					chance = roll.AtLeast
+					break
+				end
+			end
+			item.Name.Text = if index == #MILESTONES then `All 6s: x{GameConfig.commas(best)}` else `x{GameConfig.commas(goal)} or more`
+			item.Name.TextColor3 = if index == #MILESTONES then ON else WHITE
+			item.Odds.Text = if chance > 0 then GameConfig.oneIn(1 / chance) else "needs more dice"
+			item.Share.Text = if chance > 0 then percent(chance) else ""
+			item.Note.Text = if active and chance > 0 then `METEOR SHOWER: counts as x{GameConfig.commas(goal * boost)}` else ""
 			item.Note.TextColor3 = HOT
 		end
-		local luck = GameConfig.format(math.round(base * 100) / 100)
-		summary.Text = (if active then `METEOR SHOWER: the multiplier counts {GameConfig.Meteor.DieBoost} times until it ends. ` else "")
-			.. `Your own luck is x{luck} (rebirths and slingshot). A PERFECT! throw adds x{GameConfig.Launch.PerfectLuck}, FRAME PERFECT! x{GameConfig.Launch.FramePerfectLuck}.`
+		summary.Text = (if active then `METEOR SHOWER: your dice total counts {boost} times until it ends. ` else "")
+			.. `Your {slingshot.Name} slingshot rolls {slingshot.Dice} dice. These odds count every total they can make.`
 		summary.TextColor3 = if active then rgb(255, 170, 90) else SOFT
 	end
 

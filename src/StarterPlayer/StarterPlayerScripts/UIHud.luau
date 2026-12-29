@@ -57,12 +57,12 @@ return function(ui: any, screen: ScreenGui)
 		return value, spring(row), note
 	end
 	local CASH = rgb(92, 240, 92)
-	local cashSpring, strengthSpring, luckSpring
-	local cashNote, luckNote
+	local cashSpring, strengthSpring, diceSpring
+	local cashNote, diceNote
 	ui.Strength, strengthSpring = stat(1, "Strength", rgb(255, 160, 56))
 	ui.Cash, cashSpring, cashNote = stat(2, "Cash", CASH)
-	ui.Luck, luckSpring, luckNote = stat(3, "Luck", rgb(140, 255, 170))
-	luckNote.Text = "Luck"
+	ui.Dice, diceSpring, diceNote = stat(3, "Odds", rgb(255, 225, 110))
+	diceNote.Text = "Dice"
 
 	-- Cash counts up to its real value instead of jumping.
 	local cashShown: number?, cashGoal, cashIncome, cashGlow = nil, 0, 0, 0
@@ -241,7 +241,7 @@ return function(ui: any, screen: ScreenGui)
 		ui.slideHud(inFlight)
 	end
 
-	local lastStrength: number?, lastLuck: number? = nil, nil
+	local lastStrength: number?, lastDice: number? = nil, nil
 	function ui.refresh(data: any)
 		local cash = data.Cash
 		if cashShown and cash > cashGoal then
@@ -257,12 +257,12 @@ return function(ui: any, screen: ScreenGui)
 		end
 		lastStrength = data.Strength
 		ui.Strength.Text = GameConfig.format(data.Strength)
-		local luck = GameConfig.getRebirthLuck(data.Rebirths) * GameConfig.getSlingshot(data.Slingshot).Luck
-		if lastLuck and luck > lastLuck then
-			punch(luckSpring, 0.35)
+		local dice = GameConfig.getSlingshot(data.Slingshot).Dice
+		if lastDice and dice > lastDice then
+			punch(diceSpring, 0.35)
 		end
-		lastLuck = luck
-		ui.Luck.Text = `x{math.round(luck * 100) / 100}`
+		lastDice = dice
+		ui.Dice.Text = tostring(dice)
 		ui.setXP(data.Level, data.XP, GameConfig.getXPNeeded(data.Level))
 
 		local canShop, canRebirth = ui.refreshPanels(data)

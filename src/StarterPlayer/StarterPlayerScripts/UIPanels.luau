@@ -274,7 +274,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		plain(item, 30, { Text = title, Position = UDim2.fromOffset(110, 24), Size = UDim2.new(1, -120, 0, 44), TextXAlignment = LEFT, ZIndex = 2 }, 4)
 		return change(item, 44, UDim2.new(0, 0, 0, 98), UDim.new(1, 0), Enum.HorizontalAlignment.Center, YELLOW)
 	end
-	local luckBefore, luckAfter = compareCard(0, "LUCK", "Luck", rgb(90, 220, 90), rgb(20, 150, 90))
+	local moneyBefore, moneyAfter = compareCard(0, "MONEY", "Cash", rgb(90, 220, 90), rgb(20, 150, 90))
 	local farBefore, farAfter = compareCard(1, "DISTANCE", "Distance", rgb(80, 190, 255), rgb(50, 100, 240))
 	local function needRow(order: number, icon: string, color: Color3): (number, number, string) -> ()
 		local row = cardFrame(rebirth, order, UDim2.new(1, 0, 0, 62), Kit.CARD, Kit.CARD)
@@ -361,7 +361,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	-- Returns whether anything in the shop, and a rebirth, is affordable right now.
 	function ui.refreshPanels(stats: any): (boolean, boolean)
 		-- A dev with infinite money can afford everything.
-		local cash, luck = if stats.Infinite then math.huge else stats.Cash, GameConfig.getRebirthLuck(stats.Rebirths)
+		local cash = if stats.Infinite then math.huge else stats.Cash
 		strengthCaption.Text = "$" .. GameConfig.format(GameConfig.getStrengthCost(stats.StrengthBought))
 		local canShop = cash >= GameConfig.getStrengthCost(stats.StrengthBought)
 		setBuyState(strengthBuy, if canShop then "Buy" else "Poor")
@@ -381,7 +381,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 
 		local nextCount = stats.Rebirths + 1
 		local cost, needed = GameConfig.getRebirthCost(stats.Rebirths), GameConfig.getRebirthStrength(stats.Rebirths)
-		luckBefore.Text, luckAfter.Text = `x{luck}`, `x{GameConfig.getRebirthLuck(nextCount)}`
+		moneyBefore.Text, moneyAfter.Text = `x{GameConfig.getRebirthMoney(stats.Rebirths)}`, `x{GameConfig.getRebirthMoney(nextCount)}`
 		farBefore.Text, farAfter.Text = `x{GameConfig.getRebirthDistance(stats.Rebirths)}`, `x{GameConfig.getRebirthDistance(nextCount)}`
 		setNeedCash(cash, cost, `${GameConfig.format(stats.Cash)} / ${GameConfig.format(cost)}`)
 		setNeedStrength(stats.Strength, needed, `{GameConfig.format(stats.Strength)} / {GameConfig.format(needed)} Strength`)

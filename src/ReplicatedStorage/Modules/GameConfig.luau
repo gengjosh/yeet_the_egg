@@ -130,42 +130,42 @@ GameConfig.Biomes = {
 		EggAsset = "EggBackyard", -- its egg model was made under an older name
 		Floor = rgb(120, 220, 92), Side = rgb(86, 186, 74), Glow = rgb(170, 255, 90),
 		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(255, 237, 208),
-		Loot = { First = "Common", Uncommon = 12, Rare = 150, Epic = 4e3, Legendary = 6e4, Mythic = 1.5e6, Secret = 4e7, Celestial = 1e9, Eternal = 2e10 },
+		Loot = { First = "Common", Uncommon = 24, Rare = 250, Epic = 6e3, Legendary = 1.5e5, Mythic = 1.5e7, Secret = 1.5e9, Celestial = 1e11, Eternal = 1e13 },
 	},
 	{
 		Name = "Forest", Start = 500, End = 2000,
 		EggAsset = "EggBackyard",
 		Floor = rgb(64, 158, 62), Side = rgb(44, 112, 50), Glow = rgb(90, 255, 140),
 		FloorMaterial = Enum.Material.Grass, Tint = rgb(236, 255, 236), Egg = rgb(150, 214, 110),
-		Loot = { First = "Uncommon", Rare = 9, Epic = 90, Legendary = 2500, Mythic = 1e5, Secret = 4e6, Celestial = 1.5e8, Eternal = 4e9 },
+		Loot = { First = "Uncommon", Rare = 18, Epic = 400, Legendary = 8e3, Mythic = 1.5e6, Secret = 2e8, Celestial = 1.5e10, Eternal = 1.5e12 },
 	},
 	{
 		Name = "Savanna", Start = 2000, End = 5000,
 		EggAsset = "EggLavaCanyon",
 		Floor = rgb(226, 176, 84), Side = rgb(176, 116, 60), Glow = rgb(255, 186, 50),
 		FloorMaterial = Enum.Material.Sand, Tint = rgb(255, 244, 222), Egg = rgb(255, 170, 70),
-		Loot = { First = "Rare", Epic = 12, Legendary = 200, Mythic = 1e4, Secret = 5e5, Celestial = 2.5e7, Eternal = 1e9 },
+		Loot = { First = "Rare", Epic = 150, Legendary = 2.2e3, Mythic = 2.5e5, Secret = 5e7, Celestial = 3e9, Eternal = 3e11 },
 	},
 	{
 		Name = "Snow", Start = 5000, End = 9000,
 		EggAsset = "EggCyberTundra",
 		Floor = rgb(214, 236, 252), Side = rgb(146, 190, 238), Glow = rgb(120, 200, 255),
 		FloorMaterial = Enum.Material.Ice, Tint = rgb(224, 242, 255), Egg = rgb(170, 220, 255),
-		Loot = { First = "Rare", Epic = 5, Legendary = 70, Mythic = 2500, Secret = 1.2e5, Celestial = 6e6, Eternal = 3e8 },
+		Loot = { First = "Rare", Epic = 60, Legendary = 1400, Mythic = 9e4, Secret = 1.5e7, Celestial = 8e8, Eternal = 8e10 },
 	},
 	{
 		Name = "Rainbow", Start = 9000, End = 14000,
 		EggAsset = "EggNeonCity",
 		Floor = rgb(255, 176, 214), Side = rgb(196, 140, 240), Glow = rgb(255, 120, 210),
 		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(255, 236, 250), Egg = rgb(255, 140, 215),
-		Loot = { First = "Epic", Legendary = 25, Mythic = 600, Secret = 3e4, Celestial = 1.5e6, Eternal = 8e7 },
+		Loot = { First = "Epic", Legendary = 1e3, Mythic = 4.5e4, Secret = 4e6, Celestial = 1.8e8, Eternal = 2e10 },
 	},
 	{
 		Name = "Cosmic", Start = 14000, End = 20000,
 		EggAsset = "EggGlitchVoid",
 		Floor = rgb(64, 46, 134), Side = rgb(40, 28, 92), Glow = rgb(170, 110, 255),
 		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(232, 218, 255), Egg = rgb(255, 226, 140),
-		Loot = { First = "Epic", Legendary = 12, Mythic = 180, Secret = 7e3, Celestial = 4e5, Eternal = 2.5e7 },
+		Loot = { First = "Epic", Legendary = 800, Mythic = 3e4, Secret = 1.2e6, Celestial = 5e7, Eternal = 6e9 },
 	},
 } :: { any }
 
@@ -187,8 +187,8 @@ local function atLeast(loot: any, tier: string, luck: number): number
 end
 
 -- Returns { {Name, Chance, AtLeast} }, Chance summing to 1, lowest tier first.
--- AtLeast is the chance of this one or better. `luck` is everything multiplied,
--- the starting multiplier included.
+-- AtLeast is the chance of this one or better. `luck` is the dice total,
+-- times the meteor shower's boost.
 function GameConfig.getTierOdds(biomeIndex: number, luck: number): { any }
 	local loot = GameConfig.Biomes[biomeIndex].Loot
 	local entries: { any } = {}
@@ -204,17 +204,50 @@ function GameConfig.getTierOdds(biomeIndex: number, luck: number): { any }
 	return entries
 end
 
--- The same for a whole launch, before the multiplier is known: every face of the
--- die counted by how often it comes up. These are the odds we show with a hatch,
--- so a lucky die never makes a rare creature look common. `boost` is the meteor
--- shower's extra on the die (1 without one).
-function GameConfig.getLaunchOdds(biomeIndex: number, baseLuck: number, boost: number): { any }
+-- Every total this many dice can make, smallest first: { {Total, Chance, AtLeast} }.
+-- Each die is a fair 1 to 6. AtLeast is the chance of this total or better.
+local diceOdds: { [number]: { any } } = {}
+function GameConfig.getDiceOdds(dice: number): { any }
+	if diceOdds[dice] then
+		return diceOdds[dice]
+	end
+	local chances: { [number]: number } = { [1] = 1 }
+	for _ = 1, dice do
+		local after = {}
+		for total, chance in chances do
+			for pips = 1, 6 do
+				after[total * pips] = (after[total * pips] or 0) + chance / 6
+			end
+		end
+		chances = after
+	end
+	local entries: { any } = {}
+	for total, chance in chances do
+		table.insert(entries, { Total = total, Chance = chance, AtLeast = 0 })
+	end
+	table.sort(entries, function(one, two)
+		return one.Total < two.Total
+	end)
+	local above = 0
+	for index = #entries, 1, -1 do
+		above += entries[index].Chance
+		entries[index].AtLeast = above
+	end
+	diceOdds[dice] = entries
+	return entries
+end
+
+-- The rarity odds of a whole launch, before the dice are known: every total the dice
+-- can make, counted by how often it comes up. These are the odds we show with a
+-- hatch, so a lucky roll never makes a rare creature look common. `boost` is the
+-- meteor shower's extra on the total (1 without one).
+function GameConfig.getLaunchOdds(biomeIndex: number, dice: number, boost: number): { any }
 	local sums: { [string]: any } = {}
-	for _, face in GameConfig.getDieOdds() do
-		for _, entry in GameConfig.getTierOdds(biomeIndex, baseLuck * face.Multiplier * boost) do
+	for _, roll in GameConfig.getDiceOdds(dice) do
+		for _, entry in GameConfig.getTierOdds(biomeIndex, roll.Total * boost) do
 			local sum = sums[entry.Name] or { Name = entry.Name, Chance = 0, AtLeast = 0 }
-			sum.Chance += entry.Chance * face.Chance
-			sum.AtLeast += entry.AtLeast * face.Chance
+			sum.Chance += entry.Chance * roll.Chance
+			sum.AtLeast += entry.AtLeast * roll.Chance
 			sums[entry.Name] = sum
 		end
 	end
@@ -272,35 +305,15 @@ function GameConfig.getSellValue(pet: any): number
 	return math.floor(GameConfig.getPetIncome(pet) * 30)
 end
 
--- STARTING MULTIPLIER AND REVEAL -----------------------------------------------
--- The golden die. Rolled by the server on every launch; it multiplies the luck of
--- that egg. Weight is the chance in percent.
-GameConfig.LuckDie = {
-	{ Multiplier = 2, Weight = 45, Color = rgb(235, 238, 250) },
-	{ Multiplier = 3, Weight = 25, Color = rgb(110, 235, 120) },
-	{ Multiplier = 5, Weight = 15, Color = rgb(80, 170, 255) },
-	{ Multiplier = 10, Weight = 9, Color = rgb(185, 95, 255) },
-	{ Multiplier = 25, Weight = 4, Color = rgb(255, 80, 170) },
-	{ Multiplier = 50, Weight = 1.5, Color = rgb(255, 120, 40) },
-	{ Multiplier = 100, Weight = 0.4, Color = rgb(255, 215, 60) },
-	{ Multiplier = 1000, Weight = 0.1, Color = rgb(120, 255, 240) },
-}
+-- DICE AND REVEAL --------------------------------------------------------------
+-- LUCK is the dice multiplied together and nothing else. The slingshot decides how
+-- many there are (Slingshots.Dice). The server rolls them at every launch.
+GameConfig.MaxDice = 7
+GameConfig.MaxLuck = 6 ^ GameConfig.MaxDice -- 279,936
 
--- Returns { {Name, Chance, Multiplier} } summing to 1, like the other odds.
-function GameConfig.getDieOdds(): { any }
-	local entries, total = {}, 0
-	for _, face in GameConfig.LuckDie do
-		total += face.Weight
-	end
-	for _, face in GameConfig.LuckDie do
-		table.insert(entries, { Name = "x" .. face.Multiplier, Chance = face.Weight / total, Multiplier = face.Multiplier })
-	end
-	return entries
-end
-
--- METEOR SHOWER: every launch let go during it has its die multiplied by DieBoost.
+-- METEOR SHOWER: every launch let go during it has its dice total multiplied by Boost.
 -- The server writes when the next one starts and ends on the workspace, in server time.
-GameConfig.Meteor = { Every = 15 * 60, Length = 2 * 60, DieBoost = 3 }
+GameConfig.Meteor = { Every = 15 * 60, Length = 2 * 60, Boost = 3 }
 
 -- Is it on, and how many seconds until that changes? 0 seconds: not known yet.
 function GameConfig.getMeteor(): (boolean, number)
@@ -317,10 +330,10 @@ end
 -- only climbs, and it ends at Pet.OneIn: this creature, this size, this skin.
 export type Step = { Name: string, OneIn: number }
 export type Reveal = { Tiers: { Step }, Creature: number, Sizes: { Step }, Skin: number }
-function GameConfig.getReveal(pet: any, biomeIndex: number, baseLuck: number, boost: number): Reveal
+function GameConfig.getReveal(pet: any, biomeIndex: number, dice: number, boost: number): Reveal
 	local tiers: { Step } = {}
 	local chance = 0
-	for _, entry in GameConfig.getLaunchOdds(biomeIndex, baseLuck, boost) do
+	for _, entry in GameConfig.getLaunchOdds(biomeIndex, dice, boost) do
 		table.insert(tiers, { Name = entry.Name, OneIn = 1 / entry.AtLeast })
 		if entry.Name == pet.Tier then
 			chance = entry.Chance
@@ -374,8 +387,8 @@ GameConfig.Launch = {
 	-- WHAT A THROW IS WORTH
 	WeakMin = 0.25, WeakRange = 0.65, -- a weak throw is worth 0.25x to 0.9x
 	OverchargeBoost = 1.5,
-	PerfectLuck = 1.1,
-	FramePerfectLuck = 1.25,
+	PerfectBoost = 1.1,
+	FramePerfectBoost = 1.75,
 
 	-- DISTANCE in metres: DistanceBase * Strength ^ DistancePower
 	DistanceBase = 3,
@@ -437,18 +450,18 @@ GameConfig.Launch = {
 function GameConfig.gradeCharge(charge: number): any
 	local L = GameConfig.Launch
 	if charge > 1 then
-		return { Grade = "SCRAMBLED!", Multiplier = 0, Luck = 1, Exploded = true }
+		return { Grade = "SCRAMBLED!", Multiplier = 0, Exploded = true }
 	elseif charge >= L.FramePerfectStart then
-		return { Grade = "FRAME PERFECT!", Multiplier = L.OverchargeBoost, Luck = L.FramePerfectLuck }
+		return { Grade = "FRAME PERFECT!", Multiplier = L.FramePerfectBoost }
 	elseif charge >= L.OverchargeStart then
-		return { Grade = "OVERCHARGED!", Multiplier = L.OverchargeBoost, Luck = 1 }
+		return { Grade = "OVERCHARGED!", Multiplier = L.OverchargeBoost }
 	elseif charge >= L.GreenStart then
 		if math.abs(charge - L.PerfectCenter) <= L.PerfectWindow then
-			return { Grade = "PERFECT!", Multiplier = 1, Luck = L.PerfectLuck }
+			return { Grade = "PERFECT!", Multiplier = L.PerfectBoost }
 		end
-		return { Grade = "CLEAN!", Multiplier = 1, Luck = 1 }
+		return { Grade = "CLEAN!", Multiplier = 1 }
 	end
-	return { Grade = "WEAK...", Multiplier = L.WeakMin + L.WeakRange * (charge / L.GreenStart), Luck = 1 }
+	return { Grade = "WEAK...", Multiplier = L.WeakMin + L.WeakRange * (charge / L.GreenStart) }
 end
 
 function GameConfig.getMaxDistance(strength: number, rebirths: number): number
@@ -486,8 +499,8 @@ GameConfig.Trails = {
 	{ Id = "Spark", Name = "Spark Trail", Cost = 750, XP = 1.5, Colors = { rgb(255, 240, 90), rgb(255, 170, 40) }, Width = 2 },
 	{ Id = "Ember", Name = "Ember Trail", Cost = 7500, XP = 2.5, Colors = { rgb(255, 150, 40), rgb(255, 40, 40) }, Width = 2.5 },
 	{ Id = "Neon", Name = "Neon Trail", Cost = 150000, XP = 4, Colors = { rgb(0, 255, 240), rgb(60, 90, 255) }, Width = 3 },
-	{ Id = "Plasma", Name = "Plasma Trail", Cost = 8000000, XP = 8, Colors = { rgb(255, 80, 255), rgb(120, 40, 255) }, Width = 3.6 },
-	{ Id = "Glitch", Name = "Glitch Trail", Cost = 600000000, XP = 20, Colors = { rgb(255, 0, 140), rgb(0, 255, 220) }, Width = 4.4 },
+	{ Id = "Plasma", Name = "Plasma Trail", Cost = 10000000, XP = 8, Colors = { rgb(255, 80, 255), rgb(120, 40, 255) }, Width = 3.6 },
+	{ Id = "Glitch", Name = "Glitch Trail", Cost = 1000000000, XP = 20, Colors = { rgb(255, 0, 140), rgb(0, 255, 220) }, Width = 4.4 },
 } :: { any }
 
 function GameConfig.getTrail(id: string): any
@@ -501,17 +514,18 @@ end
 
 -- SLINGSHOTS -----------------------------------------------------------------
 -- Prices and power. Their looks are in SlingshotModels, their sounds and trails
--- in SlingshotView. Power multiplies distance, Luck multiplies luck.
+-- in SlingshotView. Power multiplies distance, Dice is how many dice
+-- are rolled for luck at every launch.
 -- Never rename an Id: saves store it.
 GameConfig.Slingshots = {
-	{ Id = "Wooden", Name = "Wooden", Cost = 0, Power = 1, Luck = 1, Color = rgb(186, 118, 62) },
-	{ Id = "Reinforced", Name = "Reinforced", Cost = 400, Power = 1.15, Luck = 1, Color = rgb(222, 132, 58) },
-	{ Id = "Iron", Name = "Iron", Cost = 4000, Power = 1.3, Luck = 1, Color = rgb(168, 184, 212) },
-	{ Id = "Gold", Name = "Gold", Cost = 60000, Power = 1.5, Luck = 1.05, Color = rgb(255, 204, 40) },
-	{ Id = "Crystal", Name = "Crystal", Cost = 1200000, Power = 1.7, Luck = 1.1, Color = rgb(90, 232, 255) },
-	{ Id = "Inferno", Name = "Inferno", Cost = 30000000, Power = 1.95, Luck = 1.15, Color = rgb(255, 96, 30) },
-	{ Id = "Storm", Name = "Storm", Cost = 800000000, Power = 2.25, Luck = 1.2, Color = rgb(96, 120, 255) },
-	{ Id = "Cosmic", Name = "Cosmic", Cost = 20000000000, Power = 2.6, Luck = 1.3, Color = rgb(196, 70, 255) },
+	{ Id = "Wooden", Name = "Wooden", Cost = 0, Power = 1, Dice = 2, Color = rgb(186, 118, 62) },
+	{ Id = "Reinforced", Name = "Reinforced", Cost = 400, Power = 1.15, Dice = 2, Color = rgb(222, 132, 58) },
+	{ Id = "Iron", Name = "Iron", Cost = 4000, Power = 1.3, Dice = 3, Color = rgb(168, 184, 212) },
+	{ Id = "Gold", Name = "Gold", Cost = 60000, Power = 1.5, Dice = 3, Color = rgb(255, 204, 40) },
+	{ Id = "Crystal", Name = "Crystal", Cost = 1200000, Power = 1.7, Dice = 4, Color = rgb(90, 232, 255) },
+	{ Id = "Inferno", Name = "Inferno", Cost = 50000000, Power = 1.95, Dice = 5, Color = rgb(255, 96, 30) },
+	{ Id = "Storm", Name = "Storm", Cost = 2000000000, Power = 2.25, Dice = 6, Color = rgb(96, 120, 255) },
+	{ Id = "Cosmic", Name = "Cosmic", Cost = 50000000000, Power = 2.6, Dice = 7, Color = rgb(196, 70, 255) },
 } :: { any }
 
 -- The slingshot and its place in the list. Unknown ids give the wooden one.
@@ -530,7 +544,8 @@ end
 function GameConfig.getRebirthStrength(rebirths: number): number
 	return 180 + 25 * rebirths
 end
-function GameConfig.getRebirthLuck(rebirths: number): number
+-- Multiplies everything the pen earns.
+function GameConfig.getRebirthMoney(rebirths: number): number
 	return 1 + 0.5 * rebirths
 end
 function GameConfig.getRebirthDistance(rebirths: number): number

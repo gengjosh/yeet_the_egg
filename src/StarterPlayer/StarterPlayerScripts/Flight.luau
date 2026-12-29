@@ -1,6 +1,6 @@
 --!strict
--- Flight: from letting go of the slingshot to the landing: the slow-motion
--- release and the flight. DieShow rolls the die in the middle of the release and
+-- Flight: from letting go of the slingshot to the landing: the release and the
+-- flight. Time freezes in between while DiceShow rolls the dice, and
 -- Hatch plays everything after the landing; HatchCamera is the clock and camera
 -- they all use. The server has already decided it all; this only
 -- plays it. See docs/AGENTS.md.
@@ -15,14 +15,13 @@ local TweenService = game:GetService("TweenService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local GameConfig = require(Modules:WaitForChild("GameConfig"))
-local HatchConfig = require(Modules:WaitForChild("HatchConfig"))
 local PetFactory = require(Modules:WaitForChild("PetFactory"))
 local VFX = require(script.Parent:WaitForChild("VFX"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local PadFX = require(script.Parent:WaitForChild("PadFX"))
 local SlingshotView = require(script.Parent:WaitForChild("SlingshotView"))
 local HatchCamera = require(script.Parent:WaitForChild("HatchCamera"))
-local DieShow = require(script.Parent:WaitForChild("DieShow"))
+local DiceShow = require(script.Parent:WaitForChild("DiceShow"))
 local Hatch = require(script.Parent:WaitForChild("Hatch"))
 
 local Flight = {}
@@ -38,7 +37,7 @@ local WHITE = Color3.new(1, 1, 1)
 local OTHERS = 0.4 -- effect quality
 local OTHERS_RANGE = 450 -- studs from the camera; further away the big effects are skipped
 
-local CREEP_LEFT = 0.65 -- share of the pull still in the bands when the slow motion ends
+local HANG = Vector3.new(14, 8, 0) -- where the egg hangs while the dice roll, from the lane's middle
 
 local ui: any = nil
 local reveal: any = nil
@@ -53,7 +52,7 @@ tint.Name = "FlightTint"
 tint.Parent = Lighting
 
 local burst = VFX.burst
-local during, tick, ease, cutTo = HatchCamera.during, HatchCamera.tick, HatchCamera.ease, HatchCamera.cutTo
+local tick, ease, cutTo = HatchCamera.tick, HatchCamera.ease, HatchCamera.cutTo
 local setShake, keepClear = HatchCamera.setShake, HatchCamera.keepClear
 local function flash(color: Color3, strength: number, duration: number)
 	ui.flash(color, if VFX.calm() then strength * 0.25 else strength, duration)
@@ -182,101 +181,7 @@ local function handBack()
 	restoreCamera()
 end
 
--- PIECES -----------------------------------------------------------------------
--- A part that is only there to be looked at.
-local function prop(size: Vector3, color: Color3, material: Enum.Material): Part
-	local part = Instance.new("Part")
-	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	part.Material, part.Color, part.Size = material, color, size
-	return part
-end
-
--- The release, frozen in time: sparks and ribbons of light that open slowly
--- around the slingshot. Returns set(progress 0..1).
-local function slowBurst(center: Vector3, colors: { Color3 }, stage: Instance): (number) -> ()
-	local core = prop(Vector3.one, WHITE, Enum.Material.Neon)
-	core.Transparency = 1
-	core.CFrame = CFrame.new(center)
-	local light = Instance.new("PointLight")
-	light.Color, light.Range = colors[1], 26
-	light.Parent = core
-	local arcs: { any } = {}
-	for index = 1, 3 do
-		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
-		from.Parent, to.Parent = core, core
-		local beam = Instance.new("Beam")
-		beam.Attachment0, beam.Attachment1 = from, to
-		beam.Color = ColorSequence.new(WHITE, colors[index % 2 + 1])
-		beam.LightEmission, beam.LightInfluence, beam.Brightness = 1, 0, 2
-		beam.FaceCamera = true
-		beam.Segments = 20
-		beam.Parent = core
-		arcs[index] = { From = from, To = to, Beam = beam, Turn = index * 2.1, Reach = 2.5 + index * 2 }
-	end
-	local sparks: { any } = {}
-	for index = 1, 16 do
-		local spark = prop(Vector3.one * (0.25 + math.random() * 0.4), if index % 3 == 0 then WHITE else colors[index % 2 + 1], Enum.Material.Neon)
-		spark.CFrame = core.CFrame
-		spark.Parent = stage
-		local way = Vector3.new(math.random() * 1.4 - 0.4, math.random() * 1.6 - 0.6, math.random() * 2 - 1)
-		sparks[index] = { Part = spark, Way = way * (4 + math.random() * 5), Turn = math.random() * 6 }
-	end
-	core.Parent = stage
-	return function(progress: number)
-		local open = 1 - (1 - progress) ^ 3
-		light.Brightness = 1.3 * (1 - progress) + 0.3
-		for _, arc in arcs do
-			-- A half circle around the lane's direction, from one end to the other.
-			local radius = 1 + arc.Reach * open
-			local angle = arc.Turn + open * 2.4
-			local out = Vector3.new(0, math.cos(angle), math.sin(angle))
-			local along = Vector3.new(0, -math.sin(angle), math.cos(angle))
-			arc.From.CFrame = CFrame.fromMatrix(out * radius, along, Vector3.xAxis)
-			arc.To.CFrame = CFrame.fromMatrix(-out * radius, -along, Vector3.xAxis)
-			arc.Beam.CurveSize0, arc.Beam.CurveSize1 = radius * 4 / 3, radius * 4 / 3
-			arc.Beam.Width0, arc.Beam.Width1 = 0.1, 1.3 * (1 - progress * 0.6)
-			arc.Beam.Transparency = NumberSequence.new(1, 0.1 + 0.9 * progress ^ 3)
-		end
-		for _, spark in sparks do
-			local turn = spark.Turn + progress * 1.5
-			spark.Part.CFrame = CFrame.new(center + spark.Way * (0.15 + 0.85 * open)) * CFrame.Angles(turn, turn * 0.7, 0)
-		end
-	end
-end
-
 -- THE SHOW ---------------------------------------------------------------------
--- Slow motion: light opens up around the slingshot and the egg creeps forward in
--- its bands. The die rolls in the middle of it. The egg stays on the line of the
--- pull, because SlingshotView keeps the bands taut on it until
--- SlingshotView.launch. Returns where the egg ends up.
-local function slowRelease(egg: BasePart, wake: any, info: any, side: number, colors: { Color3 }, stage: Instance): Vector3
-	local lane = Vector3.new(0, 0, info.Origin.Z)
-	local loaded, pull = lane + Launch.LoadedAt, Launch.PullBack * info.Charge
-	local set = slowBurst(loaded, colors, stage)
-	local before, after = HatchConfig.Die.Before, HatchConfig.Die.After
-	local passed = 0
-	local function creep(seconds: number)
-		during(seconds, function(dt)
-			passed += dt
-			local s = math.min(passed / (before + after), 1)
-			local position = loaded + pull * (1 - (1 - CREEP_LEFT) * s)
-			egg.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, -passed * 0.8)
-			wake.update(position, passed * 0.3, 0)
-			set(s)
-			-- From down the lane, because the pad's spikes stand on both sides. It
-			-- looks between the arms at the egg and the player behind it.
-			local eye = lane + Vector3.new(19 - 5 * s, 8.5 - s, side * 5)
-			cutTo(CFrame.lookAt(eye, lane + Vector3.new(-4, 5.4, 0)), 48 - 4 * s, dt)
-		end)
-	end
-	creep(before)
-	ui.callout("", WHITE, 0) -- the grade of the throw makes way for the die
-	DieShow.play(info, stage, reveal)
-	creep(after)
-	return egg.Position
-end
-
 -- Everything it builds goes in `stage`, which the caller always destroys.
 local function runFlight(info: any, stage: Folder)
 	local isMine = info.UserId == player.UserId
@@ -298,8 +203,11 @@ local function runFlight(info: any, stage: Folder)
 	local slingTrail = SlingshotView.decorate(egg, info.Slingshot)
 	local power = (Launch.Power[info.Grade] or 1) * (if isMine then 1 else 0.5)
 
-	-- SLOW MOTION, then the release
-	local charge: number = info.Charge -- what is left of the pull at the release
+	-- A tiny throw is drawn a little longer than it scored, so the egg always
+	-- clears the platform's edge instead of hatching inside it.
+	local perMeter = math.max(1 / METERS, (GameConfig.PlatformEdge + 4) / info.Total)
+	local studs = info.First * perMeter
+	-- THE RELEASE: the bands let go
 	if isMine then
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -317,43 +225,44 @@ local function runFlight(info: any, stage: Folder)
 		}
 		ui.callout(info.Grade, gradeColors[info.Grade] or Color3.fromRGB(215, 215, 225))
 		local strong = info.Grade == "OVERCHARGED!" or info.Grade == "FRAME PERFECT!"
-		setShake(1.4)
-		VFX.bloom(0.15, 0.4)
+		setShake(if strong then 3.4 else 2.4)
+		VFX.bloom(if strong then 0.7 else 0.45, 0.4)
 		flash(trailConfig.Colors[1]:Lerp(WHITE, 0.6), 0.45, 0.35)
 		GuiService.TouchControlsEnabled = false
 		reveal.begin(info)
-		local loaded = Vector3.new(0, 0, info.Origin.Z) + Launch.LoadedAt
-		VFX.streaks(loaded, trailConfig.Colors[1], 24, 70, 2.2)
-		VFX.shock(CFrame.new(loaded) * CFrame.Angles(0, 0, math.pi / 2), WHITE, 12, 0.5, 1.6)
-		local slow = Instance.new("Folder")
-		slow.Name = "SlowMotion"
-		slow.Parent = stage
 		hideSigns()
-		start = slowRelease(egg, wake, info, side, trailConfig.Colors, slow)
-		showSigns()
-		slow:Destroy()
-		charge *= CREEP_LEFT
-		-- Time snaps back to normal and the bands let go.
-		VFX.bloom(if strong then 0.7 else 0.45, 0.4)
-		setShake(if strong then 3.4 else 2.4)
 	end
 	if worthIt(info.Origin) then
 		VFX.launch(info.Origin, trailConfig.Colors[1], power)
 	end
 	PadFX.launch(info.Origin, power, isMine)
 	-- This also plays the slingshot's own release sound.
-	SlingshotView.launch(info.Origin.Z, info.Slingshot, power, isMine, charge)
+	SlingshotView.launch(info.Origin.Z, info.Slingshot, power, isMine, info.Charge)
+
+	-- THE DICE: time stands still with the egg in the air. Others only see the launch.
+	if isMine then
+		local frozen = Instance.new("Folder")
+		frozen.Name = "Dice"
+		frozen.Parent = stage
+		-- Short of where it lands, so a tiny throw never flies backwards.
+		local hang = Vector3.new(math.min(HANG.X, studs * 0.6), HANG.Y, info.Origin.Z)
+		DiceShow.play(info, frozen, reveal, { Egg = egg, From = start, Hang = hang, Side = side, Wake = wake, Color = trailConfig.Colors[1] })
+		start = egg.Position
+		frozen:Destroy()
+		showSigns()
+		-- Time goes on: the egg blasts away down the lane.
+		VFX.shock(CFrame.new(start) * CFrame.Angles(0, 0, math.pi / 2), WHITE, 16, 0.45, 2)
+		VFX.streaks(start, trailConfig.Colors[1], 24, 110, 2.4)
+		VFX.bloom(0.3, 0.3)
+		setShake(2.4)
+		Audio.play("Whoosh", 1.1, 1)
+	end
 
 	-- FLIGHT
-	-- A tiny throw is drawn a little longer than it scored, so the egg always
-	-- clears the platform's edge instead of hatching inside it.
-	local edge = GameConfig.PlatformEdge
-	local perMeter = math.max(1 / METERS, (edge + 4) / info.Total)
-	local studs = info.First * perMeter
 	local peak = math.min(Launch.ArcBase + studs * Launch.ArcGrow, Launch.ArcMax)
 	local bounceTime = if info.Bounced then Launch.BounceTime else 0
 	local duration = info.FlightTime + bounceTime
-	local elapsed, hold = 0, Launch.ReleaseHold -- a beat of hitstop on release
+	local elapsed, hold = 0, if isMine then 0 else Launch.ReleaseHold -- ours has just stood still long enough
 	local biomeIndex, bouncedYet, padShown = 1, false, false
 	local debt = 0 -- hitstop time still to catch up, so the flight keeps its length
 	local lastX, fast = start.X, 0
@@ -457,7 +366,7 @@ local function runFlight(info: any, stage: Folder)
 			eye = keepClear(Vector3.new(math.max(eye.X, -26), math.max(eye.Y, 6), eye.Z))
 			local wide = if VFX.calm() then Launch.CalmFov else Launch.FlightFov + (Launch.FastFov - Launch.FlightFov) * rush
 			fov += (wide - fov) * ease(dt, 9)
-			-- A clean cut from the slow-motion shot: turning round this fast is dizzying.
+			-- A clean cut from the shot of the dice: turning round this fast is dizzying.
 			cutTo(CFrame.lookAt(eye, position + Vector3.new(16, 0, 0)), fov, dt)
 			VFX.speedLines(rush, GameConfig.Biomes[biomeIndex].Glow, dt)
 		end

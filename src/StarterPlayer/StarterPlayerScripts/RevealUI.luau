@@ -1,5 +1,5 @@
 --!strict
--- RevealUI: every word and number of the die and the egg reveal. Flight, DieShow
+-- RevealUI: every word and number of the dice and the egg reveal. Flight, DiceShow
 -- and Hatch own the clock and the 3D scene and call these in order. Their timing
 -- is in HatchConfig. Everything here moves on reveal.step, so it always keeps up
 -- with the camera. Every number shown comes from the server.
@@ -33,21 +33,19 @@ local CONTINUE_GUARD = 0.4 -- a press this soon after the show still meant "hurr
 local GREEN, MONEY, FIRE = rgb(130, 255, 130), rgb(96, 240, 90), rgb(255, 140, 40)
 -- Where things sit, on the 1280 x 720 layout.
 local LUCK_HOME, LUCK_CORNER = UDim2.new(0.5, 0, 0, 38), UDim2.new(0, 176, 0, 34)
-local TIMES_HOME = UDim2.fromScale(0.5, 0.27) -- DieShow aims its meteor here
+local TOTAL_HOME = UDim2.fromScale(0.5, HatchConfig.Dice.TotalAt) -- DiceShow aims its meteor here
 local BADGE_HOME = UDim2.new(0.22, 0, 0, 214)
 local CASH_HOME = UDim2.new(0.5, 0, 1, -202)
 local ICONS = 10
+local MOST_DICE = 7
+local TOTAL_WIDTH, METEOR_GROW = 560, 1.12
+local MOST_TICKS = 8 -- of the $/s; more would rattle
+-- A die's number, by what it shows, and the counter as it grows. Our own rainbow comes last.
+local FACE = { rgb(236, 240, 255), rgb(120, 220, 255), rgb(120, 245, 140), rgb(255, 224, 80), rgb(255, 150, 60), rgb(255, 90, 190) }
+local WILD = { rgb(130, 255, 130), rgb(255, 228, 80), rgb(255, 160, 50), rgb(255, 90, 90), rgb(255, 90, 210), rgb(170, 110, 255) }
 
 type Word = { Frame: Frame, Scale: UIScale, Back: TextLabel, Front: TextLabel, Gradient: UIGradient, Base: number }
 type Job = { At: number, Time: number, Run: (s: number) -> () }
-
--- Luck to two decimals, without trailing zeros.
-local function amount(value: number): string
-	if value >= 1000 then
-		return GameConfig.format(value)
-	end
-	return (string.gsub(string.format("%.2f", value), "%.?0+$", ""))
-end
 
 local function easeOut(s: number): number
 	return 1 - (1 - s) * (1 - s)
@@ -112,8 +110,7 @@ return function(ui: any, screen: ScreenGui)
 	local function write(word: Word, message: string)
 		word.Back.Text, word.Front.Text = message, message
 	end
-	local function paint(word: Word, color: Color3 | false)
-		local gradient = word.Gradient
+	local function shadeText(gradient: UIGradient, color: Color3 | false)
 		if color then
 			Kit.rainbowGradients[gradient] = nil
 			gradient.Rotation, gradient.Offset = 90, Vector2.zero
@@ -124,11 +121,18 @@ return function(ui: any, screen: ScreenGui)
 			Kit.rainbowGradients[gradient] = true
 		end
 	end
+	local function paint(word: Word, color: Color3 | false)
+		shadeText(word.Gradient, color)
+	end
 	local function setScale(word: Word, size: number)
 		word.Scale.Scale = math.max(word.Base * size, 0.01)
 	end
 
-	local times = makeWord("Times", TIMES_HOME, 520, 1)
+	local total = makeWord("Total", TOTAL_HOME, TOTAL_WIDTH, 1)
+	local numbers: { Word } = {}
+	for index = 1, MOST_DICE do
+		numbers[index] = makeWord("Number" .. index, TOTAL_HOME, 240, 0.6)
+	end
 	local shower = makeWord("Shower", UDim2.new(0.5, 0, 1, -130), 900, 0.62)
 	-- While the egg climbs: the rarity on top, its odds below the egg.
 	local climbing = makeWord("Climbing", UDim2.new(0.5, 0, 0, 62), 800, 0.9)
@@ -141,13 +145,15 @@ return function(ui: any, screen: ScreenGui)
 	local answer = makeWord("Answer", UDim2.new(0.5, 0, 1, -196), 800, 0.9)
 	local income = makeWord("Income", CASH_HOME, 700, 0.8)
 
-	-- "Luck x1" between two clovers.
+	-- "Luck x1" between two clovers. The number has its own colour, up to rainbow.
 	local luckRow = make("Frame", { Name = "Luck", Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = LUCK_HOME, Size = UDim2.fromOffset(460, 60), ZIndex = 4 }, root)
 	local luckScale = make("UIScale", {}, luckRow)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, luckRow)
 	UIIcons.make("Luck", 54, { LayoutOrder = 1 }, luckRow)
 	local luckText = plain(luckRow, 44, { Text = "", LayoutOrder = 2, Size = UDim2.fromOffset(0, 54), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = GREEN }, 5)
-	UIIcons.make("Luck", 54, { LayoutOrder = 3 }, luckRow)
+	UIIcons.make("Luck", 54, { LayoutOrder = 4 }, luckRow)
+	local luckNumber = plain(luckRow, 44, { Text = "", LayoutOrder = 3, Size = UDim2.fromOffset(0, 54), AutomaticSize = Enum.AutomaticSize.X }, 5)
+	local luckGradient = make("UIGradient", { Rotation = 90 }, luckNumber)
 
 	-- "NEW BEST!": a tilted plate that slams in for a personal record.
 	local badge = make("Frame", { Name = "NewBest", Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = BADGE_HOME, Size = UDim2.fromOffset(330, 92), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 8 }, root)
@@ -322,6 +328,7 @@ return function(ui: any, screen: ScreenGui)
 			word.Frame.Visible = false
 			Kit.rainbowGradients[word.Gradient] = nil
 		end
+		Kit.rainbowGradients[luckGradient] = nil
 		for _, icon in cash do
 			icon.Visible = false
 		end
@@ -348,79 +355,127 @@ return function(ui: any, screen: ScreenGui)
 		listen()
 	end
 
-	-- THE DIE, called by DieShow: it drops in, its result is up, a meteor hit it,
-	-- and it is over.
-	function reveal.rollDie()
+	-- THE DICE, called by DiceShow. The counter only ever multiplies what the dice
+	-- have shown so far, and the total is the server's own.
+	local product = 1
+	-- How many pixels one step of the 1280 x 720 layout is on this screen. The luck
+	-- row is 60 steps high.
+	local function pixels(): number
+		return math.max(luckRow.AbsoluteSize.Y / (60 * math.max(luckScale.Scale, 0.01)), 0.1)
+	end
+	local function showLuck(value: number?, color: Color3 | false)
+		luckNumber.Text = if value then "x" .. GameConfig.commas(value) else ""
+		shadeText(luckGradient, color)
+	end
+	-- "Luck x1" pops up in the middle and slides to the top.
+	function reveal.rollDice()
 		if not info then
 			return
 		end
 		settle()
-		luckText.Text = "Luck x" .. amount(info.Luck.Base)
+		product = 1
+		luckText.Text = "Luck"
 		luckText.TextColor3 = GREEN
-		luckRow.Position, luckRow.Visible = LUCK_HOME, true
-		play(0, 0.25, function(s)
-			luckScale.Scale = swell(s, 0.5)
+		showLuck(1, GREEN)
+		play(0.26, 0.16, function(s)
+			luckRow.Position, luckRow.Visible = TOTAL_HOME, true
+			luckScale.Scale = if calm() then 1.5 else 1.5 * (0.3 + 0.7 * easeOut(s)) + 0.35 * math.sin(s * math.pi)
+		end)
+		play(0.5, 0.14, function(s)
+			luckRow.Position = TOTAL_HOME:Lerp(LUCK_HOME, s * s)
+			luckScale.Scale = 1.5 - 0.5 * s
+		end)
+		play(0.55, 0, function()
+			ui.callout("", WHITE, 0) -- the grade of the throw makes way for the dice
 		end)
 	end
-	function reveal.dieLanded(face: number)
-		if not info then
+	-- Die `index` shows `value`. x and y: where on the screen its number pops out, in
+	-- pixels, and high: how many pixels high the die is.
+	function reveal.diceResult(index: number, value: number, x: number, y: number, high: number)
+		local word = numbers[index]
+		if not info or not word then
 			return
 		end
-		settle()
-		times.Base = 0.95 + 0.12 * face
-		write(times, "x" .. info.Luck.Die)
-		paint(times, if face == #GameConfig.LuckDie then false else GameConfig.LuckDie[face].Color)
-		times.Frame.Position, times.Frame.Rotation = TIMES_HOME, 0
-		slamWord(times, 0, 0.32)
-		if face >= 4 and not calm() then
-			play(0.14, 0.4, function(s)
-				times.Frame.Rotation = math.sin(s * math.pi * 6) * face * 0.8 * (1 - s)
-			end)
-		end
+		local inset, corner, span = GuiService:GetGuiInset(), root.AbsolutePosition, root.AbsoluteSize
+		local from = UDim2.fromScale((x - inset.X - corner.X) / math.max(span.X, 1), (y - inset.Y - corner.Y) / math.max(span.Y, 1))
+		word.Base = math.clamp(high * 0.62 / (100 * pixels()), 0.25, 0.9)
+		write(word, "x" .. value)
+		paint(word, FACE[value] or WHITE)
+		word.Frame.Position, word.Frame.Visible = from, true
+		play(0, 0.18, function(s)
+			setScale(word, if calm() then 1 else 0.4 + 0.6 * s + 0.5 * math.sin(s * math.pi))
+		end)
+		local Dice = HatchConfig.Dice
+		play(Dice.NumberStay, Dice.NumberFly, function(s)
+			word.Frame.Position = from:Lerp(LUCK_HOME, s * s)
+			setScale(word, 1 - 0.35 * s)
+		end)
+		play(Dice.NumberStay + Dice.NumberFly, 0, function()
+			word.Frame.Visible = false
+			product *= value
+			local wild = math.clamp(math.floor(math.log10(product) * 1.4) + 1, 1, #WILD)
+			showLuck(product, if index == #info.Luck.Dice then false else WILD[wild])
+		end)
+		play(Dice.NumberStay + Dice.NumberFly, 0.15, function(s)
+			luckScale.Scale = swell(s, 0.3 + 0.04 * index)
+		end)
 	end
-	function reveal.dieBoosted()
+	-- All dice are in: the total leaves the counter and slams into the middle.
+	function reveal.diceTotal()
 		if not info then
 			return
 		end
 		settle()
-		times.Base += 0.25
-		write(times, "x" .. info.Luck.Die * info.Luck.Boost)
-		paint(times, FIRE)
-		slamWord(times, 0, 0.32)
+		showLuck(nil, GREEN)
+		-- Never wider than the screen, also after a meteor made it larger.
+		total.Base = math.min(1.7, root.AbsoluteSize.X / pixels() * 0.94 / (TOTAL_WIDTH * METEOR_GROW))
+		write(total, "x" .. GameConfig.commas(info.Luck.Total / info.Luck.Boost))
+		paint(total, false)
+		total.Frame.Position, total.Frame.Rotation = TOTAL_HOME, 0
+		slamWord(total, 0, 0.3)
+	end
+	-- A meteor hit it: it is worth more now.
+	function reveal.diceBoosted()
+		if not info then
+			return
+		end
+		settle()
+		total.Base *= METEOR_GROW
+		write(total, "x" .. GameConfig.commas(info.Luck.Total))
+		slamWord(total, 0, 0.3)
 		write(shower, `METEOR SHOWER x{info.Luck.Boost}`)
 		paint(shower, FIRE)
-		slamWord(shower, 0.12, 0.3)
+		slamWord(shower, 0.06, 0.26)
 		if not calm() then
-			play(0.14, 0.5, function(s)
-				times.Frame.Rotation = math.sin(s * math.pi * 7) * 9 * (1 - s)
+			play(0.1, 0.4, function(s)
+				total.Frame.Rotation = math.sin(s * math.pi * 6) * 6 * (1 - s)
 			end)
 		end
 	end
-	-- It jumps up into the luck, which becomes the total and moves out of the way:
-	-- the egg is about to fly, and the distance goes up top.
-	function reveal.dieDone()
+	-- It shrinks back up into the counter. As time goes on, the counter moves aside
+	-- for the distance and stays until the egg lands.
+	function reveal.diceDone(shrink: number, wait: number)
 		if not info then
 			return
 		end
 		settle()
 		shower.Frame.Visible = false
-		play(0, 0.14, function(s)
-			setScale(times, 1 - 0.75 * s)
-			times.Frame.Position = TIMES_HOME:Lerp(LUCK_HOME, s * s)
-			if s >= 1 then
-				times.Frame.Visible = false
-				luckText.Text = "Luck x" .. amount(info.Luck.Total)
-				luckText.TextColor3 = rgb(255, 214, 60)
-			end
+		play(0, shrink, function(s)
+			setScale(total, 1 - 0.7 * s)
+			total.Frame.Position = TOTAL_HOME:Lerp(LUCK_HOME, s * s)
 		end)
-		play(0.14, 0.12, function(s)
-			luckScale.Scale = swell(s, 0.4)
+		play(shrink, 0, function()
+			total.Frame.Visible = false
+			showLuck(info.Luck.Total, false)
 		end)
-		play(0.26, 0.09, function(s)
+		play(shrink, wait * 0.9, function(s)
+			luckScale.Scale = swell(s, 0.35)
+		end)
+		play(shrink + wait, 0.12, function(s)
 			luckRow.Position = LUCK_HOME:Lerp(LUCK_CORNER, easeOut(s))
 			luckScale.Scale = 1 - 0.25 * s
 		end)
-		play(0.35, 0, function()
+		play(shrink + wait + 0.05, 0, function()
 			ui.lowerCallouts(false)
 			ui.setDistance(0)
 			ui.setFlight(true)
@@ -571,7 +626,7 @@ return function(ui: any, screen: ScreenGui)
 
 		-- $/s counts up with ticks that climb, then cash flies out of it
 		local from, span = T * Words.Count, T * Words.CountFor
-		local ticks, ticked = 7 + rank, 0
+		local ticks, ticked = math.min(4 + rank, MOST_TICKS), 0
 		local function perSecond(value: number)
 			write(income, `+{GameConfig.format(value)}/s`)
 		end
