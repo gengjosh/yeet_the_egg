@@ -1,6 +1,6 @@
 # YEET AN EGG FOR MYTHICS
 
-A Roblox game for up to 5 players. Train Strength on the yellow pad, launch an egg down a five-biome runway, and hatch whatever it lands on. Each pet is three separate rolls: tier, mutation and size. Carry the pet to one of the 8 slots in your pen and it earns cash every second. Spend cash on Strength, on Trails (more training XP) and on Rebirths (permanent luck and distance).
+A Roblox game for up to 5 players. Train Strength on the yellow pad, launch an egg down a five-biome runway, and watch it hatch where it lands. A luck die is rolled on every launch, and each creature is three separate rolls: rarity, mutation and size. You come back holding it: place it in one of the 8 slots in your pen and it earns cash every second, or keep it in your backpack. Spend cash on Strength, better slingshots (distance and luck), Trails (more training XP) and Rebirths (permanent luck and distance).
 
 ## Open it
 
@@ -8,26 +8,31 @@ Open `YeetAnEgg.rbxlx` in Roblox Studio and press Play. The map is generated whe
 
 ## Folder map
 
-| File in `src/` | Where it lives in Roblox |
+Each folder in `src/` has the same name as the place in Roblox its scripts go to.
+
+| Script | What it does |
 | --- | --- |
-| `ReplicatedStorage/Modules/GameConfig.luau` | ReplicatedStorage > Modules > GameConfig |
-| `ReplicatedStorage/Modules/PetFactory.luau` | ReplicatedStorage > Modules > PetFactory |
-| `ServerScriptService/DataManager.luau` | ServerScriptService > DataManager |
-| `ReplicatedStorage/Modules/MythicLooks.luau` | ReplicatedStorage > Modules > MythicLooks |
-| `ReplicatedStorage/Modules/BiomeConfig.luau` | ReplicatedStorage > Modules > BiomeConfig |
-| `ServerScriptService/MapBuilder.luau` | ServerScriptService > MapBuilder |
-| `ServerScriptService/BiomeBuilder.luau` | ServerScriptService > BiomeBuilder |
-| `ServerScriptService/GameService.server.luau` | ServerScriptService > GameService |
-| `StarterPlayer/StarterPlayerScripts/UIBuilder.luau` | StarterPlayer > StarterPlayerScripts > UIBuilder |
-| `StarterPlayer/StarterPlayerScripts/UIKit.luau` | StarterPlayer > StarterPlayerScripts > UIKit |
-| `StarterPlayer/StarterPlayerScripts/UIIcons.luau` | StarterPlayer > StarterPlayerScripts > UIIcons |
-| `StarterPlayer/StarterPlayerScripts/UIHud.luau` | StarterPlayer > StarterPlayerScripts > UIHud |
-| `StarterPlayer/StarterPlayerScripts/UILaunch.luau` | StarterPlayer > StarterPlayerScripts > UILaunch |
-| `StarterPlayer/StarterPlayerScripts/UIPanels.luau` | StarterPlayer > StarterPlayerScripts > UIPanels |
-| `StarterPlayer/StarterPlayerScripts/UIReveal.luau` | StarterPlayer > StarterPlayerScripts > UIReveal |
-| `StarterPlayer/StarterPlayerScripts/ClientController.client.luau` | StarterPlayer > StarterPlayerScripts > ClientController |
-| `StarterPlayer/StarterPlayerScripts/VFX.luau` | StarterPlayer > StarterPlayerScripts > VFX |
-| `StarterPlayer/StarterPlayerScripts/Animator.luau` | StarterPlayer > StarterPlayerScripts > Animator |
+| **ReplicatedStorage/Modules** | |
+| `GameConfig` | Every number you may want to tune |
+| `BiomeConfig` | Colours, sky and spacing of the biomes |
+| `SlingshotModels`, `PetFactory`, `MythicLooks` | Build the slingshots, eggs and creatures |
+| **ServerScriptService** | |
+| `GameService` | Launches, luck roll, training, purchases |
+| `CreatureService` | Held creatures, backpack and pens |
+| `DataManager` | Saves, and bringing old saves up to date |
+| `DevService`, `DevConfig` | Dev panel and who may use it |
+| `MapBuilder`, `MapKit` | Put the map together; shared building helpers |
+| `PenBuilder`, `Surroundings`, `StationBuilder`, `ShopBuilder` | One part of the hub each |
+| `BiomeBuilder`, `MeadowBuilder` | The biomes; the Meadow has its own builder |
+| **StarterPlayer/StarterPlayerScripts** | |
+| `ClientController` | Starts everything, charging, prompts |
+| `Flight`, `RevealUI` | Camera and egg of the reveal; its words and sounds |
+| `HoldController`, `GuideArrow` | Carrying and placing; the yellow ground arrows |
+| `SlingshotView`, `PadFX`, `MeadowLife`, `Animator`, `BiomeView` | Things that move |
+| `UI...` | The menus, one file per panel |
+| `Audio`, `VFX` | Sounds and effects |
+
+`docs/AGENTS.md` explains how these files work together.
 
 `.server.luau` files become Scripts, `.client.luau` files become LocalScripts, and the rest become ModuleScripts. `build_place.py` creates ReplicatedStorage > Remotes.
 
@@ -58,6 +63,10 @@ All of these are in `GameConfig`:
 | How far eggs fly | `getMaxDistance` |
 | Training speed | `Training.BaseXP`, `getXPNeeded` |
 | Price of Strength | `getStrengthCost` |
+| Slingshot prices, power and luck | `Slingshots` |
+| Luck die faces and odds | `LuckDie` |
+| Speed of the egg reveal | `Reveal` |
+| Backpack size | `MaxBackpack` |
 | Trail prices and XP multipliers | `Trails` |
 | Rebirth price, requirement and rewards | `getRebirthCost`, `getRebirthStrength`, `getRebirthLuck`, `getRebirthDistance` |
 | Cash per second | `Income` in `Tiers` |
@@ -89,7 +98,8 @@ with `tools/extract_assets.py`. The stud images' ids are in `build_place.py`.
 ## Biomes
 
 `BiomeConfig.luau` holds every biome's colours, models, spacing, landmark and sky.
-`BiomeBuilder.luau` builds all five from it when the server starts. Small scenery is
+`BiomeBuilder.luau` builds them from it when the server starts, except the Meadow, which
+`MeadowBuilder.luau` builds and `MeadowLife.luau` brings to life. Small scenery is
 stored in chunks in `ReplicatedStorage.YeetScenery`; `BiomeView.luau` shows only the
 chunks near each player's camera and blends the light and sky between biomes.
 
