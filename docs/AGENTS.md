@@ -72,7 +72,7 @@ Helpers: `BiomeBuilder` also has placeNamed, terraceY, buildCliff, buildTerraces
 | 6 | Cosmic | 3500..5000 | 1500 | 25 |
 | 7 | Volcano | 5000..6500 | 1500 | 25 |
 | 8 | Sunken Kingdom | 6500..8000 | 1500 | 25 |
-| 9 | Sky Temple | 8000..9750 | 1750 | 25 |
+| 9 | Sky Temple | 8000..9750 | 1750 | 37.5 |
 
 Metres to X: always `GameConfig.toX(meters)` and `GameConfig.toMeters(x)`; 4 metres a stud up to the Sky Temple, more there.
 
