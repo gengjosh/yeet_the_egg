@@ -36,7 +36,6 @@ local OTHERS_RANGE = 450 -- studs from the camera; further away the big effects 
 local OTHERS_GROW, OTHERS_CRACK, OTHERS_CREATURE = 0.5, 0.6, 2.2 -- seconds
 
 local CREEP_LEFT = 0.65 -- share of the pull still in the bands when the slow motion ends
-local WHIP_TIME = 0.45 -- seconds to swing from the slow-motion shot to behind the egg
 local WHITE_OUT = 0.2 -- seconds before the burst when the shell finally turns white
 local CLOSE_FOV = 45 -- close-ups of the egg and small creatures; giants get a wider lens
 local STAGE_POP = 0.38 -- how long one growth step takes; the rest of the stage it sits there
@@ -544,7 +543,7 @@ local function runFlight(info: any, stage: Folder)
 	local biomeIndex, bouncedYet, padShown = 1, false, false
 	local debt = 0 -- hitstop time still to catch up, so the flight keeps its length
 	local lastX, fast = start.X, 0
-	local cameraFrom, fov = view, lens
+	local fov = lens
 	-- Heights of an egg resting on the ground at the first and the last landing.
 	local firstGround = GameConfig.getGroundY(studs) + 2.2
 	local ground = GameConfig.getGroundY(info.Total * perMeter) + 2.2
@@ -646,9 +645,8 @@ local function runFlight(info: any, stage: Folder)
 			eye = keepClear(Vector3.new(eye.X, math.max(eye.Y, 6), eye.Z))
 			local wide = if VFX.calm() then Launch.CalmFov else Launch.FlightFov + (Launch.FastFov - Launch.FlightFov) * rush
 			fov += (wide - fov) * ease(dt, 9)
-			local whip = math.min(elapsed / WHIP_TIME, 1)
-			local chase = CFrame.lookAt(eye, position + Vector3.new(16, 0, 0))
-			cutTo(cameraFrom:Lerp(chase, whip * whip * (3 - 2 * whip)), fov, dt)
+			-- A clean cut from the slow-motion shot: turning round this fast is dizzying.
+			cutTo(CFrame.lookAt(eye, position + Vector3.new(16, 0, 0)), fov, dt)
 			VFX.speedLines(rush, GameConfig.Biomes[biomeIndex].Glow, dt)
 		end
 	end
