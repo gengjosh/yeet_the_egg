@@ -2,7 +2,8 @@
 
 Usage: python tools/models/export.py chick | launch_pad | pets | ...
 Writes assets/<name>/<name>.fbx and assets/<name>/<name>_data.luau
-"pets" is every tools/models/pet_*.py in one file.
+"pets" is every tools/models/pet_*.py in one file; "new_pets" only those that aren't in
+assets/Assets.rbxmx yet, so finished ones needn't be uploaded again.
 """
 import importlib
 import pathlib
@@ -20,10 +21,14 @@ JOINTS = {"WingMidR": "WingR", "WingTipR": "WingR", "WingMidL": "WingL", "WingTi
 
 def assets_of(name):
     """(kind, {asset: meshes}) of a model file."""
-    if name == "pets":
+    if name in ("pets", "new_pets"):
         files = sorted(p.stem for p in pathlib.Path(__file__).parent.glob("pet_*.py") if p.stem != "pet_kit")
         models = [importlib.import_module(f) for f in files]
-        return "Pets", {m.NAME.replace(" ", "").replace("_", ""): m.build() for m in models}
+        built = {m.NAME.replace(" ", "").replace("_", ""): m.build for m in models}
+        if name == "new_pets":
+            done = (ROOT / "assets" / "Assets.rbxmx").read_text(encoding="utf-8")
+            built = {k: b for k, b in built.items() if f'"Name">{k}<' not in done}
+        return "Pets", {k: b() for k, b in built.items()}
     model = importlib.import_module(name)
     if name == "chick":
         return "Pets", {"YolkChick": model.build()}
@@ -72,7 +77,7 @@ def export(name):
     # Simple invisible boxes to walk on; the detailed meshes never collide.
     boxes = {}
     for attribute, asset in (("COLLISION", next(iter(assets))), ("CATAPULT_COLLISION", "Catapult")):
-        found = name != "pets" and getattr(importlib.import_module(name), attribute, None)
+        found = kind != "Pets" and getattr(importlib.import_module(name), attribute, None)
         if found:
             boxes[asset] = found
     colliders = "".join(f"\t\t{a} = {{\n" + "".join(f"\t\t\t{{ At = {lua(at)}, Size = {lua(size)} }},\n" for at, size in b) + "\t\t},\n" for a, b in boxes.items())
