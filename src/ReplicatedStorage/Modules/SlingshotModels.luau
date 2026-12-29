@@ -451,6 +451,85 @@ function BUILD.Cosmic(pen)
 	box(pen, v3(0.74, 0.45, 0.45), v3(-2.55, 4.15, 0), cream, v3(45, 0, 0), true)
 end
 
+function BUILD.Magma(pen)
+	local black, basalt, worn = rgb(40, 34, 46), rgb(66, 56, 72), rgb(116, 100, 116)
+	local red, lava, hot = rgb(255, 70, 40), rgb(255, 122, 24), rgb(255, 222, 84)
+	-- A six-sided basalt column with a worn head: three beams a sixth of a turn
+	-- apart, each a hair longer than the last so their ends never share a plane.
+	local function column(from: Vector3, to: Vector3, width: number, color: Color3)
+		local up = (to - from).Unit
+		for turn = 0, 2 do
+			local roll, more = turn * math.pi / 3, up * turn * 0.03
+			post(pen, from, to + more, width * 0.866, width * 0.5, color, roll)
+			post(pen, to - up * 0.1, to + up * 0.28 + more, width * 0.953, width * 0.55, worn, roll)
+		end
+	end
+	-- A rock still molten inside.
+	local function lump(at: Vector3, size: number, turn: Vector3)
+		box(pen, v3(size, size * 0.8, size * 0.9), at, black, turn)
+		box(pen, v3(size * 0.72, size * 1.02, size * 0.5), at, lava, turn, true)
+		box(pen, v3(size * 1.12, size * 0.5, size * 0.6), at, basalt, turn + v3(24, 40, 0))
+	end
+	-- A causeway of broken columns standing in lava.
+	box(pen, v3(4.6, 0.3, 4.6), v3(-0.6, 0.3, 0), lava, v3(0, 45, 0), true)
+	box(pen, v3(3.2, 0.36, 3.2), v3(-0.6, 0.3, 0), hot, v3(0, 20, 0), true)
+	column(v3(-2.9, 0, 0), v3(-2.9, 0.62, 0), 1.7, basalt)
+	column(v3(FORK_X, 0, 0), v3(FORK_X, 1, 0), 2.5, black)
+	-- The molten core, caged between the forks.
+	box(pen, v3(1.25, 1.25, 1.25), v3(FORK_X, 1.75, 0), hot, v3(45, 35, 0), true)
+	pen.Twin = true
+	blade(pen, v3(1.9, 0.9, 0.75), v3(1.25, 2.7, 0.55), 0.7, 0.8, black)
+	column(v3(-4.3, 0, 1.35), v3(-4.3, 0.42, 1.35), 1.4, black)
+	column(v3(-3, 0, 2.5), v3(-3.1, 0.7, 2.6), 1.6, black)
+	column(v3(-1.4, 0, 3), v3(-1.45, 0.8, 3.1), 1.6, basalt)
+	column(v3(2.1, 0, 1.6), v3(2.2, 0.9, 1.7), 1.4, basalt)
+	column(v3(0.4, 0, 3.6), v3(0.4, 1.5, 3.7), 1.5, black)
+	pen.Role = "Fork"
+	-- Organ pipes of basalt, packed around a vein of lava.
+	post(pen, v3(FORK_X, 1.2, 0.3), v3(0.9, 2.9, 3), 1.8, 1.5, black)
+	post(pen, v3(FORK_X, 1.55, 0.5), v3(0.9, 3.1, 2.8), 0.6, 1.35, lava, nil, true)
+	post(pen, v3(0.75, 2, 3.4), v3(0.6, 6.5, 3.95), 1.15, 1.15, red, QUARTER, true)
+	column(v3(0.75, 1.7, 3.05), v3(0.55, 6.9, 3.6), 1.35, basalt)
+	column(v3(1.55, 1.9, 3.7), v3(1.6, 5.3, 4.2), 1.15, black)
+	column(v3(0.75, 2.2, 4.3), v3(0.65, 4.7, 4.85), 1.1, black)
+	column(v3(-0.05, 2.5, 3.8), v3(-0.2, 5.8, 4.3), 1.05, basalt)
+	column(v3(1.75, 1.7, 2.85), v3(1.95, 3.7, 3.1), 0.95, basalt)
+	-- The tallest pipe ends in a crater, and it has boiled over.
+	post(pen, v3(0.55, 6.9, 3.6), v3(0.5, 7.45, 3.68), 1.05, 1.05, hot, QUARTER, true)
+	for index = 0, 5 do
+		local angle = index * math.pi / 3 + 0.3
+		local out = v3(math.cos(angle), 0, math.sin(angle))
+		local tall = if index % 2 == 0 then 1.05 else 0.7
+		blade(pen, v3(0.53, 6.85, 3.65) + out * 0.62, v3(0.5, 7 + tall, 3.7) + out * 0.98, 0.6, 0.72, if index % 2 == 0 then black else basalt, -angle)
+	end
+	post(pen, v3(1.12, 7.2, 3.6), v3(1.3, 5.7, 3.5), 0.24, 0.5, lava, nil, true)
+	post(pen, v3(1.3, 5.75, 3.5), v3(1.34, 4.5, 3.3), 0.22, 0.32, hot, nil, true)
+	post(pen, v3(-0.05, 7.2, 3.45), v3(-0.2, 6.2, 3.3), 0.24, 0.44, lava, nil, true)
+	-- Above each crater hangs a drop of the core, with a belt of rocks around it.
+	local drop = v3(0.5, 8.65, 3.75)
+	float(pen, drop, v3(0, -0.8, 0), 0.14)
+	box(pen, v3(0.92, 0.92, 0.92), drop, hot, v3(45, 35, 0), true)
+	box(pen, v3(0.86, 0.86, 0.86), drop, lava, v3(10, 0, 40), true)
+	blade(pen, drop + v3(0.3, -0.35, 0.2), drop + v3(0.5, 0.75, 0.35), 0.5, 0.7, black, 0.6)
+	blade(pen, drop + v3(-0.35, 0.35, -0.2), drop + v3(-0.5, -0.7, -0.35), 0.5, 0.7, black, 0.6)
+	local tilt = CFrame.new(drop) * CFrame.Angles(math.rad(-20), 0, math.rad(-14))
+	float(pen, drop, tilt.YVector * 1.1, 0.14)
+	for index = 0, 4 do
+		local at = tilt * CFrame.Angles(0, index * math.pi * 2 / 5, 0) * v3(1.32, 0, 0)
+		lump(at, if index % 2 == 0 then 0.5 else 0.36, v3(index * 50, index * 72, 20))
+	end
+	-- Two bigger rocks drift beside the forks.
+	float(pen, v3(2.35, 5.9, 4.5), v3(0.2, 0.5, 0), 0.3)
+	lump(v3(2.35, 5.9, 4.5), 0.78, v3(20, 30, 10))
+	float(pen, v3(2.45, 2.3, 4.5), v3(0, -0.6, 0.2), 0.22)
+	lump(v3(2.45, 2.3, 4.5), 0.62, v3(-10, 50, 30))
+	sling(pen, v3(0, 6.5, 3.35), 0.8, red, lava, basalt, black)
+	pen.Twin = false
+	-- An ember set into the pouch.
+	box(pen, v3(0.62, 1.05, 1.05), v3(-2.55, 4.15, 0), black, v3(45, 0, 0))
+	box(pen, v3(0.72, 0.62, 0.62), v3(-2.55, 4.15, 0), hot, v3(45, 0, 0), true)
+end
+
 -- A new model standing at the origin on y = 0, facing +X. Everything is anchored
 -- and collides with nothing. Parts that move have a "Pivot" attribute.
 function SlingshotModels.create(id: string): Model
