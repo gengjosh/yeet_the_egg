@@ -18,16 +18,23 @@ local Config = require(Modules:WaitForChild("SoundConfig")) :: any
 local Mixer, Hush, Music = Config.Mixer, Config.Hush, Config.Music
 local Sounds: { [string]: any } = Config.Sounds
 
-local Audio = {}
+local Audio = {
+	-- For tests: called for every sound that really starts, with the cue it belongs to.
+	-- A sound with Variants says which one: "Static 2".
+	heard = nil :: ((name: string, cue: string?) -> ())?,
+}
 
 type Voice = {
 	Player: AudioPlayer,
 	Group: string,
+	Name: string, -- of the sound it plays or last played
+	FadeIn: number,
+	FadeOut: number,
 	Started: number,
 	Ends: number, -- free again from this moment
 	Volume: number,
-	Cut: boolean, -- fade out at Ends instead of ringing on
-	Listed: boolean, -- already in the cutting list
+	Shaped: boolean, -- fades in or out, and stops at Ends instead of ringing on
+	Listed: boolean, -- already in the shaping list
 }
 
 local warned: { [string]: boolean } = {}
@@ -44,6 +51,15 @@ local function number(value: any, default: number): number
 		return value
 	end
 	return default
+end
+
+local function report(name: string, cue: string?)
+	if Audio.heard then
+		local ok, problem = pcall(Audio.heard, name, cue)
+		if not ok then
+			warnOnce(`Audio.heard: {problem}`)
+		end
+	end
 end
 
 -- MIXER -------------------------------------------------------------------------
@@ -73,11 +89,23 @@ for _, name in { "Music", "Effects", "Interface" } do
 	faders[name] = fader
 end
 
+-- Where the sounds of a group go in. Lightning passes a filter on its way to Effects;
+-- as only one of them plays at a time, each sets the filter for itself.
+local filter = Instance.new("AudioFilter")
+filter.Name = "Lightning"
+filter.FilterType = Enum.AudioFilterType.Lowpass12dB
+filter.Q = 0.707 -- flat: no whistle at the edge
+filter.Frequency = 2500
+filter.Parent = folder
+connect(filter, faders.Effects)
+local inputs: { [string]: Instance } =
+	{ Music = faders.Music, Effects = faders.Effects, Interface = faders.Interface, Lightning = filter }
+
 local function newPlayer(id: string, group: string, looping: boolean): AudioPlayer
 	local player = Instance.new("AudioPlayer")
 	player.Asset = id
 	player.Looping = looping
-	connect(player, faders[group])
+	connect(player, inputs[group])
 	player.Parent = folder
 	return player
 end
@@ -106,20 +134,30 @@ local function getPool(id: string, group: string, count: number): { Voice }
 		pools[key] = pool
 	end
 	while #pool < count do
-		local voice: Voice = { Player = newPlayer(id, group, false), Group = group, Started = 0, Ends = 0, Volume = 0, Cut = false, Listed = false }
+		local voice: Voice = { Player = newPlayer(id, group, false), Group = group, Name = "", FadeIn = 0, FadeOut = 0, Started = 0, Ends = 0, Volume = 0, Shaped = false, Listed = false }
 		table.insert(pool, voice)
 		table.insert(voices, voice)
 	end
 	return pool
 end
 
-local mainPools: { [string]: { Voice } } = {}
+type Take = { Pool: { Voice }, Start: number, Volume: number }
+local takes: { [string]: { Take } } = {} -- one for each recording of a sound
+local lastTake: { [string]: number } = {}
 local backupPools: { [string]: { Voice } } = {}
 for name, row in Sounds do
 	local group = row.Group or "Effects"
-	mainPools[name] = getPool(row.Id, group, row.Voices or 3)
+	local list: { Take } = {}
+	for _, take in row.Variants or { row } do
+		table.insert(list, {
+			Pool = getPool(take.Id, group, row.Voices or 3),
+			Start = take.Start or 0,
+			Volume = if row.Variants then take.Volume or 1 else 1,
+		})
+	end
+	takes[name] = list
 	if row.Fallback then
-		backupPools[name] = getPool(row.Fallback.Id, group, 3)
+		backupPools[name] = getPool(row.Fallback.Id, group, math.min(row.Voices or 3, 3))
 	end
 end
 
@@ -158,10 +196,32 @@ end
 
 local hushUntil = 0
 local cleared = true -- what rang before the hush has been stopped
-local cutting: { Voice } = {}
+local shaping: { Voice } = {}
 local random = Random.new()
 
-local function start(name: string, pitch: number, share: number)
+local function shape(voice: Voice)
+	voice.Shaped = true
+	if not voice.Listed then
+		voice.Listed = true
+		table.insert(shaping, voice)
+	end
+end
+
+-- Any recording but the one that was heard last.
+local function pickTake(name: string): number
+	local count = #takes[name]
+	local last = lastTake[name]
+	if count < 2 or not last then
+		return random:NextInteger(1, count)
+	end
+	return (last - 1 + random:NextInteger(1, count - 1)) % count + 1
+end
+
+local lightning: Voice? = nil -- the one that plays or played last
+local lightningWaits = false
+local tryStart: (name: string, pitch: number, share: number, cue: string?) -> ()
+
+local function start(name: string, pitch: number, share: number, cue: string?)
 	local row = Sounds[name]
 	if not row then
 		warnOnce(`there is no sound called "{name}" in SoundConfig.Sounds`)
@@ -175,13 +235,31 @@ local function start(name: string, pitch: number, share: number)
 	if now < hushUntil and cleared and row.Group ~= "Interface" then
 		return -- the silent beat: a late layer would swell up when the volume returns
 	end
+	if row.Group == "Lightning" and lightning and now < lightning.Ends then
+		local wait = lightning.Ends - now + 0.05
+		if not lightningWaits and wait <= (row.Wait or 0) then
+			lightningWaits = true
+			task.delay(wait, function()
+				lightningWaits = false
+				tryStart(name, pitch, share, cue)
+			end)
+		end
+		return
+	end
+
 	local speed = math.max(pitch, row.MinPitch or 0) * row.Pitch
-	local voice = pick(mainPools[name], now)
+	local index = pickTake(name)
+	local take = takes[name][index]
+	local voice = pick(take.Pool, now)
+	local skip = take.Start
+	volume *= take.Volume
 	if row.Fallback and not voice.Player.IsReady then
 		voice = pick(backupPools[name], now)
+		skip = 0
 		speed *= row.Fallback.Pitch or 1
 		volume *= row.Fallback.Volume or 1
 	end
+	lastTake[name] = index
 	local vary = row.Vary or 0
 	speed = math.clamp(speed * (1 + random:NextNumber(-vary, vary)), 0.05, 20)
 
@@ -194,24 +272,29 @@ local function start(name: string, pitch: number, share: number)
 	end
 
 	local player = voice.Player
+	local length = math.max((if player.TimeLength > 0 then player.TimeLength else 1) - skip, 0.1) / speed
+	voice.Name, voice.Started, voice.Volume = name, now, math.min(volume, 3)
+	voice.FadeIn, voice.FadeOut = row.FadeIn or 0, row.FadeOut or Mixer.CutFade
+	voice.Shaped = false
+	if row.FadeIn or row.FadeOut or (row.Length and row.Length < length) then
+		length = math.min(length, row.Length or length)
+		shape(voice)
+	end
+	voice.Ends = now + length
+
+	if row.Group == "Lightning" then
+		lightning = voice
+		filter.Frequency = row.Highs or 2500
+	end
 	player.PlaybackSpeed = speed
-	player.Volume = math.min(volume, 3)
-	local skip = if voice.Player.Asset == row.Id then row.Start or 0 else 0
+	player.Volume = if voice.FadeIn > 0 then 0 else voice.Volume
 	player.TimePosition = skip
 	player:Play()
-
-	local length = math.max((if player.TimeLength > 0 then player.TimeLength else 1) - skip, 0.1) / speed
-	voice.Cut = row.Length ~= nil and row.Length < length
-	voice.Started, voice.Volume = now, player.Volume
-	voice.Ends = now + (if voice.Cut then row.Length else length)
-	if voice.Cut and not voice.Listed then
-		voice.Listed = true
-		table.insert(cutting, voice)
-	end
+	report(if #takes[name] > 1 then `{name} {index}` else name, cue)
 end
 
-local function tryStart(name: string, pitch: number, share: number)
-	local ok, problem = pcall(start, name, pitch, share)
+function tryStart(name: string, pitch: number, share: number, cue: string?)
+	local ok, problem = pcall(start, name, pitch, share, cue)
 	if not ok then
 		warnOnce(`sound "{name}": {problem}`)
 	end
@@ -219,9 +302,9 @@ end
 
 local lastPlayed: { [string]: number } = {}
 local lastCue: { [string]: number } = {}
-local function tooSoon(list: { [string]: number }, name: string): boolean
+local function tooSoon(list: { [string]: number }, name: string, gap: number?): boolean
 	local now = os.clock()
-	if now - (list[name] or -1) < Mixer.Cooldown then
+	if now - (list[name] or -math.huge) < math.max(gap or 0, Mixer.Cooldown) then
 		return true
 	end
 	list[name] = now
@@ -278,6 +361,7 @@ local function startRiser(seconds: any)
 	stepRiser(riserStarted)
 	player.TimePosition = if player == riserMain then Riser.Start or 0 else 0
 	player:Play()
+	report("Riser", "Riser")
 end
 
 -- HUSH --------------------------------------------------------------------------
@@ -291,7 +375,7 @@ local function clearEffects()
 	stopRiser()
 	local now = os.clock()
 	for _, voice in voices do
-		if voice.Group == "Effects" and now < voice.Ends then
+		if voice.Group ~= "Interface" and now < voice.Ends then
 			stopVoice(voice)
 		end
 	end
@@ -324,17 +408,26 @@ local function at(setting: any, value: number, share: boolean, default: any): an
 	return setting[math.clamp(math.round(index), 1, #setting)]
 end
 
-local function later(delay: number, name: string, pitch: number, share: number)
+local function later(delay: number, name: string, pitch: number, share: number, cue: string)
 	if delay <= 0 then
-		tryStart(name, pitch, share)
+		tryStart(name, pitch, share, cue)
 	else
-		task.delay(delay, tryStart, name, pitch, share)
+		task.delay(delay, tryStart, name, pitch, share, cue)
 	end
 end
 
-local function playCue(cue: any, given: any)
+local function playCue(name: string, cue: any, given: any)
 	if cue.EndsHush then
 		endHush()
+	end
+	if cue.Stops then
+		local now = os.clock()
+		for _, voice in voices do
+			if voice.Name == cue.Stops and voice.Ends - now > Mixer.CutFade then
+				voice.Ends, voice.FadeOut = now + Mixer.CutFade, Mixer.CutFade
+				shape(voice)
+			end
+		end
 	end
 	local share = cue.Share == true
 	local value = number(given, if share then 0 else 1)
@@ -352,13 +445,31 @@ local function playCue(cue: any, given: any)
 					tune = at(tune, value, share, nil)
 				end
 				for index, note in tune do
-					later(delay + (index - 1) * (layer.Gap or 0.1), layer.Sound, pitch * 2 ^ (note / 12), volume)
+					later(delay + (index - 1) * (layer.Gap or 0.1), layer.Sound, pitch * 2 ^ (note / 12), volume, name)
 				end
 			else
-				later(delay, layer.Sound, pitch * 2 ^ (at(layer.Note, value, share, 0) / 12), volume)
+				later(delay, layer.Sound, pitch * 2 ^ (at(layer.Note, value, share, 0) / 12), volume, name)
 			end
 		end
 	end
+end
+
+-- True when a cue has been asked for too often; stays so until it is left alone.
+local asked: { [string]: { number } } = {}
+local function tooOften(name: string): boolean
+	local now, times = os.clock(), asked[name]
+	if not times then
+		times = {}
+		asked[name] = times
+	end
+	while times[1] and now - times[1] > Mixer.Guard.Within do
+		table.remove(times, 1)
+	end
+	table.insert(times, now)
+	if #times > Mixer.Guard.Most + 1 then
+		table.remove(times, 1) -- no need to remember more
+	end
+	return #times > Mixer.Guard.Most
 end
 
 function Audio.cue(name: string, value: number?)
@@ -366,14 +477,15 @@ function Audio.cue(name: string, value: number?)
 	if value ~= nil and type(value) ~= "number" then
 		warnOnce(`cue "{name}" was given a {typeof(value)} instead of a number`)
 	end
-	if tooSoon(lastCue, name) then
+	local cue = Config.Cues[name]
+	if tooSoon(lastCue, name, if cue then cue.Gap else nil) or tooOften(name) then
 		return
 	end
 	local ok, problem = true, nil
 	if name == "Riser" then
 		ok, problem = pcall(startRiser, value)
-	elseif Config.Cues[name] then
-		ok, problem = pcall(playCue, Config.Cues[name], value)
+	elseif cue then
+		ok, problem = pcall(playCue, name, cue, value)
 	else
 		warnOnce(`there is no cue called "{name}" in SoundConfig.Cues`)
 	end
@@ -401,6 +513,7 @@ function Audio.wind(amount: number)
 	wind.PlaybackSpeed = (Launch.WindPitchMin + (Launch.WindPitchMax - Launch.WindPitchMin) * amount) * Config.Wind.Pitch
 	if not wind.IsPlaying then
 		wind:Play()
+		report("Wind")
 	end
 end
 
@@ -436,6 +549,7 @@ local function stepMusic(now: number, dt: number)
 			if player.IsReady then
 				track.Playing = true
 				player:Play()
+				report(`Music {name}`)
 			elseif backup and now - track.Made > Music.Wait then
 				warnOnce(`the music "{name}" did not load; playing its fallback`)
 				track.Playing = true
@@ -443,6 +557,7 @@ local function stepMusic(now: number, dt: number)
 				player.Asset = backup.Id
 				player.PlaybackSpeed = backup.Pitch
 				player:Play()
+				report(`Music {name}`)
 			end
 		end
 		if track.Playing or target == 0 then
@@ -478,17 +593,20 @@ RunService.Heartbeat:Connect(function(dt: number)
 	stepRiser(now)
 	stepMusic(now, dt)
 
-	-- Sounds with a Length fade out instead of ringing on.
-	for index = #cutting, 1, -1 do
-		local voice = cutting[index]
-		if not voice.Cut or now >= voice.Ends then
-			if voice.Cut then
+	-- Sounds that fade in or out, or stop before their recording does.
+	for index = #shaping, 1, -1 do
+		local voice = shaping[index]
+		if not voice.Shaped or now >= voice.Ends then
+			if voice.Shaped then
 				stopVoice(voice)
+				voice.Shaped = false
 			end
 			voice.Listed = false
-			table.remove(cutting, index)
-		elseif voice.Ends - now < Mixer.CutFade then
-			voice.Player.Volume = voice.Volume * (voice.Ends - now) / Mixer.CutFade
+			table.remove(shaping, index)
+		else
+			local rise = if voice.FadeIn > 0 then (now - voice.Started) / voice.FadeIn else 1
+			local fall = if voice.FadeOut > 0 then (voice.Ends - now) / voice.FadeOut else 1
+			voice.Player.Volume = voice.Volume * math.clamp(math.min(rise, fall), 0, 1)
 		end
 	end
 end)

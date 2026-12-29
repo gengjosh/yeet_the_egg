@@ -31,6 +31,7 @@ local CASH, GOLD = Color3.fromRGB(96, 220, 90), Color3.fromRGB(255, 214, 70)
 local UP = Vector3.yAxis
 local OTHERS = 0.4 -- effect quality of other players' hatches
 local ARCS = { { 1, 5 }, { 6, 2 }, { 1, 2 }, { 5, 2 }, { 1, 6 } } -- starts of cracks on the near side of the egg
+local MOST_TICKS = 8 -- no sound comes more often than this in a row
 local OTHERS_RANGE = 450 -- studs from the camera; further away their big effects are skipped
 
 local ui: any = nil
@@ -406,7 +407,8 @@ local function playMine(show: any)
 	during(Timing.ClimbEnd, live)
 
 	-- LIGHTNING. A strike is a flash, big or small, so they all share one clock, and
-	-- it runs on real time: clicking can't make them come faster.
+	-- it runs on real time: clicking can't make them come faster. They are silent: the
+	-- whole hatch has three lightning sounds, and Audio picks them by rank.
 	local lastStrike = -10
 	local function mayStrike(): boolean
 		local now = os.clock()
@@ -431,7 +433,6 @@ local function playMine(show: any)
 			return false
 		end
 		bolt(math.random() * 2 - 1, high)
-		Audio.cue("Bolt")
 		jolt(0.7)
 		return true
 	end
@@ -442,7 +443,6 @@ local function playMine(show: any)
 		end
 		local pair = ARCS[math.random(#ARCS)]
 		HatchPieces.shellArc(egg, cracks, pair[1], pair[2], tone)
-		Audio.cue("Zap")
 		return true
 	end
 
@@ -453,6 +453,7 @@ local function playMine(show: any)
 	local function shed()
 		dress.shed(cracks.touches)
 	end
+	Audio.cue("CrackleSpread", rank)
 	for index = 1, look.Cracks do
 		local force = 1 + (index - 1) * Shake.CrackGrow
 		local along = (index - 1) / math.max(look.Cracks - 1, 1)
@@ -587,6 +588,7 @@ local function playMine(show: any)
 	after(1.7, dress.destroy)
 	egg:Destroy()
 	Audio.cue("Burst", rank)
+	Audio.cue("CrackleBurst", rank)
 	flash(look.Flash)
 	VFX.shock(floorAt(spot), WHITE, 16 + tall * 1.5, 0.6, 2 + tall * 0.1)
 	if look.Burst > 0 and not isCalm() then
@@ -594,7 +596,6 @@ local function playMine(show: any)
 		for index = 1, look.Burst do
 			bolt(if look.Burst > 1 then 2 * (index - 1) / (look.Burst - 1) - 1 else 0, tall)
 		end
-		Audio.cue("Bolt")
 	end
 
 	-- The creature is a glowing shape until it lands, and has its first size and no
@@ -716,6 +717,7 @@ local function playMine(show: any)
 			thud(creature.Size, Shake.Creature)
 			kick(-2)
 			Audio.cue("CreatureLand", rank)
+			Audio.cue("Thunder", rank)
 		end
 		if landedAt >= 0 and shape.Parent then
 			local s = (shown - landedAt) / Timing.Flood
@@ -768,10 +770,13 @@ local function playMine(show: any)
 	local own = show.Pet.Mutation
 	local place = table.find(skins, own) or 1
 	local ticks, ticked = look.Rounds * #skins + place - 1, 0
+	local every = math.ceil(ticks / MOST_TICKS) -- with many skins only every second one ticks
 	local function flick(name: string, seconds: number)
 		ticked += 1
 		reveal.showSkin(name, false)
-		Audio.cue("SkinTick", ticked / math.max(ticks, 1))
+		if (ticks - ticked) % every == 0 then
+			Audio.cue("SkinTick", ticked / ticks)
+		end
 		-- A big creature changing colour is close to a flash. At normal speed one round
 		-- is one change from light to dark; when hurried, most of them are skipped.
 		local gap = if reveal.speed() > 1 then Config.Flash.StrikeGap else 0

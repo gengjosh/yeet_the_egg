@@ -4,6 +4,7 @@
 --
 -- HOW IT FLOWS
 --   sounds > three volume groups (Music, Effects, Interface) > one limiter > speakers.
+--   Lightning first goes through a filter that takes off the harsh highs, then to Effects.
 --   This is Roblox's current Audio API: an AudioFader is what a SoundGroup used to be,
 --   and the AudioLimiter turns the mix down for a moment when too much plays at once.
 --   Players have two volume settings: MusicVolume (Music) and EffectsVolume (Effects
@@ -23,6 +24,9 @@ SoundConfig.Mixer = {
 	MaxVoices = 20, -- sounds at the same moment; the oldest, quietest one gives way
 	Cooldown = 0.03, -- the same sound asked for again within this many seconds plays once
 	CutFade = 0.12, -- seconds of fade when a sound is cut short by its Length
+	-- A cue asked for more than Most times within Within seconds goes quiet, until it
+	-- is left alone again: nothing may rattle like a machine gun.
+	Guard = { Most = 9, Within = 1.5 },
 }
 
 -- The silent beat before the burst.
@@ -42,32 +46,31 @@ local STORE = "rbxassetid://" -- Creator Store sounds by Pro Sound Effects and A
 --   Vary      random pitch change each time: 0.05 = up to 5% higher or lower
 --   Voices    how many copies may overlap
 --   Start     skip this many seconds of silence at the front of the recording
---   Length    stop after this many seconds
+--   Length    stop after this many seconds      FadeIn, FadeOut   seconds
+--   Variants  several recordings instead of one Id, each with its own Id, Start and
+--             Volume (a share); picked at random, never the same one twice in a row
 --   MinPitch  never deeper than this
---   Group     "Interface" keeps playing during the silent beat; the rest is "Effects"
+--   Group     "Interface" keeps playing during the silent beat; the rest is "Effects".
+--             Of "Lightning" only one sound plays at a time: the next one waits up to
+--             Wait seconds for its turn, or is skipped. Highs = the filter, in hertz:
+--             what is above it is softened, so lower is darker and further away
 --   Fallback  plays instead while the recording isn't loaded, or if it can't be
 SoundConfig.Sounds = {
 	-- CRISP STARTS
-	-- Tiny click. Die bounces and teeter, landings, each skin that flicks past, money ticks.
+	-- Tiny click. Each die landing in the row, the dice total, each skin that flicks past, money ticks.
 	Click = { Id = LOCAL .. "volume_slider.ogg", Volume = 0.35, Pitch = 1.3, Vary = 0.04, Voices = 5 },
-	-- Mouth pop. Die drops in, egg lands, burst, creature lands, each size, new best.
+	-- Mouth pop. Egg lands, each rarity, burst, creature lands, each size, new best.
 	Pop = { Id = STORE .. "9117848644", Volume = 0.35, Start = 0.13, Pitch = 1.1, Vary = 0.05, Voices = 3,
 		Fallback = { Id = LOCAL .. "action_jump_land.mp3", Pitch = 2, Volume = 0.8 } },
 	-- One small dry snap. Every crack in the shell.
 	Crack = { Id = STORE .. "9120190904", Volume = 1.8, Start = 0.15, Pitch = 1.1, Vary = 0.08, Voices = 3,
 		Fallback = { Id = LOCAL .. "action_jump_land.mp3", Pitch = 2.6, Volume = 0.8 } },
-	-- A handful of crisp snaps. The shell flying apart.
+	-- A handful of crisp snaps. The shell flying apart, and a meteor hitting the total.
 	Crackle = { Id = STORE .. "9119577515", Volume = 0.55, Start = 0.2, Pitch = 1.2, Vary = 0.05, Voices = 2, Length = 1.2,
 		Fallback = { Id = LOCAL .. "action_footsteps_plastic.mp3", Pitch = 2.2, Volume = 0.6 } },
-	-- One die shaken and rolled. The die falls in.
+	-- One die shaken and rolled. The dice spinning.
 	Rattle = { Id = STORE .. "9114073627", Volume = 0.6, Start = 0.2, Pitch = 1.1, Vary = 0.04, Voices = 1, Length = 1.4,
 		Fallback = { Id = LOCAL .. "action_footsteps_plastic.mp3", Pitch = 1.8, Volume = 0.5 } },
-	-- Short electric arc. Sparks jumping over the shell.
-	Zap = { Id = STORE .. "9116279560", Volume = 0.2, Start = 0.07, Pitch = 1.25, Vary = 0.12, Voices = 3,
-		Fallback = { Id = LOCAL .. "volume_slider.ogg", Pitch = 4, Volume = 1 } },
-	-- Longer electric burst. A lightning strike, and the meteor hitting the multiplier.
-	Bolt = { Id = STORE .. "9116275998", Volume = 0.3, Start = 0.07, Pitch = 1, Vary = 0.08, Voices = 3,
-		Fallback = { Id = LOCAL .. "impact_water.mp3", Pitch = 2.2, Volume = 0.7 } },
 	-- Cash drawer springing open. The "cha" of cha-ching.
 	Register = { Id = STORE .. "9113728049", Volume = 0.6, Start = 0.4, Pitch = 1.2, Vary = 0.02, Voices = 1, Length = 1.2,
 		Fallback = { Id = LOCAL .. "action_footsteps_plastic.mp3", Pitch = 2.5, Volume = 0.6 } },
@@ -82,17 +85,33 @@ SoundConfig.Sounds = {
 
 	-- SPARKLY TAILS
 	-- A tuning fork that rings an A. Every note, scale, chord and melody is made from it.
-	Note = { Id = STORE .. "9120288772", Volume = 0.3, Start = 0.09, Pitch = 2, Vary = 0.003, Voices = 9,
+	Note = { Id = STORE .. "9120288772", Volume = 0.3, Start = 0.09, Pitch = 2, Vary = 0.003, Voices = 12,
 		Fallback = { Id = LOCAL .. "volume_slider.ogg", Pitch = 0.6, Volume = 1 } },
-	-- Finger cymbal. The bright "ding" of the die and the "ching" of cha-ching.
+	-- Finger cymbal. A little brightness in the dice "dings", and the "ching" of cha-ching.
 	Ding = { Id = STORE .. "1842361193", Volume = 1.2, Start = 0.43, Pitch = 1, Vary = 0.01, Voices = 3, Length = 2.5,
 		Fallback = { Id = LOCAL .. "volume_slider.ogg", Pitch = 2, Volume = 1 } },
 	-- Soft cluster of chimes. The glitter after most big moments.
 	Shimmer = { Id = STORE .. "9116395089", Volume = 1.8, Pitch = 1.1, Vary = 0.04, Voices = 3,
 		Fallback = { Id = LOCAL .. "volume_slider.ogg", Pitch = 3, Volume = 0.6 } },
-	-- Chimes that sweep away. x100 and up, meteor hits, the rarest creatures and skins.
+	-- Chimes that sweep away. Totals of 6 and 7 dice, meteor hits, the rarest creatures and skins.
 	Twinkle = { Id = STORE .. "9125635430", Volume = 0.25, Start = 0.25, Pitch = 1, Vary = 0.03, Voices = 2,
 		Fallback = { Id = LOCAL .. "volume_slider.ogg", Pitch = 3.5, Volume = 0.6 } },
+
+	-- LIGHTNING, softened, and never two at once
+	-- Soft electric crackle. Legendary and up: once as the cracks spread. Epic and up:
+	-- once at the burst.
+	Static = { Group = "Lightning", Volume = 0.12, Pitch = 0.9, Vary = 0.06, Voices = 1, Length = 1.1, FadeOut = 0.35,
+		Highs = 2500, Wait = 0.3,
+		Variants = {
+			{ Id = STORE .. "9116279560", Start = 0.07 },
+			{ Id = STORE .. "9116275998", Start = 0.07 },
+			{ Id = STORE .. "9116276288" },
+		},
+		Fallback = { Id = LOCAL .. "impact_water.mp3", Pitch = 2.2, Volume = 0.7 } },
+	-- Distant thunder that rolls in and away. Mythic and up: once, as the creature lands.
+	Thunder = { Id = STORE .. "9120021259", Start = 32, Group = "Lightning", Volume = 0.45, Pitch = 0.85, Vary = 0.03, Voices = 1,
+		Length = 4, FadeIn = 0.7, FadeOut = 2, Highs = 400, Wait = 1.2,
+		Fallback = { Id = LOCAL .. "action_falling.ogg", Pitch = 0.4, Volume = 1 } },
 
 	-- OLD NAMES, still used all over the game through Audio.play(name, pitch, volume).
 	-- There, volume is a share of the Volume here.
@@ -144,47 +163,48 @@ SoundConfig.Music = {
 -- Volume, Pitch, Delay and Note may be a list { first, second, third... }: the value of
 -- the cue picks one, and past the end the last one stays. A Tune then is a list of tunes.
 -- Share = true: the value runs from 0 to 1 and picks a place along the list.
+-- Gap on the cue itself (not in a layer): asked for sooner than that, it is skipped.
+-- Stops = a sound that fades away when this cue starts.
 -- Ranks: 1 Common, 2 Uncommon, 3 Rare, 4 Epic, 5 Legendary, 6 Mythic, 7 Secret,
 -- 8 Celestial, 9 Eternal.
 local SCALE = { 0, 2, 4, 5, 7, 9, 11, 12, 14, 16 } -- A major, going up
 
 SoundConfig.Cues = {
-	-- THE DIE
-	DieDrop = {
-		{ Sound = "Pop", Pitch = 1.2, Volume = 0.6 },
-		{ Sound = "Rattle", Delay = 0.05 },
-		{ Sound = "Shimmer", Delay = 0.15, Volume = 0.4 },
+	-- THE DICE
+	-- Value: which die, 1 to 7. A soft tick as it lands in the row.
+	DiceDrop = {
+		{ Sound = "Click", Volume = 0.6, Pitch = { 0.85, 0.88, 0.91, 0.94, 0.97, 1, 1.05 } },
+		{ Sound = "Thump", Volume = 0.15, Pitch = 1.6 },
 	},
-	-- Value: which bounce. Softer every time.
-	DieBounce = {
-		{ Sound = "Click", Volume = { 1, 0.8, 0.6, 0.45, 0.3 }, Pitch = { 1, 1.1, 1.2, 1.3, 1.4 } },
-		{ Sound = "Thump", Volume = { 0.6, 0.45, 0.3, 0.2, 0.1 }, Pitch = { 1.3, 1.4, 1.5, 1.6, 1.7 } },
+	-- Once, for the whole row. The total ends it.
+	DiceSpin = {
+		{ Sound = "Rattle", Volume = 0.7 },
 	},
-	DieTeeter = {
-		{ Sound = "Click", Volume = 0.5, Pitch = 1.3 },
-		{ Sound = "Click", Volume = 0.4, Pitch = 1.1, Delay = 0.14 },
-		{ Sound = "Click", Volume = 0.3, Pitch = 1.3, Delay = 0.3 },
+	-- Value: which die, 1 to 7. Each result is the next note of the scale.
+	DiceDing = {
+		{ Sound = "Note", Note = SCALE },
+		{ Sound = "Note", Note = { 12, 14, 16, 17, 19, 21, 23 }, Volume = 0.3 },
+		{ Sound = "Ding", Volume = 0.3 },
 	},
-	-- Value: the face, x2 x3 x5 x10 x25 x50 x100 x1000. Longer and higher for bigger ones.
-	DieLand = {
+	-- Value: how many dice, 2 to 7. The chord the dings were climbing to.
+	DiceTotal = {
+		Stops = "Rattle",
 		{ Sound = "Click" },
-		{ Sound = "Thump", Volume = { 0.6, 0.6, 0.7, 0.8, 0.9, 1 } },
-		{ Sound = "Ding", Delay = 0.03, Volume = { 0.6, 0.65, 0.7, 0.8, 0.9, 1 }, Pitch = { 1, 1.04, 1.08, 1.12, 1.18, 1.24, 1.32, 1.4 } },
-		{ Sound = "Note", Delay = 0.08, Gap = 0.08, Volume = 0.8, Tune = {
-			{ 0 },
-			{ 0, 4 },
+		{ Sound = "Thump", Volume = 0.6 },
+		{ Sound = "Note", Delay = 0.02, Gap = 0.02, Volume = 0.8, Tune = {
+			{ 0, 4, 7 },
 			{ 0, 4, 7 },
 			{ 0, 4, 7, 12 },
-			{ 4, 7, 12, 16, 12 },
-			{ 4, 7, 12, 16, 12, 16 },
-			{ 0, 4, 7, 12, 16, 12, 16, 19 },
-			{ 0, 4, 7, 12, 16, 12, 16, 19, 16, 19, 24 },
+			{ 0, 4, 7, 12, 16 },
+			{ 0, 4, 7, 12, 16, 19 },
+			{ -5, 0, 4, 7, 12, 16, 19 },
+			{ -5, 0, 4, 7, 12, 16, 19, 24 },
 		} },
-		{ Sound = "Shimmer", Delay = 0.15, From = 4, Volume = { 0, 0, 0, 0.5, 0.7, 0.9, 1 } },
-		{ Sound = "Twinkle", Delay = 0.4, From = 7 },
+		{ Sound = "Shimmer", Delay = 0.1, Volume = { 0.4, 0.4, 0.5, 0.6, 0.7, 0.85, 1 } },
+		{ Sound = "Twinkle", Delay = 0.25, From = 6 },
 	},
 	MeteorHit = {
-		{ Sound = "Bolt", Volume = 0.8, Pitch = 0.9 },
+		{ Sound = "Crackle", Volume = 0.6, Pitch = 0.8 },
 		{ Sound = "Thump", Delay = 0.02 },
 		{ Sound = "Note", Delay = 0.12, Gap = 0.07, Volume = 0.8, Tune = { 0, 7, 12 } },
 		{ Sound = "Twinkle", Delay = 0.15, Volume = 0.7 },
@@ -210,13 +230,19 @@ SoundConfig.Cues = {
 		{ Sound = "Thump", Volume = { 0.2, 0.25, 0.3, 0.35 }, Pitch = 1.4 },
 		{ Sound = "Shimmer", Delay = 0.05, Volume = 0.25 },
 	},
-	Zap = {
-		{ Sound = "Zap" },
+	-- LIGHTNING. The pictures show many bolts, but these are the only times it is heard.
+	-- Value: the creature's rank; From says from which rank on.
+	CrackleSpread = {
+		Gap = 2,
+		{ Sound = "Static", From = 5, Volume = 0.8 },
 	},
-	Bolt = {
-		{ Sound = "Bolt" },
-		{ Sound = "Thump", Volume = 0.4, Pitch = 1.1 },
-		{ Sound = "Shimmer", Delay = 0.08, Volume = 0.3 },
+	CrackleBurst = {
+		Gap = 2,
+		{ Sound = "Static", From = 4 },
+	},
+	Thunder = {
+		Gap = 4,
+		{ Sound = "Thunder", From = 6 },
 	},
 	-- Value: the creature's rank. Always ends the silent beat, even if it comes early.
 	Burst = {
@@ -271,6 +297,7 @@ SoundConfig.Cues = {
 	-- Value: 0 to 1, how far the skins have spun.
 	SkinTick = {
 		Share = true,
+		Gap = 0.19, -- the quick rounds tick for every other skin
 		{ Sound = "Click", Volume = 0.7, Pitch = { 1, 1.1, 1.2, 1.3 } },
 		{ Sound = "Note", Volume = 0.25, Note = { 0, 2, 4, 7, 9, 12 } },
 	},
@@ -299,6 +326,7 @@ SoundConfig.Cues = {
 	-- Value: 0 to 1, how far the counter is.
 	CashTick = {
 		Share = true,
+		Gap = 0.19,
 		{ Sound = "Click", Volume = 0.6, Pitch = { 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8 } },
 		{ Sound = "Note", Volume = 0.3, Note = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 } },
 	},
