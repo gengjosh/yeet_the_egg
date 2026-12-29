@@ -1,0 +1,336 @@
+--!strict
+-- GameConfig: single source of truth for balance, colours, odds and layout.
+local GameConfig = {}
+
+local rgb = Color3.fromRGB
+
+GameConfig.Title = "YEET AN EGG FOR MYTHICS"
+GameConfig.MaxPlayers = 5
+
+-- WORLD LAYOUT ---------------------------------------------------------------
+-- The runway runs along +X. x = 0 is the launch line.
+GameConfig.MetersPerStud = 4
+GameConfig.MaxDistance = 20000 -- metres (end of the Glitch Void)
+GameConfig.RunwayHalfWidth = 72
+
+GameConfig.Hub = {
+	SpawnPosition = Vector3.new(-62, 1, 0),
+	LaunchPad = { MinX = -18, MaxX = -2, HalfWidth = 68 },
+	TrainingPad = { MinX = -52, MaxX = -30, HalfWidth = 20 },
+	PenCenterX = -96,
+	PenDepth = 36,
+	PenWidth = 26,
+	PenSpacing = 28,
+	HatchDropX = -24, -- hatched pets are delivered here, in the owner's lane
+	SlotsPerPen = 8,
+	GiantRowX = -136, -- giants stand in a row behind their pen, from here toward -X
+	GiantGap = 6, -- studs between one giant and the next
+	GiantStagger = 16, -- every other pen's row starts this much further back
+	GiantLawnEndX = -480,
+}
+
+-- The hub is a raised platform. Past its front edge the runway sits LaneDrop
+-- studs lower. Only heights change here: distance is measured along X.
+GameConfig.PlatformEdge = 6
+GameConfig.LaneDrop = 6
+
+-- Y of the walkable surface at this X.
+function GameConfig.getGroundY(x: number): number
+	return if x <= GameConfig.PlatformEdge then 1 else 1 - GameConfig.LaneDrop
+end
+
+function GameConfig.getLaneZ(penIndex: number): number
+	return (penIndex - 3) * GameConfig.Hub.PenSpacing
+end
+
+function GameConfig.isOnPad(pad: any, position: Vector3): boolean
+	return position.X >= pad.MinX and position.X <= pad.MaxX
+		and math.abs(position.Z) <= pad.HalfWidth
+		and position.Y < 16
+end
+
+-- RNG LAYERS -----------------------------------------------------------------
+GameConfig.TierOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+
+GameConfig.Tiers = {
+	Common = { Rank = 1, Color = rgb(225, 228, 235), Income = 1 },
+	Uncommon = { Rank = 2, Color = rgb(88, 224, 96), Income = 3 },
+	Rare = { Rank = 3, Color = rgb(64, 156, 255), Income = 10 },
+	Epic = { Rank = 4, Color = rgb(178, 84, 255), Income = 35 },
+	Legendary = { Rank = 5, Color = rgb(255, 200, 40), Income = 150 },
+	Mythic = { Rank = 6, Color = rgb(255, 40, 120), Income = 800 },
+	Secret = { Rank = 7, Color = rgb(80, 255, 230), Income = 5000 },
+} :: { [string]: any }
+
+GameConfig.AnnounceRank = 5 -- Legendary and up gets the server-wide banner
+
+-- Step = how strongly Luck pushes this outcome (0 = not affected).
+GameConfig.Mutations = {
+	{ Name = "Normal", Weight = 880, Multiplier = 1, Step = 0, Color = rgb(255, 255, 255) },
+	{ Name = "Golden", Weight = 90, Multiplier = 2, Step = 1, Color = rgb(255, 205, 50) },
+	{ Name = "Diamond", Weight = 24, Multiplier = 5, Step = 2, Color = rgb(130, 235, 255) },
+	{ Name = "Void", Weight = 5.5, Multiplier = 15, Step = 3, Color = rgb(98, 40, 180) },
+	{ Name = "Glitch", Weight = 0.5, Multiplier = 50, Step = 4, Color = rgb(255, 0, 200) },
+}
+
+GameConfig.Sizes = {
+	-- Reach = where in the tier's height range (below) this size lands, 0 to 1.
+	{ Name = "Tiny", Weight = 250, Multiplier = 0.8, Step = 0, Reach = 0 },
+	{ Name = "Normal", Weight = 650, Multiplier = 1, Step = 0, Reach = 0.4 },
+	{ Name = "Huge", Weight = 95, Multiplier = 2.5, Step = 1, Reach = 0.75 },
+	{ Name = "Titanic", Weight = 5, Multiplier = 10, Step = 2, Reach = 1 },
+}
+
+-- HOW TALL PETS ARE, in studs (a player is about 5). Tune sizes here.
+GameConfig.Heights = {
+	Common = { Min = 3, Max = 6 },
+	Uncommon = { Min = 5, Max = 9 },
+	Rare = { Min = 8, Max = 15 },
+	Epic = { Min = 18, Max = 30 },
+	Legendary = { Min = 35, Max = 50 },
+	Mythic = { Min = 60, Max = 100 },
+	Secret = { Min = 100, Max = 120 },
+} :: { [string]: { Min: number, Max: number } }
+GameConfig.CarryHeight = 5 -- waiting and carried pets are never taller than this
+GameConfig.GiantRank = 4 -- Epic and up stand behind the pen instead of on their slot
+
+GameConfig.TierLuckExponent = 0.5
+GameConfig.LayerLuckExponent = 0.35
+
+GameConfig.Pets = {
+	Common = { "Yolk Chick", "Egg Bunny", "Puddle Pup" },
+	Uncommon = { "Scramble Cat", "Clover Fox", "Moss Frog" },
+	Rare = { "Neon Panda", "Turbo Turtle", "Circuit Owl" },
+	Epic = { "Hologram Hydra", "Laser Lynx", "Synth Serpent" },
+	Legendary = { "Magma Dragon", "Golden Gryphon", "Inferno Ram" },
+	Mythic = { 
+		"Omega Yolk Dragon", "Cryo Leviathan", "Eggsistential Dread",
+		"Cosmic Stag", "Frostquake Mammoth", "Hellwing Dragon", "Stormfeather Phoenix",
+	},
+	Secret = { "ERR_EGG_NOT_FOUND", "The Zeroth Hatchling" },
+} :: { [string]: { string } }
+
+-- BIOMES (Start/End in metres) -----------------------------------------------
+GameConfig.Biomes = {
+	{
+		Name = "Backyard", Start = 0, End = 500,
+		Floor = rgb(120, 220, 92), Side = rgb(86, 186, 74), Glow = rgb(170, 255, 90),
+		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(255, 250, 235),
+		Loot = { Common = 75, Uncommon = 25 },
+	},
+	{
+		Name = "Neon City", Start = 500, End = 2000,
+		Floor = rgb(46, 40, 92), Side = rgb(32, 26, 66), Glow = rgb(0, 235, 255),
+		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(226, 226, 255), Egg = rgb(60, 235, 255),
+		Loot = { Uncommon = 40, Rare = 45, Epic = 15 },
+	},
+	{
+		Name = "Lava Canyon", Start = 2000, End = 5000,
+		Floor = rgb(104, 48, 38), Side = rgb(74, 34, 30), Glow = rgb(255, 110, 20),
+		FloorMaterial = Enum.Material.Basalt, Tint = rgb(255, 224, 204), Egg = rgb(255, 120, 40),
+		Loot = { Rare = 60, Epic = 30, Legendary = 10 },
+	},
+	{
+		Name = "Cyber Tundra", Start = 5000, End = 12000,
+		Floor = rgb(176, 232, 255), Side = rgb(132, 200, 240), Glow = rgb(90, 160, 255),
+		FloorMaterial = Enum.Material.Ice, Tint = rgb(214, 238, 255), Egg = rgb(150, 215, 255),
+		Loot = { Epic = 70, Legendary = 28, Mythic = 2 },
+	},
+	{
+		Name = "Glitch Void", Start = 12000, End = 20000,
+		Floor = rgb(26, 12, 44), Side = rgb(14, 6, 26), Glow = rgb(255, 0, 200),
+		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(255, 212, 250), Egg = rgb(255, 60, 220),
+		Loot = { Legendary = 80, Mythic = 19.5, Secret = 0.5 },
+	},
+} :: { any }
+
+function GameConfig.getBiomeIndex(meters: number): number
+	for index = #GameConfig.Biomes, 1, -1 do
+		if meters >= GameConfig.Biomes[index].Start then
+			return index
+		end
+	end
+	return 1
+end
+
+-- Returns { {Name, Chance} } summing to 1, lowest tier first.
+function GameConfig.getTierOdds(biomeIndex: number, luck: number): { any }
+	local loot = GameConfig.Biomes[biomeIndex].Loot
+	local entries, total, baseRank = {}, 0, nil
+	for _, name in GameConfig.TierOrder do
+		local weight = loot[name]
+		if weight then
+			local rank = GameConfig.Tiers[name].Rank
+			baseRank = baseRank or rank
+			local adjusted = weight * luck ^ (GameConfig.TierLuckExponent * (rank - (baseRank :: number)))
+			total += adjusted
+			table.insert(entries, { Name = name, Chance = adjusted })
+		end
+	end
+	for _, entry in entries do
+		entry.Chance /= total
+	end
+	return entries
+end
+
+-- Same shape for the Mutations and Sizes layers.
+function GameConfig.getLayerOdds(layer: { any }, luck: number): { any }
+	local entries, total = {}, 0
+	for _, item in layer do
+		local adjusted = item.Weight * luck ^ (GameConfig.LayerLuckExponent * item.Step)
+		total += adjusted
+		table.insert(entries, { Name = item.Name, Chance = adjusted })
+	end
+	for _, entry in entries do
+		entry.Chance /= total
+	end
+	return entries
+end
+
+function GameConfig.findByName(layer: { any }, name: string): any
+	for _, item in layer do
+		if item.Name == name then
+			return item
+		end
+	end
+	return layer[1]
+end
+
+-- Full height of this pet in studs.
+function GameConfig.getPetHeight(pet: any): number
+	local range = GameConfig.Heights[pet.Tier]
+	return range.Min + (range.Max - range.Min) * GameConfig.findByName(GameConfig.Sizes, pet.Size).Reach
+end
+
+function GameConfig.isGiant(pet: any): boolean
+	return GameConfig.Tiers[pet.Tier].Rank >= GameConfig.GiantRank
+end
+
+function GameConfig.getPetIncome(pet: any): number
+	return GameConfig.Tiers[pet.Tier].Income
+		* GameConfig.findByName(GameConfig.Mutations, pet.Mutation).Multiplier
+		* GameConfig.findByName(GameConfig.Sizes, pet.Size).Multiplier
+end
+
+function GameConfig.getSellValue(pet: any): number
+	return math.floor(GameConfig.getPetIncome(pet) * 30)
+end
+
+-- LAUNCH ---------------------------------------------------------------------
+GameConfig.Launch = {
+	ChargeTime = 1.5, -- seconds from empty to full; past full the egg explodes
+	GreenStart = 0.6,
+	OverchargeStart = 0.86,
+	FramePerfectStart = 0.965,
+	PerfectCenter = 0.73, -- middle of the green zone
+	PerfectWindow = 0.025,
+	OverchargeBoost = 1.5,
+	PerfectLuck = 1.1,
+	FramePerfectLuck = 1.25,
+	ClockTolerance = 0.25, -- seconds of network jitter forgiven
+	BounceChance = 0.25,
+	BounceMin = 0.15,
+	BounceMax = 0.35,
+	BounceTime = 1.1,
+	RevealTime = 4.2,
+}
+
+-- charge is 0..1. Returns a result table; Exploded means zero distance.
+function GameConfig.gradeCharge(charge: number): any
+	local L = GameConfig.Launch
+	if charge > 1 then
+		return { Grade = "SCRAMBLED!", Multiplier = 0, Luck = 1, Exploded = true }
+	elseif charge >= L.FramePerfectStart then
+		return { Grade = "FRAME PERFECT!", Multiplier = L.OverchargeBoost, Luck = L.FramePerfectLuck }
+	elseif charge >= L.OverchargeStart then
+		return { Grade = "OVERCHARGED!", Multiplier = L.OverchargeBoost, Luck = 1 }
+	elseif charge >= L.GreenStart then
+		if math.abs(charge - L.PerfectCenter) <= L.PerfectWindow then
+			return { Grade = "PERFECT!", Multiplier = 1, Luck = L.PerfectLuck }
+		end
+		return { Grade = "CLEAN!", Multiplier = 1, Luck = 1 }
+	end
+	return { Grade = "WEAK...", Multiplier = 0.25 + 0.65 * (charge / L.GreenStart), Luck = 1 }
+end
+
+function GameConfig.getMaxDistance(strength: number, rebirths: number): number
+	return 3 * strength ^ 1.2 * GameConfig.getRebirthDistance(rebirths)
+end
+
+function GameConfig.getFlightTime(meters: number): number
+	return math.clamp(1.3 + meters / GameConfig.MetersPerStud / 620, 1.3, 7)
+end
+
+-- PROGRESSION ----------------------------------------------------------------
+GameConfig.Training = { Interval = 0.8, BaseXP = 5 }
+GameConfig.StrengthPerLevel = 5
+GameConfig.StartStrength = 10
+
+function GameConfig.getXPNeeded(level: number): number
+	return math.floor(65 * 1.25 ^ (level - 1))
+end
+
+function GameConfig.getStrength(level: number, bought: number): number
+	return GameConfig.StartStrength + GameConfig.StrengthPerLevel * (level - 1 + bought)
+end
+
+function GameConfig.getStrengthCost(bought: number): number
+	return math.floor(50 * 1.4 ^ bought)
+end
+
+GameConfig.Trails = {
+	{ Id = "Basic", Name = "Basic Trail", Cost = 0, XP = 1, Colors = { rgb(255, 255, 255), rgb(200, 230, 255) }, Width = 1.6 },
+	{ Id = "Spark", Name = "Spark Trail", Cost = 750, XP = 1.5, Colors = { rgb(255, 240, 90), rgb(255, 170, 40) }, Width = 2 },
+	{ Id = "Ember", Name = "Ember Trail", Cost = 7500, XP = 2.5, Colors = { rgb(255, 150, 40), rgb(255, 40, 40) }, Width = 2.5 },
+	{ Id = "Neon", Name = "Neon Trail", Cost = 60000, XP = 4, Colors = { rgb(0, 255, 240), rgb(60, 90, 255) }, Width = 3 },
+	{ Id = "Plasma", Name = "Plasma Trail", Cost = 500000, XP = 8, Colors = { rgb(255, 80, 255), rgb(120, 40, 255) }, Width = 3.6 },
+	{ Id = "Glitch", Name = "Glitch Trail", Cost = 5000000, XP = 20, Colors = { rgb(255, 0, 140), rgb(0, 255, 220) }, Width = 4.4 },
+} :: { any }
+
+function GameConfig.getTrail(id: string): any
+	for _, trail in GameConfig.Trails do
+		if trail.Id == id then
+			return trail
+		end
+	end
+	return GameConfig.Trails[1]
+end
+
+function GameConfig.getRebirthCost(rebirths: number): number
+	return 350000 * 4 ^ rebirths
+end
+function GameConfig.getRebirthStrength(rebirths: number): number
+	return 180 + 25 * rebirths
+end
+function GameConfig.getRebirthLuck(rebirths: number): number
+	return 1 + 0.5 * rebirths
+end
+function GameConfig.getRebirthDistance(rebirths: number): number
+	return 1 + 0.25 * rebirths
+end
+
+GameConfig.Offline = { Rate = 0.25, MaxSeconds = 8 * 3600 }
+GameConfig.MaxPending = 3 -- hatched pets waiting to be carried
+
+-- FORMATTING -----------------------------------------------------------------
+local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi" }
+function GameConfig.format(value: number): string
+	if value < 1000 then
+		local text = string.format("%.1f", value)
+		return (string.gsub(text, "%.0$", ""))
+	end
+	local index = 1
+	while value >= 1000 and index < #SUFFIXES do
+		value /= 1000
+		index += 1
+	end
+	return string.format(value >= 100 and "%.0f%s" or "%.2f%s", value, SUFFIXES[index])
+end
+
+function GameConfig.commas(value: number): string
+	local text = tostring(math.floor(value + 0.5))
+	local out = string.gsub(string.reverse(text), "(%d%d%d)", "%1,")
+	return (string.gsub(string.reverse(out), "^,", ""))
+end
+
+return GameConfig
