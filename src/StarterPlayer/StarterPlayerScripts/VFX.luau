@@ -373,14 +373,18 @@ function VFX.chargeStop()
 end
 
 -- LAUNCH ----------------------------------------------------------------------
-function VFX.launch(origin: Vector3, color: Color3, power: number)
-	local across = CFrame.new(origin) * CFrame.Angles(0, 0, math.pi / 2)
-	for index = 1, 3 do
-		task.delay((index - 1) * 0.06, function()
-			VFX.shock(across + Vector3.new(index * 7, index * 1.5, 0), if index == 2 then WHITE else color, (10 + index * 6) * power, 0.45, 2.2)
-		end)
+-- rings: not for our own launch, whose dice are watched from the side: there they
+-- would stand in front of the egg as tall white bars.
+function VFX.launch(origin: Vector3, color: Color3, power: number, rings: boolean)
+	if rings then
+		local across = CFrame.new(origin) * CFrame.Angles(0, 0, math.pi / 2)
+		for index = 1, 3 do
+			task.delay((index - 1) * 0.06, function()
+				VFX.shock(across + Vector3.new(index * 7, index * 1.5, 0), if index == 2 then WHITE else color, (10 + index * 6) * power, 0.45, 2.2)
+			end)
+		end
+		VFX.shock(CFrame.new(origin.X, 1.7, origin.Z), WHITE, 40 * power, 0.6, 3)
 	end
-	VFX.shock(CFrame.new(origin.X, 1.7, origin.Z), WHITE, 40 * power, 0.6, 3)
 	VFX.burst(origin, color, 70 * power, 60, 2.4)
 	VFX.streaks(origin, color, 34 * power, 130, 3)
 	VFX.flare(origin, color, 60, 0.5)
@@ -388,7 +392,7 @@ function VFX.launch(origin: Vector3, color: Color3, power: number)
 	VFX.shards(origin - Vector3.new(0, 2, 0), { color, WHITE, Color3.fromRGB(255, 92, 130) }, math.floor(22 * power), 46, 1.3, { Drift = Vector3.new(14, 8, 0) })
 end
 
--- FLIGHT WAKE: two orbiting ribbons plus particles that match the biome -------
+-- FLIGHT WAKE: particles that match the biome, and sonic booms ----------------
 local WAKES = {
 	{ Texture = "Square", Size = 0.8, Speed = 10, Pull = -8, Colors = { Color3.fromRGB(255, 170, 210), Color3.fromRGB(150, 255, 120) } }, -- petals
 	{ Texture = "Square", Size = 0.9, Speed = 12, Pull = -10, Colors = { Color3.fromRGB(120, 220, 80), Color3.fromRGB(255, 190, 70) } }, -- leaves
@@ -407,23 +411,6 @@ function VFX.wake(egg: BasePart, stage: Instance, colors: { Color3 }): any
 	emitter.Rotation = NumberRange.new(0, 360)
 	emitter.RotSpeed = NumberRange.new(-300, 300)
 	emitter.Parent = egg
-	local ribbons = {}
-	for index = 1, 2 do
-		local orb = ghost(Vector3.one * 0.6, egg.CFrame, colors[index])
-		orb.Shape = Enum.PartType.Ball
-		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
-		a.Position, b.Position = Vector3.new(0, 0.4, 0), Vector3.new(0, -0.4, 0)
-		a.Parent, b.Parent = orb, orb
-		local ribbon = Instance.new("Trail")
-		ribbon.Attachment0, ribbon.Attachment1 = a, b
-		ribbon.Color = ColorSequence.new(colors[index])
-		ribbon.LightEmission, ribbon.FaceCamera, ribbon.Lifetime = 1, true, 0.4
-		ribbon.Transparency = NumberSequence.new(0, 1)
-		ribbon.WidthScale = NumberSequence.new(1, 0)
-		ribbon.Parent = orb
-		orb.Parent = stage
-		ribbons[index] = { Orb = orb, Ribbon = ribbon }
-	end
 	function wake.setBiome(index: number, glow: Color3)
 		local style = WAKES[index]
 		wake.Biome, wake.Glow = index, glow
@@ -433,17 +420,8 @@ function VFX.wake(egg: BasePart, stage: Instance, colors: { Color3 }): any
 		emitter.Speed = NumberRange.new(style.Speed * 0.4, style.Speed)
 		emitter.Acceleration = Vector3.new(0, style.Pull, 0)
 		emitter.Rate = 45 + index * 18
-		if index > 1 then
-			ribbons[1].Ribbon.Color = ColorSequence.new(glow)
-			ribbons[1].Orb.Color = glow
-		end
 	end
 	function wake.update(position: Vector3, time: number, speed: number)
-		for index, item in ribbons do
-			local angle = time * 17 + index * math.pi
-			local radius = 3.4 + speed * 1.6
-			item.Orb.CFrame = CFrame.new(position + Vector3.new(0, math.cos(angle) * radius, math.sin(angle) * radius))
-		end
 		-- Sonic booms: rings left hanging in the air behind a fast egg.
 		if speed > 0.45 and time >= wake.NextBoom then
 			wake.NextBoom = time + 0.34 - speed * 0.12
@@ -452,10 +430,6 @@ function VFX.wake(egg: BasePart, stage: Instance, colors: { Color3 }): any
 	end
 	function wake.stop()
 		emitter.Enabled = false
-		for _, item in ribbons do
-			item.Orb.Transparency = 1
-			item.Ribbon.Enabled = false
-		end
 	end
 	wake.setBiome(1, colors[1])
 	return wake

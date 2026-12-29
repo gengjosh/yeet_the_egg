@@ -138,7 +138,7 @@ end
 
 -- Plays it for our own launch and yields until time goes on. Everything it builds
 -- goes in `stage`, which the caller destroys, also when something breaks.
---   given: { Egg, From, Hang, Side, Wake }: the egg whips from From to Hang;
+--   given: { Egg, From, Hang, Side }: the egg whips from From to Hang;
 --   Side is the way to the middle of the canyon, where the camera has room.
 function DiceShow.play(info: any, stage: Instance, reveal: any, given: any)
 	local dice: { number } = info.Luck.Dice
@@ -223,7 +223,6 @@ function DiceShow.play(info: any, stage: Instance, reveal: any, given: any)
 		local out = 1 - (1 - math.min(time / Config.EggOut, 1)) ^ 3
 		local spot = given.From:Lerp(hang, out) + Vector3.xAxis * time * 0.12
 		egg.CFrame = CFrame.new(spot) * CFrame.Angles(0, 0, -out * 5 - time * 0.12)
-		given.Wake.update(spot, out * 0.4 + time * 0.05, 0)
 		setBurst(math.min(time / Config.Burst, 1))
 
 		-- THE CAMERA snaps to the side, and the scene goes dark.
@@ -285,7 +284,6 @@ function DiceShow.play(info: any, stage: Instance, reveal: any, given: any)
 			Audio.cue("DiceTotal", count)
 			HatchCamera.flash(Config.Flash)
 			HatchCamera.addShake(Config.Shake)
-			VFX.streaks((shot * CFrame.new(target)).Position, SPECIAL.Side, (6 + count * 2) * amount, 24, 0.9)
 		end
 		if boosted then
 			if once("meteor", time, meteorAt) then

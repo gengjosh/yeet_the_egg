@@ -226,7 +226,7 @@ end
 
 Remotes.Announce.OnClientEvent:Connect(function(who: string, pet: any)
 	local extra = (if pet.Size ~= "Normal" then pet.Size .. " " else "") .. (if pet.Mutation ~= "Normal" then pet.Mutation .. " " else "")
-	ui.banner(`{who} hatched a {string.upper(pet.Tier)} {extra}{pet.Name}! ({GameConfig.oneIn(pet.OneIn)})`, pet.Tier)
+	ui.banner(`{who} hatched a {string.upper(pet.Tier)} {extra}{pet.Name}!{if GameConfig.isChance(pet.OneIn) then ` ({GameConfig.oneIn(pet.OneIn)})` else ""}`, pet.Tier)
 	fanfare(6)
 end)
 

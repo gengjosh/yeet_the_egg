@@ -51,6 +51,11 @@ return function(ui: any)
 			Share = plain(frame, 17, { Position = UDim2.new(0.78, 0, 0, 34), Size = UDim2.new(0.22, -14, 0, 24), TextXAlignment = RIGHT, TextColor3 = SOFT }, 2),
 		}
 	end
+	-- Empty for what is as good as certain; its percent says enough.
+	local function odds(chance: number): string
+		return if GameConfig.isChance(1 / chance) then GameConfig.oneIn(1 / chance) else ""
+	end
+
 	local function percent(chance: number): string
 		local value = chance * 100
 		if value >= 10 then
@@ -120,7 +125,7 @@ return function(ui: any)
 			local item = row(frame, index, ROW)
 			local name, extra, color = describe(entry)
 			item.Name.Text, item.Note.Text, item.Name.TextColor3 = name, extra, color
-			item.Odds.Text, item.Share.Text = GameConfig.oneIn(1 / entry.Chance), percent(entry.Chance)
+			item.Odds.Text, item.Share.Text = odds(entry.Chance), percent(entry.Chance)
 			rows[index] = item
 		end
 		plain(list, 17, { Text = note, Size = UDim2.new(1, 0, 0, 24), LayoutOrder = nextOrder(), TextXAlignment = LEFT, TextColor3 = SOFT }, 2)
@@ -177,7 +182,7 @@ return function(ui: any)
 			end
 			local names = GameConfig.Pets[name]
 			item.Name.Text, item.Name.TextColor3 = name, GameConfig.Tiers[name].Color
-			item.Odds.Text = if chance > 0 then GameConfig.oneIn(1 / chance) else "not here"
+			item.Odds.Text = if chance > 0 then odds(chance) else "not here"
 			item.Share.Text = if chance > 0 then percent(chance) else ""
 			item.Note.Text = (if chance > 0 and #names > 1 then `Each {GameConfig.oneIn(#names / chance)}: ` else "") .. table.concat(names, ", ")
 		end
@@ -195,7 +200,7 @@ return function(ui: any)
 			end
 			item.Name.Text = if index == #MILESTONES then `All 6s: x{GameConfig.commas(best)}` else `x{GameConfig.commas(goal)} or more`
 			item.Name.TextColor3 = if index == #MILESTONES then ON else WHITE
-			item.Odds.Text = if chance > 0 then GameConfig.oneIn(1 / chance) else "needs more dice"
+			item.Odds.Text = if chance > 0 then odds(chance) else "needs more dice"
 			item.Share.Text = if chance > 0 then percent(chance) else ""
 			item.Note.Text = if active and chance > 0 then `METEOR SHOWER: counts as x{GameConfig.commas(goal * boost)}` else ""
 			item.Note.TextColor3 = HOT

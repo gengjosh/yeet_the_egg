@@ -2,8 +2,9 @@
 -- HatchCracks: the cracks in the egg, and the shell that breaks apart along them.
 -- Eight starting points lie evenly over the whole egg, like the corners of a box.
 -- From each one three thin jagged cracks, with side branches, grow toward its
--- neighbours: dark cuts that end in a point, with light deep inside. Stage 1 opens two of them, stage 2 four around the egg, stage 3 all
--- eight, and there the arms meet. The six areas between them are the six pieces of
+-- neighbours: dark cuts that end in a point, with light deep inside. Stage 1 opens four
+-- of them, two in front and two behind, stage 2 six, stage 3 all eight, and there the
+-- arms meet. The six areas between them are the six pieces of
 -- the broken shell.
 --
 -- To look at one without playing the show:
@@ -22,34 +23,43 @@ local PLASTIC = Enum.Material.SmoothPlastic
 
 -- THE SHELL'S REAL SURFACE, measured from the egg models (shell and raised pattern
 -- together), because the eggs are neither ellipsoids nor alike. Radius holds the
--- distance from the egg's middle in 19 rows from tip to foot, 24 directions each:
--- A is 1.35 studs, every next letter (A to Z, a to z) 0.02 more. A new egg model
--- needs a new entry; without one the first is used.
-local ROWS, COLUMNS = 18, 24
-local SURFACES: { [string]: { Size: Vector3, Radius: string } } = {
+-- distance from the egg's middle in Rows + 1 rows from tip to foot, Columns directions
+-- each: A is 1.35 studs, every next letter (A to Z, a to z) 0.02 more. The eggs with
+-- ledges are measured finer. A new egg model needs a new entry; without one the first
+-- is used.
+type Surface = { Size: Vector3, Radius: string, Rows: number, Columns: number }
+local SURFACES: { [string]: Surface } = {
 	EggBackyard = {
 		Size = Vector3.new(3.416, 4.371, 3.416),
+		Rows = 18,
+		Columns = 24,
 		Radius = "qqqqqqqqqqqqqqqqqqqqqqqqppppppppppppppppppppppppkmnnnmkklklkkklklmmklklkffhihffffffffffffhhhffffbaaaaaaacdaaaaaaabcaaaabXWWWWWVWWWWWVWYXWWVWWWWYSTTTTVSTTTTTSTVTTTSTWTTTRRRSRSRRRSTURRRSRRRTUTRRQRTRRRQRRRTTQRRRTSQRTRRRRSTSSSRUSSSTRSSSUURSSSSSTUUUUUTWWUUUTVUUWVTUUUWUWXXXZXWXXXXXWaXXXXWXXXZXbbbbebbbbbbbbdbbbbbdbbbbgffgfffffiiffffgfffhfgfflljkjjjjjkjjjjjmljjjjkjjmmmnmpppmnmmmmmpommmmnmmpppppprqppppppppppppppppqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
 	},
 	EggNeonCity = {
 		Size = Vector3.new(3.416, 4.371, 3.416),
+		Rows = 18,
+		Columns = 24,
 		Radius = "qqqqqqqqqqqqqqqqqqqqqqqqppppppppppppppppppppppppkklklkkknomkkklklkkklklkffffffffijffffffffffffffdaaaaaaaaaaaaaaaaaaaaaddYWWWWWVWWWWWZZZWZZZWWWZZWTWWWTSTWWWTVTWTWTVTWWWTTRVUVURRVSVRUUUVUUURUSRUUUURRRUUURURTRRRRRTRURRRRSSSSSRSSSVVUSSSSSUSVSSSTUUUUUTUUUUUTUUUUUTUUUUUWXXXXXWXXXXXWXXXXXWXXXXXbbbbbbbbbbbbbbbbbbbbbbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjkjjjjjkjjjjjkjjjjjkjjmmmnmmmmmnmmmmmnmmmmmnmmppppppppppppppppppppppppqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
 	},
 	EggLavaCanyon = {
 		Size = Vector3.new(3.428, 4.371, 3.473),
-		Radius = "qqqqqqqqqqqqqqqqqqqqqqqqpupoooooooppqrppppppppppkkqmkkqpkkmnqonlrrlllrllfhljhekeeeehliigmggggmgfagccbeYZZbZfZaabhefdhbbaWWYVVVaUYYXbVWWXdcaZXdXWVTZSSSRXUVSSYTTUUWUaaaUWURXXQQVQWTQRRRUSZSSTTZSVTWQQWVVPPWWWQRVVYSSSSSSURWRRRUWQQRRXRRVVZTSTTZTSZZZTVWYSSTTVTUUVbVVVYbZaXYdXWYYVWWWZcXYYeYYbdeYYbgbaaafZaadgdhhcdcccfdcbflifeejeeehkffgiggggghggjmpjiiioijjjpjkmqomkkqkknmqmmmrppomsmmnntqnnntnnpuopoorrrrooopppppppppppqqqqqqpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+		Rows = 60,
+		Columns = 48,
+		Radius = "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpppppppppppppppppppppppppppppqqqqqqqqqqqqqqqqpppppppooooopooooooooooooppppppppppppppppppppppppppoouoonnnnnntnnnnnnnnnnoonqqooooooopoooppoooooooomnmmmmmmmmmmsmmmmmmmmmpqppppmnnntnnnnnnnntnnnnnnlmlrllkllllkkmkkkkkklnnrooooomlmmmmmmmmmmmmmmmmmkkjjpjlkjjjjipjjjjjjmmmmnonmmkkklqkkkkkllkrklkkkiiiiokkkkhhhhhnhhhihhkklomllljjjjpjjjjjjjjjnjiiihhgjmjkjiiffflfgfggggiijmkjjjhhhhohihiiihhiohhhhfffhhijhhgeefjdeeeeeeehkhhhifgfggmggggggggmgggffdddjgghgffccicccccdcdddjdgddeeeekeefeeeeeekeeeedcccieffedbbfaabbbbbbbbhbbcccccddjdffgfdddjdddcccaadaccdccZZfZZZZZZZZaagZaaaabbbgbbeffeecchbbbbbaZZfZZbYYYYYeXXXXYYZYYYeYYYZZZaagcaddedcagaaaaZZZYXXaXXXXXWWcWWWWZZZXXXdXXXYYYYZeecbcdcbZZfZZYYYYWWWcWWWWVVVVbVVVYYYYWWWXWWWXXXXXdedbbaaYYeYYXXXXVVVbVVVVUUUUaUUVXYYXVVVbVVVVWWWWcWccZZXXXXbXWWWVUUUWVUUUTTTTTYTVWXXWTUUaUUUUVVVVcVVcbVWWWWcWVVVUTTTTZTTTSSSSSYSSVWWVTTTTWTUUUUVVVaVVabZVVVaXUUUWVSTTYSSSSSRRRRXRUVVUSSSSYSTTTUUUUaUUUaZaaaaaUUWWVSSSYSSSRRRQQTXRTUURRRRRXSSSTTTTTZTTTTTTUUZZTVVWURRRXXRRRQQQQWQWQTTRRRRTVRRSSSTTTZTTSTTTTTTZTVVWUURRVUSQQQQQPVQWQQQQQQRWRRRRSSSSSYSSSSTTTTYSSUVWURRXRRWQQQQPVPQQWQQQQQQWQRRRUUSSYSSSSSSSSSYSSTUVTQRWQQQSQPPPVPPPQWQQQQVRQQRRUVUSYSSSSSSSSSYSSRUUTQQWQQQWQPPUTPPPPVQQQQWQQQRTUVUSYSSSSSSSSYSSSRUURQRVQQQQWVPVPPPPPQWWVQWQQQRTVWUYSSSSSSSSSYSSSRUSRRXRRRRQQWVVPPQQQQQSWWQQQRRUVWVYSSSSSSTSSXTSSSSRRRSRRRRRQSSVPPQQQQQQQQUQQRRUVWVYSSSSSSTTTZTTSSSRRRRXRRRRQTTVQQQQQQRRRRXRRRRSVWVXTTTSSTTTTZZTSSSSSSSYSSSRRTUUWQRRRRRRRRXRRSSSVWVTZTTTTTUTUZUZTTTSTTTZSSSSSUVUXRRRRSSSSSVSSSTTTUUUaUUUUUUUUUaUaUTTTTTTZTTTSVWVXSSSSSTSSTTYTTTUUUVVbVVUUUVVYVbVUaaUaUUUaUUTTVWWSYTTTTTTTTTZTUUUVVWVYVVVVVWYZYaWVVaaaababVVVUWWWTZUUUUUUUUUYUVVVWWWWWdWWWWZZaaXdWWWWWWWXcWWVVVXXUaVVVVVVVVWWbWWWXXXXXbYXXXYbcbYdXXXWXXXXdXXWWWWVVbWWWWWWWWWcZdXXYYZYeYYYYYZcdcfZYYYXYYYeYYYYXXXWdWXXXXYYXaaeXeYYZZaagaZZZZadddgaZZZYZZZfZZZZZYYYeYYYYZZZbccbZZgaaabbbbbbabbeeebbbaaabbbfaaaaaaaZfZZZZaaacdgdabehbccicccccccefidccbbbcciecccbbbbgaaaabbbbefhebccjjjdidddddddddgedddccddjggdddcccibbcccccdfggfcdddehleffeeeeffjfffeeedfekihheeeedfdddddeeeehkgeeffffgmgggggggggmgggfffgijkjigffffekefefffffiiffgggghhmhhhhhhhhhkhhhggghkknkjhhgggfhfgggggggggnghhhiiiiolliiiiijjoiiihhiilllliihhhhhnhhhhiiiiioiiijjjjmpmmmjjkkjjkjjjjjjjmmpjjjjiiiiiiiiijjjjjjjjjjkkknoqonkkkklllqkkkkkkkkqkkkkjjjjjpjkkkkkkkkmkklllloprpolllmmmlrlllllllmllllllkkknnnnnlllllllllmmmmppqppmnmnmmmmmmmmmmmsmmmmmmlmopppoommmmmnmmmmmnnptqqpnnnnnntnnnnnnnnnnnnnnmmmspqrqpnnnnmnnnnnooooopooooooooooonnnooooonnnonnqqqrrqqqnonoonoooooooppppoppppoooooooopoooooooootqrrrrqqooooooopooppppppppppppppppppppppppppooooorrrrrrppooopopppppqppppppppppqqppppppppppppppppppppppppppppppppqqpppqqqqqqqqqqpqqqqpqqqqpppppqppppppppppppqpppqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpppppppqpppqqqpppqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
 	},
 	EggCyberTundra = {
 		Size = Vector3.new(3.429, 4.435, 3.387),
-		Radius = "rrrqqqqqqqqrrrrqqqqqqqqrklmmmlmmmmmmnmmmmllkllllijrrjjkrkjjljhggijhghjpiddeegdefdddehcabelgbcefgeaaXZaYZYabXaWXXYZXdZXZYYWYUVWVXUTTUUSWUVXUYVTWVQRSQUQRTPOORSPSQQSQUSRUSOQPQRNQQOMLPPNNNOOQQRQRQPROSOMRQNNLSPNLMONTQTPQRRXQVPMQPQQOVQQLNRRQPROQRRXRUUPRPSVSYTTOPYQPPRQRQVWVVUVTRUYWUVVSTWTRSUVURaccZYfYWYcZXdYabZaVWbdYWbdgdbhdffdaaieiddebcfdaYejhedhijjjiheehddfghfbbbkqkhimqlltlhhjoihinnhddgnrmlkllkklklmtvommmmkiikstsoonnmmmmmnooonnnnooooxxwwqqqqqqtwxxwwqqqqqqtw",
+		Rows = 60,
+		Columns = 48,
+		Radius = "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnoooooopppppppppppqqqqqrrrrrqqqpppppoooooooooonnmmmmnnnnnnnnnnnooooooooopoooooooonnmmmmmmmnmmmmmklllmmmmmllllmmmmmlllmmmnmmllllmmmllkkkkklllllkkjkkklmlllkkkklllkkjjjkkllkkjjjjkklkjjiiijjkkkkjjjjjkkllkkjjjkklkjiiiiijkkjiihhiijkjiihhhiijkjjjjiijkkllkjjjjjkkjihhhhhijjihgggghijihhggghhijjiiihhhinrnjihhijkklkjiiijhiihgffffghiihggffghijjihhffghijlhgffghpphgfeeefgkigeddddeghlgfeddefhoohgfddefggfieeeefggffedddefggedbbbbcemnfdcccdefhjieeccddeddddccdeeedddcccdeeddbaZZabdeegcbbbbddeeegcbbcccbbbfbbcbccbbbccccbbbaaZYYYabccbeaaaabbbcccdbbaabaZZaaaaaabaZZbbbaZaZYYYXXYYZaaZZcZZaZZZbaadcaZZaYXXYcaZYZZYYYZbaYYYXWWXWWXXXZZYYYYZYXXYZYYZdZZZZXWWXcZYXXYXXXYZZXWXWVVWWWWWWYYWWXbYXWWWYXXYZYYYYWVVWYYXWWYWWVVWWWVYUTTUVVVVVXXVVWYYWVUVXWWXWWWYYVUUVXXWVWXWUTTUUUVXTSSTVVUUVWWVUVWXVUUUWWWWUUUWXUTSTYVUUVXUSRRSSSUXTSSTVVUTUWVTTTYVTTTUWVUUSTTUVTRRSTTTTUWTRQQQQRTWSRRSUUSRSUUSSSXUSRSTVVTTRUSTTSQQRRRSSTUSPOPOOPRWSQQRTTRQQSSRRRUTRRRSVUSRQTRSSRQPTQQRRSSRONONNOQWRPPPRRPPPRRRQQRSRQQSTTRQPTQRRRPPTOOQQRRQONNMMNPVQOOPPPPOOQQQPQQRRQQRSSQPOSPQQQPPPNNPQRQPNMMLLMOTPONOOOONOPPPPQQQQQQQRSQPORPPPQPPONNOQRPONMMLLMOQPNNNNMNNNOOPPSPQRQPPQRQOORPPOPPPNMMNQRPNNMMLLMOPPNNNMMNMNNNOPTPQRQPPQSPOOOPOOPQSNMMNQRPNNMMLKMOPPNNMLLMMNNNOQSPQRQOOQSQOOPQOOPQTNMMNQRPNNMMLLMOPONNMKKMMNNNOQQQQSQOOQSQOOPQPOPRQNMMNQSPNNNMLLMOPOONMKKLNNNNOQRQRSQOOQSQPPQRPPQSQOMMNQRPOOONMLNPPPOOLKKLOONNOTRPQSPOOPSRPQRSQPQTROMMNQQPOOPOMMOTPPPPMKKLOPOOSQQPPRPOOPSQQQSTRQRTROMMNQPPPPQPNNPUQQQPMLKMOQPQPQQPPRPOOPRQPQSTRQRTVPNNOQPOPQSQPPQWRRSQNLLMPRQRPPPOPQQOOQQQPQSTRQRTTPONOQPOPQTSQQSXSSTQNMMNQTUPPPPPPQQPPQQPQRTTRRRTSQPOPQPOPRUUSRSWSSURONNORYRPPPPPPRRQQRQPQRTUSRSTSUQPRQPOPRUUTSTTTSUSPOOPSVSQQPPPQRRRRRQPRSUUTSTTSTRRSRPPPRVWUTTTTTUTQPPQTVTRQPPQRSSSSSQQRTVVUTUUSTTTUSQQQSVXVVTTUUVURQQRXVUSRQPRSTTTTSRQRVXWVVWUTTYVVSRRRTWYXVUUYVWUTSRTVVVTSQQSTUUVVTRRSWbXXXXVUUWXXUSSTUXZZWUUYWWVVTTXVWXVTRRTVWWXXUSSTXeZYZZXVWXdYVUUUWYaZWVVWXYWXWVZWXZXUTTUXYYaZVUUVZgbabbYXXZdaXVVWYZbaYWWXZZYYYYYXYaZWUUVYaacaXVVWZfcdddaZZaccZYYYabbaYYXZfbZabeZZacbYWWXadddbZXXXZfcdeebaZaccbaabbccaZYZaddccddbabddaYYacfdcbZXXXZfcdfebaaacddddeeddbZZZbgdddeecbbddbaabdecbbZXXYafddfdcbabdeeeghfeecaaacddddedcbbcecbbcedcbaZYYYbgeefdcbbcdhfghigffdcbcfdeddedcbbcedccdfdcaaaZYZcefffeddcdfjghiiiggfddgddedefecccdefeeffdbaaaaZadfghgeddeegmijjijiihfieddeeeiedcddegffggdbaaabbbehiigfeefginkkjjjkljlgeeeffgjfeddefhiiigecbaabcdgjkjhgffghjsqlkkkltnigfffghhlgffefgikkjhecbbbcdfjlnkihgghikmmllkllmmjhggghijnihggghjlnkhfdcccdegknrmkjiijklmlkkkkkllkjihhijlokiihijkmnligfeddefhlnqmlkkjkkkllkkjkkkkkkjjjklntmkjjkkmmnljhgfffghilnqmlkkkkkllkkjjjkkkkkkllmnuvonmmmllmmlkjihhhijklnqmllkkkkllkkkjkkkkkkkklmnoponmmllllmlkjjiiijjkmnrnmlllllmllkkkkkkkkkkklmmnonnmmlllmmmlkkjjjkklnrronmmmmmmmlllllllkkklllmmnonnmmmmmmmmmlllllllmosspooonnonnmmmmmmlllllmmmnnoonnnnmmnnnnnnmmmnnotuuuqppppooonnnnnnmmmmmnnnnooooooonnoooooppoppppxxxxwwwuqppppoooooooooooooooppppppppppppppqqtvwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
 	},
 	EggGlitchVoid = {
 		Size = Vector3.new(3.831, 4.4, 3.429),
-		Radius = "rqqqqpppqqqqrqqqqpppqqqqqqqqqpooonnnnnnnooopqqqqnnmmlkjjihggggghijjklmmnjjiihgfdcbbaaabbcdfghiijeeedcbaYYYYYYYYYYYabcdeeTTTUUZWWXXYdYYYXXWWVUUTTddcaYURPMJTUUUTJMPRUYacdedcZXTQSKHGFEFGHKRQTXZcdddcZVSPRTVVVVVVVTRPSVZcdHHIKMORUWZbbcbbZWUROMKIHedcfYWTQOMLKJKLMOQTWYacdhggjbZWTRPONMNOPRTWZbhggXXXXXYaceghijlhgecaYXXXXYYZabdfijklmmmlkjhfdbaZYllllkjjihhhggghhhijjklllooonnnmmmllkkkllmmmnnnooqqqpppoonnnnnnnnnoopppqqqqqqqqqpppppppppppqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+		Rows = 60,
+		Columns = 48,
+		Radius = "pppppppppppppppppppppppppppppppppppppppppppppppprqqqqqqqpppppppppooooooooooooooopppppppppqqqqqqqqqqqqpppppppooooooooooononooooooooooopppppppqqqqpppppppppoooooooonnnnnnnnnnnnnnnoooooooopppppppppppppppppoooonnnmmmlllllllllllmmmnnnooooppppppppppppppoonnnmmllkkkjjjjjjjjjjjjjkkkllmmnnnooppppponnnnnmmmllkkjjjiiihhhhhhhhhhhiiijjjkkllmmmnnnnnmmmmllllkkjjiiihhhgggggfgfggggghhhiiijjkkllllmmmlllkkkkjjjiihhgggffffeeeeeeeffffggghhiijjjkkkkllkkkkjjjiiihhggfeedddcccccccccdddeefgghhiiijjjkkkjjjiiihhggffeedccbbaaaaaaaaaaabbccdeeffgghhiiijjhhhhggffeeddccbbaaZZZYYYYYYYZZZaabbccddeeffgghhhgffffeeeddcbbaaZZYYXXXXWXWXXXXYYZZaabbcddeeefffffeeeeddccbbaaZYYRRRRRRRRRRRRRRRRRYYZaabbccddeeeeeddddcbVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVbcddddVUVVVVVVWWXXXXYYYYYYZZZZZZZZZYYYYYYXXXXWWVVVVVVUUTUTUUUUVVaVWWXXXXYYYYZdZYZYYYYXXXXWWVVVVUUUUTUTTSTSTTTTUUZUVVWWWWXXXXYcYXYXXXXWWWWVVUUUUTTTTSTSSRSRSSSSTTTTUUVVVVWWWWXWXWXWWWWVVVVUUTTTTSSSSRSROOONNNNNNNNNNNNMLLKJUUVUVUVUUJKLLMNNNNNNNNNNNNOOUUUUUUUUUUTSRQONLKJIHGGGGGGGHIJKLNOQRSTUUUUUUUUUdcccbbZZXWUSQPNMKKIHGGFFFFFGGHIKKMNPQSUWXZZbbccceddcbbZYWVTSQORMKJHHGFFEFEFFGHHJKQNOQSTVWYZbbcddeddcbaZYWVTRPORLJJHGFFEEEEEFFGHJJQMOPRTVWYZabcdddddcbaZYWVSRPORLJIHGFEEEEEEEFGHIJQMOPRSVWYZabcdgdcccbaYYVUSRPORLJIGGFEEDEDEEFGGIJPMOPRSUVYYabccgdcccbaYYVUSRPOMLIHFFDDEDEDEDDFFHILMOPRSUVYYabccccbbaZYFGFFFFFEEEEEDEDDDDEDDDDEDEEEEEFFFFFGFYZabbGGGHHIJKKMNPPRSUVWXYZZaaaaaZZYXWVUSRPPNMKKJIHHGGHGHHHIJKLMNPQSSUVXXZZabbbbbaZZXXVUSSQPNMLKJIHHHGHGHHIIJKLNNPQSTVWXYZaabbcbbaaZYXWVTSQPNNLKJIIHHGHGHHIIJKLNNPQSSUVWXYZaaabaaaZYXWVUSSQPNNLKJIIHHGcbbaaZYXVUSRGGGGGGGGGGGGHGGGGGGGGGGGGRSUVXYZaabbdddcbbZZXWVUSRPPNMLKKJJIJIJJKKLMNPPRSUVWXZZbbcddededcbaZYXVVTSQPONMLKKKJKJKKKLMNOPQSTVVXYeabcdedfefedchbZYWWUTRQPONMLLLKLKLLLMNOPQRTUWWYZgbcdefegfffedibaZXXVUSRQPONNMMLMLMMNNOPQRSUVXXZahcdefffhghgfedcbaYYWVTSRQPONNNMNMNNNOPQRSTVWYYabcdefghggggffeedcbaZXWUUSRQPPOONONOOPPQRSUUWXZabcdeeffggWWWWWWWWWWWWWWUUTSRRefgghggfeRRSTUUWWWWWWWWWWWWWQPQPPPPPPWXZabcdeffghhiiiiihhgffedcbaZXWPPPPPPQPUTUUVVWWXYZabhdefghhiijjkjniihhgfedcbaZYXWWVVUUTVVVVWWXYZaacciggghijjkkklkmkjjihggeeccaaZYXWWVVVXWXXYYZZabcdehfhhijkklllmlllkkjihhffddcbaZZYYXXWYYYYZZabbcdefghiijjkkkkkkkkkkkjjiihgfedcbbaZZYYYaZaabbcccddefffffffffffffffffffffffffeddcccbbaaZlkkkkkkjjjjiiihhhfgbfbbbcbbbfbgfhhhiiijjjjkkkkkklllllkkkkjjjjiiiihhhhghghghghhhhiiiijjjjkkkkllllmmmmmllllkkkkjjjiiiiihihihihiiiiijjjkkkkllllmmmmonnnnnnmmmlllkkkkjjjjjjijijjjjjjkkkklllmmmnnnnnnooooonnnnnnmmmmmlllllkkkkkkklllllmmmmmnnnnnnooooooooonnnnnnnmmmmmlllllllllllllllmmmmmnnnnnnnoooooooooooonnnnnmmmmmmlllllllllllmmmmmmnnnnnoooooooppppppoooooonnnnnmmmmmmmmmmmmmmmnnnnnoooooopppppqqqqqppppppoooooonnnnnnnnnnnnnnnooooooppppppqqqqqqqqqqqqqqqqppppppoooooooooooooppppppqqqqqqqqqqqqqqqqqqqpppppppppppppppppppppppppppppppppqqqqqqqqqqqqpppppppppppppppppppppppppppppppppppppppqqqqqqqqqqqqpppppppppppppppppppppppppppppppppqqqqqqqqqqqqqqqqqqqqqqpppppppppppppppppppqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
 	},
 }
-
-type Surface = { Size: Vector3, Radius: string }
 
 local function surfaceOf(biomeIndex: number): Surface
 	local biome: any = GameConfig.Biomes[biomeIndex]
@@ -58,13 +68,14 @@ end
 
 -- The point of the shell in this direction from its middle.
 local function onShell(surface: Surface, way: Vector3): Vector3
+	local rows, columns = surface.Rows, surface.Columns
 	local function read(row: number, column: number): number
-		local code = string.byte(surface.Radius, row * COLUMNS + column % COLUMNS + 1)
+		local code = string.byte(surface.Radius, row * columns + column % columns + 1)
 		return 1.35 + 0.02 * (if code >= 97 then code - 71 else code - 65)
 	end
-	local down = math.acos(math.clamp(way.Y, -1, 1)) / math.pi * ROWS
-	local round = math.atan2(way.Z, way.X) / (math.pi * 2) * COLUMNS % COLUMNS
-	local row, column = math.min(math.floor(down), ROWS - 1), math.floor(round)
+	local down = math.acos(math.clamp(way.Y, -1, 1)) / math.pi * rows
+	local round = math.atan2(way.Z, way.X) / (math.pi * 2) * columns % columns
+	local row, column = math.min(math.floor(down), rows - 1), math.floor(round)
 	local a, b = down - row, round - column
 	local upper = read(row, column) * (1 - b) + read(row, column + 1) * b
 	local lower = read(row + 1, column) * (1 - b) + read(row + 1, column + 1) * b
@@ -93,15 +104,15 @@ end
 -- { slot around the egg, upper or lower half }. 1 and 2 are left and right of the
 -- side that faces the camera, 1 to 4 alternate high and low all the way around.
 local STARTS = { { 0, 1 }, { 1, -1 }, { 2, 1 }, { 3, -1 }, { 1, 1 }, { 0, -1 }, { 3, 1 }, { 2, -1 } }
-local OPENS_IN = { 1, 1, 2, 2, 3, 3, 3, 3 } -- the stage in which each start opens
+local OPENS_IN = { 1, 1, 1, 1, 2, 2, 3, 3 } -- the stage in which each start opens
 -- The six pieces, by their four corners.
 local FACES = { { 1, 5, 3, 7 }, { 6, 2, 8, 4 }, { 1, 5, 2, 6 }, { 5, 3, 8, 2 }, { 3, 7, 4, 8 }, { 7, 1, 6, 4 } }
 local STEPS = 4 -- straight stretches in a line from one start to the next
 local APART = math.rad(50) -- the least angle between two starts, seen from the middle
 -- How far an arm reaches at levels 0 to 3, by the stage its start opens in. At a
 -- half it meets the arm from the other side.
-local WIDE = 0.17 -- studs across a crack where it starts, on an egg as large as its model
-local GLOW = 0.5 -- and how much of that is light
+local WIDE = 0.15 -- studs across a crack where it starts, on an egg as large as its model
+local GLOW = 0.36 -- and how much of that is light
 local REACH = { { 0, 0.27, 0.38, 0.5 }, { 0, 0, 0.36, 0.5 }, { 0, 0, 0, 0.5 } }
 
 local function spread(yaw: number, random: Random): { Vector3 }
@@ -156,8 +167,29 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 	-- inside. at: how far its start has to reach (see REACH) to get to each point.
 	-- Every point is an attachment on the egg, turned so that its Y is out of the shell
 	-- and the bands on both sides of it meet without a gap.
-	local function crack(start: number, ways: { Vector3 }, at: { number }, wide: number, edge: string?)
-		local arm: any = { Start = start, At = at, Wide = wide, Edge = edge, Spots = {}, Turns = {}, Nodes = {}, Dark = {}, Light = {}, Rough = {}, Done = 0 }
+	local function crack(start: number, bends: { Vector3 }, reaches: { number }, wide: number, edge: string?)
+		local ways: { Vector3 }, at: { number }, rough: { number } = {}, {}, {}
+		-- A stretch that would cut through a ledge or float over a groove gets more points.
+		local function add(from: Vector3, to: Vector3, s0: number, s1: number, r0: number, r1: number, deep: number)
+			local a, b, off = onShell(surface, from), onShell(surface, to), 0
+			for step = 1, 3 do
+				off = math.max(off, (onShell(surface, from:Lerp(to, step / 4).Unit) - a:Lerp(b, step / 4)).Magnitude)
+			end
+			if deep > 0 and off > 0.03 then
+				local way, s, r = (from + to).Unit, (s0 + s1) / 2, (r0 + r1) / 2
+				add(from, way, s0, s, r0, r, deep - 1)
+				add(way, to, s, s1, r, r1, deep - 1)
+			else
+				table.insert(ways, to)
+				table.insert(at, s1)
+				table.insert(rough, r1)
+			end
+		end
+		ways[1], at[1], rough[1] = bends[1], reaches[1], 1
+		for index = 2, #bends do
+			add(bends[index - 1], bends[index], reaches[index - 1], reaches[index], rough[#rough], random:NextNumber(0.7, 1.2), if fine then 3 else 1)
+		end
+		local arm: any = { Start = start, At = at, Wide = wide, Edge = edge, Spots = {}, Turns = {}, Nodes = {}, Dark = {}, Light = {}, Rough = rough, Done = 0 }
 		for index, way in ways do
 			arm.Spots[index] = onShell(surface, way)
 		end
@@ -166,7 +198,6 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 			local up = outward(surface, way)
 			local side = along:Cross(up).Unit
 			arm.Turns[index] = CFrame.fromMatrix(Vector3.zero, up:Cross(side), up, side)
-			arm.Rough[index] = random:NextNumber(0.7, 1.2)
 			local node = Instance.new("Attachment")
 			node.Name = "Crack"
 			node.CFrame = arm.Turns[index] + arm.Spots[index] * natural
@@ -180,10 +211,10 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 				beam.Attachment0, beam.Attachment1 = arm.Nodes[index], arm.Nodes[index + 1]
 				beam.FaceCamera, beam.Segments, beam.Enabled = false, 1, false
 				beam.Transparency = NumberSequence.new(0)
-				beam.LightInfluence, beam.LightEmission, beam.Brightness = if layer == 1 then 1 else 0, if layer == 1 then 0 else 0.35, if layer == 1 then 1 else 3
-				-- Drawn a little nearer than it lies, so raised spots never cover it, while it
-				-- stays exactly on the shell in the picture.
-				beam.ZOffset = (if layer == 1 then 0.1 else 0.13) * large
+				beam.LightInfluence, beam.LightEmission, beam.Brightness = if layer == 1 then 1 else 0, 0, if layer == 1 then 1 else 1.6
+				-- Drawn a hair nearer than it lies, so raised spots never cover it. More would
+				-- lift it off the shell at the egg's outline.
+				beam.ZOffset = (if layer == 1 then 0.035 else 0.05) * large
 				beam.Parent = folder
 				list[index] = beam
 			end
@@ -290,7 +321,7 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 	end
 	-- How many starts are open by now.
 	function cracks.open(): number
-		return if goal > 2 then 8 elseif goal > 1 then 4 elseif goal > 0 then 2 else 0
+		return if goal > 2 then 8 elseif goal > 1 then 6 elseif goal > 0 then 4 else 0
 	end
 	function cracks.touches(position: Vector3): boolean
 		local way = (egg.CFrame:PointToObjectSpace(position) / (egg.Size / surface.Size)).Unit
@@ -324,7 +355,7 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 			local hair = if arm.Edge and reach >= at[last] then 0.22 else 0
 			local function wideAt(index: number): number
 				local left = 1 - math.min((at[index] - at[1]) / (reach - at[1]), 1)
-				return full * math.max(left ^ 0.8, hair) * (if index == 1 then 1 else arm.Rough[index])
+				return full * math.max(left ^ 0.8, hair) * arm.Rough[index]
 			end
 			for index, beam in arm.Dark do
 				if at[index] >= reach then
@@ -477,6 +508,10 @@ function HatchCracks.new(egg: BasePart, biomeIndex: number, parent: Instance, to
 						local spot = at(onLine(line, if ahead then arm.At[index] else 1 - arm.At[index]))
 						node.CFrame = first * (arm.Turns[index] + spot)
 						node.Parent = chunk.Parts[1]
+					end
+					for _, beam in arm.Light do
+						beam.Width0 *= 0.6 -- straight edges side by side would look like a band
+						beam.Width1 *= 0.6
 					end
 					table.move(arm.Dark, 1, #arm.Dark, #chunk.Beams + 1, chunk.Beams)
 					table.move(arm.Light, 1, #arm.Light, #chunk.Beams + 1, chunk.Beams)

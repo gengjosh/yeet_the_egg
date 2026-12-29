@@ -12,6 +12,9 @@ local HatchClear = {}
 
 local BUDGET = 0.002 -- seconds of work in one frame
 local MARGIN = 3 -- studs around a piece of scenery that count as part of it
+-- These span the lane, so they go as a whole: half a gate would hang in the air.
+local WHOLE = { Gateway = true, Bridge = true }
+local POLE = 9 -- studs from the middle to the side: thinner than this is a pole
 local LANE = 60 -- nothing stands closer than this to the middle of the lane
 
 local hidden: { [Instance]: boolean } = {}
@@ -64,14 +67,14 @@ function HatchClear.new(model: Model, eyes: { Vector3 }): (() -> (), () -> ())
 		if part:IsA("BasePart") and part.Transparency < 1 then
 			local reach = reachOf(part)
 			small, large = small:Min(part.Position - reach), large:Max(part.Position + reach)
-			if reach.Magnitude > 4 then
+			if reach.Magnitude > 2.5 then
 				table.insert(points, part.Position)
-				-- Both ends of long pieces, such as wings.
+				-- Both ends of long pieces, such as feathers.
 				local size = part.Size
 				local long = if size.X >= size.Y and size.X >= size.Z then Vector3.new(size.X, 0, 0) elseif size.Y >= size.Z then Vector3.new(0, size.Y, 0) else Vector3.new(0, 0, size.Z)
-				if long.Magnitude > 12 then
-					table.insert(points, part.CFrame * (long * 0.42))
-					table.insert(points, part.CFrame * (long * -0.42))
+				if long.Magnitude > 4 then
+					table.insert(points, part.CFrame * (long * 0.5))
+					table.insert(points, part.CFrame * (long * -0.5))
 				end
 			end
 		end
@@ -152,13 +155,55 @@ function HatchClear.new(model: Model, eyes: { Vector3 }): (() -> (), () -> ())
 		while coroutine.status(work) == "suspended" do
 			step()
 		end
+		local function hide(item: Instance)
+			if item:IsA("BasePart") or item:IsA("Decal") then
+				hidden[item] = true;
+				(item :: any).LocalTransparencyModifier = 1
+			end
+		end
+		-- What stands on a pole goes with it. The list grows while it is read, up to the top.
+		local listed: { [Instance]: boolean } = {}
 		for _, part in found do
-			hidden[part] = true
-			part.LocalTransparencyModifier = 1
-			for _, item in part:GetChildren() do
-				if item:IsA("Decal") then
-					hidden[item] = true
-					item.LocalTransparencyModifier = 1
+			listed[part] = true
+		end
+		local index = 1
+		while index <= #found do
+			local pole = found[index]
+			local wide = reachOf(pole)
+			index += 1
+			if math.max(wide.X, wide.Z) > POLE or not pole.Parent then
+				continue
+			end
+			for _, item in pole.Parent:GetChildren() do
+				if item:IsA("BasePart") and not listed[item] and item.Position.Y > pole.Position.Y then
+					local off, reach = item.Position - pole.Position, reachOf(item)
+					if math.abs(off.X) < wide.X + 3 and math.abs(off.Z) < wide.Z + 3 and math.max(reach.X, reach.Z) < POLE * 2
+						and off.Y - reach.Y < wide.Y + 3 then
+						listed[item] = true
+						table.insert(found, item)
+					end
+				end
+			end
+		end
+		for _, part in found do
+			local owner = part.Parent
+			local whole: Instance = if owner and WHOLE[owner.Name] then owner else part
+			if hidden[part] then
+				continue
+			end
+			local gone: { Instance } = { whole }
+			if whole.Name == "Bridge" and whole.Parent then
+				-- And the train that rides over it.
+				for _, item in whole.Parent:GetChildren() do
+					if item.Name == "Engine" or string.find(item.Name, "^Wagon%d") then
+						table.insert(gone, item)
+					end
+				end
+			end
+			for _, root in gone do
+				hide(root)
+				for _, item in root:GetDescendants() do
+					hide(item)
 				end
 			end
 		end

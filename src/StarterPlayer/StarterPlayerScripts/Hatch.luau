@@ -327,7 +327,7 @@ local function playMine(show: any)
 	local function slam(strength: number)
 		local ground = body.Ground
 		body.hit(EggMoves.Squash * math.min(0.5 + strength * 0.2, 1.3))
-		VFX.shock(floorAt(ground), tone, 12 + strength * 2, 0.45, 1.2)
+		VFX.shock(floorAt(ground), tone, 12 + strength * 2, 0.45, 0.7)
 		VFX.burst(ground + UP * 0.6, show.Earth:Lerp(WHITE, 0.6), some(Amounts.SlamDust + strength * 2), 18, 2.4, "Smoke")
 		VFX.shards(ground + UP, { show.Earth, show.Earth:Lerp(WHITE, 0.3) }, some(Amounts.SlamChunks + strength), 26, 0.7, {
 			Material = Enum.Material.SmoothPlastic, Spread = Vector3.new(size.X, 0, size.Z),
@@ -337,7 +337,7 @@ local function playMine(show: any)
 	-- 1. IT LANDS: a frozen beat, squashed flat, then it wobbles upright.
 	local landing = show.Landing
 	VFX.burst(landing + UP, show.Earth:Lerp(WHITE, 0.6), some(Amounts.LandDust), 30, 4, "Smoke")
-	VFX.shock(floorAt(landing), WHITE, 28, 0.55, 2.8)
+	VFX.shock(floorAt(landing), WHITE, 28, 0.55, 0.9)
 	VFX.shards(landing + UP * 2, { show.Earth, show.Earth:Lerp(WHITE, 0.25) }, some(Amounts.LandChunks), 46, 1.6, { Material = Enum.Material.SmoothPlastic })
 	Audio.wind(0)
 	Audio.cue("EggLand")
@@ -393,7 +393,7 @@ local function playMine(show: any)
 				local spot = egg.Position
 				VFX.burst(spot, tone, some(Amounts.ClimbSparks + index * 4), 20 + index * 2, 1.1 + index * 0.08)
 				VFX.streaks(spot, tone, some(Amounts.ClimbStreaks + index * 3), 40 + index * 6, 1.4)
-				VFX.shock(CFrame.new(spot), tone, 9 + index * 1.5, 0.45, 1.2)
+				VFX.shock(floorAt(spot), tone, 9 + index * 1.5, 0.45, 0.6) -- on the ground: around the egg it would look like a bar
 				if index > 1 then
 					flash(0.1 + index * 0.02)
 				end
@@ -431,7 +431,7 @@ local function playMine(show: any)
 		local spot = struckAt + Vector3.new(math.cos(way) * far, 0.3, math.sin(way) * far)
 		spot = Vector3.new(spot.X, spot.Y, math.clamp(spot.Z, -70, 70)) -- not inside the canyon wall
 		HatchPieces.bolt(spot, 70 + high, tone, math.floor(Lightning.Branches * math.min(amount * 1.4, 1) + 0.5))
-		VFX.shock(floorAt(spot), tone, 9 + tall * 0.3, 0.35, 1.4)
+		VFX.shock(floorAt(spot), tone, 9 + tall * 0.3, 0.35, 0.6)
 		VFX.burst(spot, tone, some(8), 26, 1.4)
 	end
 	local function strike(high: number): boolean
@@ -544,7 +544,7 @@ local function playMine(show: any)
 					stones:Destroy()
 					slam(4)
 					jolt(Shake.Land)
-					VFX.shock(floorAt(body.Ground), tone, 46, 0.7, 4)
+					VFX.shock(floorAt(body.Ground), tone, 46, 0.7, 1.4)
 					VFX.shards(body.Ground + UP * tall * 0.6, { show.Earth, show.Earth:Lerp(BLACK, 0.35) }, some(12), 34, 1, { Material = Enum.Material.SmoothPlastic, Spread = Vector3.new(tall * 1.6, tall * 0.5, tall * 1.6) })
 					Audio.cue("EggLand")
 				end
@@ -618,7 +618,7 @@ local function playMine(show: any)
 	Audio.cue("Burst", rank)
 	Audio.cue("CrackleBurst", rank)
 	flash(look.Flash)
-	VFX.shock(floorAt(spot), WHITE, 16 + tall * 1.5, 0.6, 2 + tall * 0.1)
+	VFX.shock(floorAt(spot), WHITE, 16 + tall * 1.5, 0.6, 0.5 + tall * 0.03) -- thin: the camera is close
 	if look.Burst > 0 and not isCalm() then
 		lastStrike = os.clock() -- together with the flash they are one
 		for index = 1, look.Burst do
@@ -702,7 +702,7 @@ local function playMine(show: any)
 	VFX.burst(spot + UP, show.Earth:Lerp(WHITE, 0.6), some(look.Dust), 18 + tall, 2.4 + tall * 0.15, "Smoke")
 	for ring = 1, look.Rings do
 		after((ring - 1) * 0.11, function()
-			VFX.shock(floorAt(spot), if ring % 2 == 0 then WHITE else tone, 16 + tall * 1.4 + ring * 8, 0.65, 1.6 + tall * 0.12)
+			VFX.shock(floorAt(spot), if ring % 2 == 0 then WHITE else tone, 16 + tall * 1.4 + ring * 8, 0.65, 0.5 + tall * 0.03)
 		end)
 	end
 	-- Behind the creature, so the light draws its outline and not its face.

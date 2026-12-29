@@ -233,7 +233,7 @@ local function runFlight(info: any, stage: Folder)
 		hideSigns()
 	end
 	if worthIt(info.Origin) then
-		VFX.launch(info.Origin, trailConfig.Colors[1], power)
+		VFX.launch(info.Origin, trailConfig.Colors[1], power, not isMine)
 	end
 	PadFX.launch(info.Origin, power, isMine)
 	-- This also plays the slingshot's own release sound.
@@ -246,7 +246,7 @@ local function runFlight(info: any, stage: Folder)
 		frozen.Parent = stage
 		-- Short of where it lands, so a tiny throw never flies backwards.
 		local hang = Vector3.new(math.min(HANG.X, studs * 0.6), HANG.Y, info.Origin.Z)
-		DiceShow.play(info, frozen, reveal, { Egg = egg, From = start, Hang = hang, Side = side, Wake = wake })
+		DiceShow.play(info, frozen, reveal, { Egg = egg, From = start, Hang = hang, Side = side })
 		start = egg.Position
 		frozen:Destroy()
 		showSigns()

@@ -27,7 +27,7 @@ glowFolder.Parent = workspace
 HatchPieces.prop = prop
 
 function HatchPieces.floorAt(position: Vector3): CFrame
-	return CFrame.new(position.X, GameConfig.getGroundY(position.X) + 0.7, position.Z)
+	return CFrame.new(position.X, GameConfig.getGroundY(position.X) + 0.4, position.Z)
 end
 
 -- A dent and a ring of thrown-up earth where the egg came down.
