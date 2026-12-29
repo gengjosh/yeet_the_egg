@@ -21,7 +21,7 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 | 3 | Creature models | `tools/models/pet_<name>.py`, one owner per creature | - |
 | 5 | Surroundings | `ServerScriptService/Surroundings.luau` | `YeetMap.Surroundings` |
 | 6 | Slingshots | `ReplicatedStorage/Modules/SlingshotModels.luau`, `StarterPlayerScripts/SlingshotView.luau` | - |
-| 7 | Shop stall and launch stations | `ServerScriptService/ShopBuilder.luau`, `StationBuilder.luau` | `YeetMap.Shop`, `YeetMap.Station` |
+| 7 | Shop stall and launch stations | `ServerScriptService/ShopBuilder.luau`, `StationBuilder.luau`, `LaunchPadBuilder.luau`, `TrainingPadBuilder.luau` | `YeetMap.Shop`, `YeetMap.Station` |
 | 8 | Slingshot shop panel | `StarterPlayerScripts/UISlingshots.luau` | - |
 | 9 | Meadow | `ServerScriptService/MeadowBuilder.luau`, `StarterPlayerScripts/MeadowLife.luau` | `YeetMap.Biome1_Meadow` |
 | 10 | Forest | `ServerScriptService/ForestBuilder.luau`, `StarterPlayerScripts/ForestLife.luau` | `YeetMap.Biome2_Forest` |

@@ -18,6 +18,7 @@ local MapBuilder = require(ServerScriptService.MapBuilder)
 local MeteorService = require(ServerScriptService.MeteorService)
 local PenBuilder = require(ServerScriptService.PenBuilder)
 local StationBuilder = require(ServerScriptService.StationBuilder)
+local TrainingPadBuilder = require(ServerScriptService.TrainingPadBuilder)
 
 local Remotes = ReplicatedStorage.Remotes
 local Hub = GameConfig.Hub
@@ -430,7 +431,6 @@ local function setTraining(player: Player, session: Session, root: BasePart?)
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local pads = assets and assets:FindFirstChild("Pads")
 		local template = pads and pads:FindFirstChild("TrainingPad")
-		local light = template and template:FindFirstChild("FeatureWeightLight")
 		if template then
 			bar.Transparency = 1
 			for _, name in { "FeatureWeightLow", "FeatureWeight", "FeatureWeightLight", "FeatureBar", "FeatureGrip" } do
@@ -438,10 +438,9 @@ local function setTraining(player: Player, session: Session, root: BasePart?)
 				if item and item:IsA("BasePart") then
 					local copy = item:Clone()
 					copy.Size = item.Size * CURL_SCALE
+					-- Its ends share one tone
+					copy.Color = TrainingPadBuilder.FeatureColors[if name == "FeatureWeightLow" then "FeatureWeightLight" else name]
 					copy.Anchored, copy.CanCollide, copy.Massless = false, false, true
-					if name == "FeatureWeightLow" and light and light:IsA("BasePart") then
-						copy.Color = light.Color -- the same tone at both ends
-					end
 					local offset = DUMBBELL:ToObjectSpace(item.CFrame)
 					local weld = Instance.new("Weld")
 					weld.Part0, weld.Part1 = bar, copy

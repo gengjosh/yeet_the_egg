@@ -38,3 +38,4 @@
 - **The Lucky Meter moves after the hatch,** so it doesn't give the creature away.
 - **Cosmic's black hole behind the finish is gone,** because the Volcano starts there now. The Sky Temple has the finish.
 - **The simulator ignores rebirths.**
+- **The launch pad and the training pad are built from the Meadow's own blocks and colours** (`LaunchPadBuilder`, `TrainingPadBuilder`). Of the old sculpted pads only the chevrons, the star and the dumbbell are still used.

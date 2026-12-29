@@ -31,6 +31,7 @@ local FEATURE_Z = 17
 local FOOT = v3(0, FLOOR, FEATURE_Z) -- the dumbbell bounces from here
 
 local TrainingPadBuilder = {}
+TrainingPadBuilder.FeatureColors = FEATURE -- GameService paints the dumbbell in the hand the same
 
 -- FLOOR ----------------------------------------------------------------------------
 local function buildFloor(pad: Instance, at: Vector3, rng: Random)

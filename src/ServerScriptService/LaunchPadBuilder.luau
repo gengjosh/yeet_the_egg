@@ -317,7 +317,7 @@ local function buildColliders(pad: Instance)
 		local z = (index + 0.5) * spacing
 		collider(pad, v3(-3.5, 1.9, z), v3(3, 1.8, 5))
 		collider(pad, v3(1.5, 2.5, z), v3(7, 3, 9))
-		collider(pad, v3(0.8, 6.5, z), v3(5, 5, 4))
+		collider(pad, v3(0.8, 4.6, z), v3(5, 1.2, 4)) -- the fence
 	end
 	for _, side in { -1, 1 } do
 		collider(pad, v3(-13, 2, side * 69.1), v3(12, 2, 1.8))

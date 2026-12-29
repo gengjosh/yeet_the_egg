@@ -20,10 +20,10 @@ local Hub = GameConfig.Hub
 
 local INK, WHITE, UPRIGHT, CANDY = Kit.INK, Kit.WHITE, Kit.UPRIGHT, Kit.CANDY
 local NEON = Enum.Material.Neon
-local BALL, CYLINDER = Enum.PartType.Ball, Enum.PartType.Cylinder
+local BALL = Enum.PartType.Ball
 local rgb = Color3.fromRGB
-local part, deco, drum, orb, bar = Kit.part, Kit.deco, Kit.drum, Kit.orb, Kit.bar
-local billboard, signText, persistentModel, placeMesh, placePad = Kit.billboard, Kit.signText, Kit.persistentModel, Kit.placeMesh, Kit.placePad
+local part, deco, bar = Kit.part, Kit.deco, Kit.bar
+local billboard, signText, persistentModel, placeMesh = Kit.billboard, Kit.signText, Kit.persistentModel, Kit.placeMesh
 local PINK, CYAN = rgb(255, 0, 200), rgb(0, 255, 220)
 local PLASTIC = Enum.Material.SmoothPlastic
 
