@@ -91,6 +91,7 @@ local view, lens = CFrame.identity, 70 -- our shot, before shake
 local shake, punch = 0, 0
 local flashAt, flashSize = -10, 0
 local grey = 0 -- how much colour the slow motion takes away
+local dim, dimGoal = 0, 0 -- how much darker the picture is than the world
 
 -- Reduced-motion players get a hint of shake only.
 function HatchCamera.setShake(amount: number)
@@ -109,6 +110,10 @@ end
 function HatchCamera.setGrey(amount: number)
 	grey = amount
 end
+-- Darkens the picture softly (0 to 1), until 0 or the end of the show.
+function HatchCamera.setDim(amount: number)
+	dimGoal = amount
+end
 -- A soft full-screen flash. Runs on real time, so clicking can't turn several of
 -- them into a flicker.
 function HatchCamera.flash(strength: number)
@@ -118,7 +123,11 @@ function HatchCamera.flash(strength: number)
 	end
 	flashAt, flashSize = now, math.clamp(strength, 0, 0.6)
 end
-local function updateGrade()
+local function updateGrade(dt: number)
+	dim += (dimGoal - dim) * ease(dt, 2.6)
+	if math.abs(dimGoal - dim) < 0.004 then
+		dim = dimGoal
+	end
 	local age, level = os.clock() - flashAt, 0
 	if age < Config.Flash.Rise then
 		level = age / Config.Flash.Rise
@@ -126,7 +135,8 @@ local function updateGrade()
 		level = (1 - (age - Config.Flash.Rise) / Config.Flash.Fall) ^ 2
 	end
 	grade.Brightness, grade.Saturation = flashSize * level, -grey
-	grade.Enabled = level > 0 or grey > 0
+	grade.TintColor = Color3.new(1 - dim, 1 - dim, 1 - dim)
+	grade.Enabled = level > 0 or grey > 0 or dim > 0
 end
 
 -- SHOTS ----------------------------------------------------------------------------
@@ -152,7 +162,7 @@ function HatchCamera.shoot(goal: CFrame, fov: number, dt: number, rate: number)
 	end
 	camera.CFrame = CFrame.new(keepClear(view.Position + jitter * 0.2)) * view.Rotation * CFrame.Angles(jitter.X * 0.02, jitter.Y * 0.02, jitter.Z * 0.014)
 	camera.FieldOfView = math.clamp(lens - punch, 20, 115)
-	updateGrade()
+	updateGrade(dt)
 end
 local shoot = HatchCamera.shoot
 -- A hard cut.
@@ -170,6 +180,7 @@ end
 
 local function reset()
 	shake, punch, grey, flashAt = 0, 0, 0, -10
+	dim, dimGoal = 0, 0
 end
 -- Around our own launch, from the thread that plays it.
 function HatchCamera.take()
@@ -182,7 +193,7 @@ function HatchCamera.letGo()
 	owner = nil
 	HatchClear.restore()
 	reset()
-	grade.Brightness, grade.Saturation, grade.Enabled = 0, 0, false
+	grade.Brightness, grade.Saturation, grade.TintColor, grade.Enabled = 0, 0, Color3.new(1, 1, 1), false
 end
 
 -- How far back the camera has to be for something this big to fill `share` of
