@@ -15,6 +15,7 @@ local PenBuilder = require(script.Parent.PenBuilder)
 local ShopBuilder = require(script.Parent.ShopBuilder)
 local StationBuilder = require(script.Parent.StationBuilder)
 local Surroundings = require(script.Parent.Surroundings)
+local TrainingPadBuilder = require(script.Parent.TrainingPadBuilder)
 local Hub = GameConfig.Hub
 
 local INK, WHITE, UPRIGHT, CANDY = Kit.INK, Kit.WHITE, Kit.UPRIGHT, Kit.CANDY
@@ -55,27 +56,8 @@ local function buildHub(map: Instance)
 
 	-- Training pad
 	local pad = Hub.TrainingPad
-	local padX, padW = (pad.MinX + pad.MaxX) / 2, pad.MaxX - pad.MinX
-	billboard(hub, Vector3.new(padX, 24, 0), UDim2.fromScale(17, 3.4), "TRAINING PAD", rgb(255, 226, 60), 260)
-	if not placePad(hub, "TrainingPad", Vector3.new(padX, 1, 0)) then
-		part(hub, "TrainingRim", Vector3.new(padW + 2, 0.5, pad.HalfWidth * 2 + 2), Vector3.new(padX, 1.1, 0), rgb(255, 150, 20))
-		part(hub, "TrainingPad", Vector3.new(padW, 0.6, pad.HalfWidth * 2), Vector3.new(padX, 1.2, 0), rgb(255, 206, 40))
-		for _, z in { -pad.HalfWidth + 2, pad.HalfWidth - 2 } do
-			part(hub, "RackBar", Vector3.new(0.5, 0.5, 9), Vector3.new(padX, 5, z), rgb(215, 220, 235), Enum.Material.Metal, { CanCollide = false, Orientation = Vector3.new(0, 90, 0) })
-			for _, x in { -3.5, 3.5 } do
-				part(hub, "RackPost", Vector3.new(0.7, 4, 0.7), Vector3.new(padX + x, 3, z), rgb(90, 80, 130))
-				deco(hub, "RackPlate", Vector3.new(1, 3.6, 3.6), CFrame.new(padX + x * 1.2, 5, z), rgb(255, 70, 110), nil, CYLINDER, true)
-				deco(hub, "RackHub", Vector3.new(1.2, 1.4, 1.4), CFrame.new(padX + x * 1.2, 5, z), WHITE, nil, CYLINDER)
-			end
-		end
-		for _, x in { -1, 1 } do
-			for _, z in { -1, 1 } do
-				local corner = Vector3.new(padX + x * (padW / 2 + 0.2), 1.3, z * (pad.HalfWidth + 0.2))
-				drum(hub, "PadPost", corner, 2.4, 1.6, rgb(255, 150, 20))
-				orb(hub, "PadBulb", corner + Vector3.new(0, 3, 0), 1.8, rgb(255, 240, 150), NEON)
-			end
-		end
-	end
+	billboard(hub, Vector3.new((pad.MinX + pad.MaxX) / 2, 24, 0), UDim2.fromScale(17, 3.4), "TRAINING PAD", rgb(255, 226, 60), 260)
+	TrainingPadBuilder.build(hub)
 
 	-- Under the Meadow's bridge as seen from the pens, so the train stays in view.
 	billboard(hub, Vector3.new(-10, 38, 0), UDim2.fromScale(46, 7.4), GameConfig.Title, rgb(255, 226, 60), 700)
