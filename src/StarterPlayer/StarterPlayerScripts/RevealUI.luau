@@ -23,7 +23,7 @@ local INK, WHITE = Kit.INK, Kit.WHITE
 local make, calm, text, plain = Kit.make, Kit.calm, Kit.text, Kit.plain
 local rgb = Color3.fromRGB
 local player = Players.LocalPlayer
-local Timing, Words = HatchConfig.Timing, HatchConfig.Words
+local Timing, Words, MythicName = HatchConfig.Timing, HatchConfig.Words, HatchConfig.Mythic.Name
 
 local BAR = 0.085 -- height of a cinema bar, as a share of the screen
 local BAR_TIME = 0.3
@@ -50,13 +50,13 @@ type Job = { At: number, Time: number, Run: (s: number) -> () }
 local function easeOut(s: number): number
 	return 1 - (1 - s) * (1 - s)
 end
--- Comes in huge, hits, squashes a little and settles at 1.
-local function slam(s: number): number
+-- Comes in huge, hits, squashes a little and settles at 1. from: how much larger it starts.
+local function slam(s: number, from: number?): number
 	if calm() then
 		return 1
 	elseif s < 0.4 then
 		local left = 1 - s / 0.4
-		return 1 + 1.8 * left * left
+		return 1 + (from or 1.8) * left * left
 	end
 	local after = (s - 0.4) / 0.6
 	return 1 - 0.14 * math.sin(after * math.pi) * (1 - after)
@@ -140,6 +140,14 @@ return function(ui: any, screen: ScreenGui)
 	local name = makeWord("PetName", UDim2.new(0.5, 0, 0, 44), 1150, 0.95)
 	local rarity = makeWord("Rarity", UDim2.new(0.5, 0, 0, 104), 700, 0.56)
 	local final = makeWord("FinalOdds", UDim2.new(0.5, 0, 0, 150), 900, 0.5)
+	-- Mythical and up get a larger name, and the lines under it move down.
+	local function placeNames(large: boolean)
+		name.Base = if large then MythicName.Size else 0.95
+		name.Frame.Size = UDim2.fromOffset(if large then MythicName.Width else 1150, 100)
+		name.Frame.Position = UDim2.new(0.5, 0, 0, if large then MythicName.At else 44)
+		rarity.Frame.Position = UDim2.new(0.5, 0, 0, if large then MythicName.RarityAt else 104)
+		final.Frame.Position = UDim2.new(0.5, 0, 0, if large then MythicName.OddsAt else 150)
+	end
 	-- The two questions about the creature on top, the answers above the odds.
 	local question = makeWord("Question", UDim2.new(0.5, 0, 0, 62), 1000, 0.8)
 	local answer = makeWord("Answer", UDim2.new(0.5, 0, 1, -196), 800, 0.9)
@@ -218,12 +226,12 @@ return function(ui: any, screen: ScreenGui)
 		end
 	end
 	-- Shows a word with a slam; onHit runs as it lands.
-	local function slamWord(word: Word, at: number, seconds: number, onHit: (() -> ())?)
+	local function slamWord(word: Word, at: number, seconds: number, onHit: (() -> ())?, from: number?)
 		play(at, 0, function()
 			word.Frame.Visible = true
 		end)
 		play(at, seconds, function(s)
-			setScale(word, slam(s))
+			setScale(word, slam(s, from))
 		end)
 		if onHit then
 			play(at + (if calm() then 0 else seconds * 0.4), 0, onHit)
@@ -595,6 +603,12 @@ return function(ui: any, screen: ScreenGui)
 		end
 	end
 
+	-- Nothing but the creature, while the camera goes around a Mythical.
+	function reveal.hideWords()
+		settle()
+		question.Frame.Visible, answer.Frame.Visible, odds.Frame.Visible = false, false, false
+	end
+
 	-- The end: its full name, rarity, final odds and what it earns.
 	function reveal.showCreature()
 		if not info then
@@ -620,7 +634,13 @@ return function(ui: any, screen: ScreenGui)
 		end
 		write(name, full)
 		paint(name, if rank >= 5 then tone else WHITE)
-		slamWord(name, T * Words.Name, math.max(slamFor, 0.3))
+		local large = rank >= GameConfig.Tiers.Mythic.Rank
+		placeNames(large)
+		if large then
+			slamWord(name, T * Words.Name, MythicName.Slam, nil, MythicName.From)
+		else
+			slamWord(name, T * Words.Name, math.max(slamFor, 0.3))
+		end
 		write(rarity, pet.Tier)
 		paint(rarity, tone)
 		slamWord(rarity, T * Words.Rarity, slamFor)

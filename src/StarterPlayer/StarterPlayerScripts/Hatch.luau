@@ -4,8 +4,9 @@
 -- Flight plays the launch before it. The clock and camera are in HatchCamera, the
 -- sky and the light rays behind it in HatchSky, the clear view of giants in HatchClear,
 -- what the egg wears in HatchLook, its cracks and broken shell in HatchCracks, other
--- pieces in HatchPieces, the words in RevealUI and all amounts in HatchConfig. The
--- server has already decided it all; this only plays it.
+-- pieces in HatchPieces, what a Mythical arrives with in MythicEntrance, the words in
+-- RevealUI and all amounts in HatchConfig. The server has already decided it all; this
+-- only plays it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -24,10 +25,12 @@ local HatchLook = require(script.Parent:WaitForChild("HatchLook"))
 local HatchCracks = require(script.Parent:WaitForChild("HatchCracks"))
 local HatchClear = require(script.Parent:WaitForChild("HatchClear"))
 local HatchSky = require(script.Parent:WaitForChild("HatchSky"))
+local MythicEntrance = require(script.Parent:WaitForChild("MythicEntrance"))
 
 local Hatch = {}
 
 local Timing, Shake, EggMoves, Lens, Amounts, Lightning = Config.Timing, Config.Shake, Config.Egg, Config.Camera, Config.Amounts, Config.Lightning
+local Mythic = Config.Mythic
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local CASH, GOLD = Color3.fromRGB(96, 220, 90), Color3.fromRGB(255, 214, 70)
 local UP = Vector3.yAxis
@@ -53,6 +56,14 @@ local function setSky(key: Instance, name: string, share: number)
 	end
 end
 
+-- The dark sky of a Mythical's egg, whatever rarity it shows by now.
+local function setDarkSky(key: Instance, name: string?, own: Color3)
+	local Sky = Mythic.Sky
+	local sky = name and Config.Eggs[name] and Config.Eggs[name].Sky
+	local color = if sky then sky.Color:Lerp(own, Sky.Own) else own
+	BiomeView.setMood(key, { Color = color, Tint = Sky.Tint, Dark = Sky.Dark, Dome = Sky.Tint, Seconds = 60 })
+end
+
 -- Animator owns every creature's joints; an older one may not know poses yet.
 local function pose(model: Model, kind: string, seconds: number)
 	local play = (Animator :: any).pose
@@ -62,6 +73,11 @@ local function pose(model: Model, kind: string, seconds: number)
 			warn("[Hatch] " .. tostring(problem))
 		end
 	end
+end
+
+-- The camera's circle starts on the other side of the lane from where it ends.
+local function startSide(finish: number): number
+	return if finish >= 0 then -1 else 1
 end
 
 -- THE SHOW -----------------------------------------------------------------------
@@ -89,6 +105,8 @@ local function prepare(given: any): any
 	end
 	show.Nest = show.clearSpot(size.X / 2, size.Z / 2) -- where the egg stands
 	show.Home = show.clearSpot(math.max(front, depth - front), width / 2)
+	-- Mythical and up: how it arrives. nil for everything below.
+	show.Theme = if tier.Rank >= GameConfig.Tiers.Mythic.Rank then MythicEntrance.themeOf(pet.Name, pet.Tier) else nil
 
 	-- Close to the hub there is no room behind the egg, and the slingshots would
 	-- block the view. Then the camera cuts to the other side and looks back.
@@ -111,6 +129,7 @@ end
 -- at wake(), when it has its full size, so it never learns a half-grown pose.
 --   creature.Size   how big it is now     .Lift   how high above the ground
 --   creature.Landed                       .step(dt)   every frame
+--   creature.Turn   how far it is turned away from the camera, in radians
 local function hatchCreature(show: any, spot: Vector3, first: number, tall: number, leap: number): any
 	local pet, height, home = show.Pet, show.Height, show.Home
 	local model: Model = show.Model or PetFactory.createPet(pet)
@@ -125,7 +144,7 @@ local function hatchCreature(show: any, spot: Vector3, first: number, tall: numb
 	model:PivotTo(CFrame.new(spot + UP * rise * small) * CFrame.Angles(0, facing, 0))
 	model.Parent = show.Stage
 
-	local creature: any = { Model = model, SetSkin = setSkin, Size = small, Lift = 0, Landed = false }
+	local creature: any = { Model = model, SetSkin = setSkin, Size = small, Lift = 0, Landed = false, Turn = 0 }
 	local from, to, growFor, grown = first, first, 1, 1
 	local shown, set, scaledAt = 0, small, 0
 	local arc = if GameConfig.isGiant(pet) then math.min(height * first * 0.3, 18) else height * first * 0.9
@@ -158,7 +177,7 @@ local function hatchCreature(show: any, spot: Vector3, first: number, tall: numb
 			scaledAt, set = now, creature.Size -- rescaling a whole model is too costly for every frame
 			model:ScaleTo(fullScale * set)
 		end
-		local turn = CFrame.Angles(0, facing + math.sin(shown * 0.8) * 0.22 * s, 0)
+		local turn = CFrame.Angles(0, facing + creature.Turn + math.sin(shown * 0.8) * 0.22 * s, 0)
 		model:PivotTo(CFrame.new(spot:Lerp(home, s) + UP * (rise * set + creature.Lift)) * turn)
 		creature.Landed = s >= 1
 	end
@@ -294,6 +313,38 @@ local function playMine(show: any)
 	body.Ground = show.Nest
 	local dress = HatchLook.new(egg, stage, amount)
 	local cracks: any = nil
+
+	-- A MYTHICAL'S EGG is dark from the start, and its veins glow with its heartbeat.
+	local theme = show.Theme
+	local stepHeart: ((number) -> ())? = nil
+	if theme then
+		dress.omen(theme.Glow)
+		setDarkSky(stage, nil, theme.Glow)
+		local Heart = Mythic.Heart
+		-- The heart speeds up on the way to the burst, which is this far away.
+		local untilBurst = Timing.Settle + Timing.ClimbEnd + look.Omen + look.Final + Mythic.Split.Time
+		for index = 1, #tiers do
+			untilBurst += Timing.Climb + Timing.ClimbGrow * (index - 1)
+		end
+		for index = 1, look.Cracks do
+			untilBurst += Timing.CrackGaps[index] or 0.6
+		end
+		local time, phase, beatAt = 0, 0.6, -10
+		stepHeart = function(dt: number)
+			time += dt
+			local s = math.min(time / untilBurst, 1)
+			phase += dt * (Heart.Slow + (Heart.Fast - Heart.Slow) * s * s) / 60
+			local now = os.clock()
+			if phase >= 1 and now - beatAt >= Heart.Gap then
+				phase, beatAt = 0, now
+				body.hit(-Mythic.Egg.Throb)
+				Audio.cue("Heartbeat", 1 + math.floor(s * 4))
+			end
+			-- The veins swell up and die away softly: a beat is never a flash.
+			local since = now - beatAt
+			dress.pulse((if since < 0.14 then since / 0.14 else math.exp((0.14 - since) * 4)) * (if isCalm() then 0.45 else 1))
+		end
+	end
 	-- Goals the egg eases toward: how wild it is, and how far the camera is in.
 	local wild, tension, tensionNow = 0, 0, 0
 
@@ -305,20 +356,25 @@ local function playMine(show: any)
 		shoot(frame(feet, tall, size.X, back, angle, share, 0.02, Lens.Fov), Lens.Fov, dt, rate)
 	end
 	local stepClear: (() -> ())? = nil
-	-- One frame of the egg being alive.
-	local function live(dt: number)
+	-- One frame of the egg being alive. slow: how fast time goes for the egg, not for
+	-- the camera.
+	local function live(dt: number, slow: number?)
 		stepLater(dt)
 		if stepClear then
 			stepClear()
 		end
 		tensionNow += (tension - tensionNow) * ease(dt, 3)
+		if stepHeart then
+			stepHeart(dt)
+		end
+		local own = dt * (slow or 1)
 		local k = ease(dt, 10)
 		body.Rock += (EggMoves.RockMin + (EggMoves.RockMax - EggMoves.RockMin) * wild - body.Rock) * k
 		body.Speed += (EggMoves.SpeedMin + (EggMoves.SpeedMax - EggMoves.SpeedMin) * wild - body.Speed) * k
-		body.step(dt)
-		dress.step(dt)
+		body.step(own)
+		dress.step(own)
 		if cracks then
-			cracks.step(dt)
+			cracks.step(own)
 		end
 		frameEgg(dt, 9)
 		sky.step(dt)
@@ -363,7 +419,9 @@ local function playMine(show: any)
 	during(Timing.LandHold, hold)
 	body.Rock = 0.24
 	body.Speed = 26
-	during(Timing.Settle, live)
+	during(Timing.Settle, function(dt)
+		live(dt)
+	end)
 	ui.callout("", WHITE, 0) -- in fast mode one may still be up
 	ui.lowerCallouts(false)
 
@@ -386,7 +444,11 @@ local function playMine(show: any)
 				changed = true
 				tone = GameConfig.Tiers[step.Name].Color
 				dress.set(step.Name)
-				setSky(stage, step.Name, 1)
+				if theme then
+					setDarkSky(stage, step.Name, theme.Glow)
+				else
+					setSky(stage, step.Name, 1)
+				end
 				sky.setSky(step.Name)
 				sky.setColor(tone)
 				light.Color, light.Brightness, light.Range = tone, 0.6 + index * 0.12, math.min(24 + index * 4, 56)
@@ -409,7 +471,9 @@ local function playMine(show: any)
 		end)
 		body.Lift, body.Turn = 0, 0
 	end
-	during(Timing.ClimbEnd, live)
+	during(Timing.ClimbEnd, function(dt)
+		live(dt)
+	end)
 
 	-- LIGHTNING. A strike is a flash, big or small, so they all share one clock, and
 	-- it runs on real time: clicking can't make them come faster. They are silent: the
@@ -458,7 +522,9 @@ local function playMine(show: any)
 	local share, fov = HatchCamera.creatureShare(show.Height), HatchCamera.creatureFov(show.Height)
 	local widest = HatchCamera.widestAngle(HatchCamera.standOff(show.Height, show.Width, share, fov))
 	local settled: number? = nil -- the angle it will be seen from
-	if show.Width / 2 > HatchCamera.SAFE_Z - 5 then
+	-- A Mythical is also seen from the side and from behind, so its length counts too.
+	local long = if theme then math.max(show.Front, show.Depth - show.Front) else 0
+	if math.max(show.Width / 2, long) > HatchCamera.SAFE_Z - 5 then
 		settled = -show.Side * math.min(widest * 0.6, 0.2) -- the way the camera is drifting
 		local model = PetFactory.createPet(show.Pet)
 		show.Model, show.SetSkin, show.Angle = model, PetFactory.getPainter(), settled
@@ -467,7 +533,29 @@ local function playMine(show: any)
 		for index = -1, 1 do -- it sways this far to both sides
 			eyes[index + 2] = frame(show.Home, show.Height, show.Width, back, (settled :: number) + index * 0.1, share, 0.03, fov).Position
 		end
-		stepClear, finishClear = HatchClear.new(model, eyes)
+		local nextClear = 1
+		local steps, finishes = {}, {}
+		steps[1], finishes[1] = HatchClear.new(model, eyes)
+		if theme then
+			-- And what stands in front of it on the way around: at the start, and side on.
+			for _, s in { 0, 0.5 } do
+				local shot, turn = HatchCamera.circle(show.Home, show.Height, show.Width, back, settled :: number, startSide(settled :: number), s, 0, fov)
+				model:PivotTo(CFrame.new(show.Home + UP * PetFactory.getHeight(show.Pet)) * CFrame.Angles(0, facingOf(show) + turn, 0))
+				local step, finish = HatchClear.new(model, { shot.Position })
+				table.insert(steps, step)
+				table.insert(finishes, finish)
+			end
+		end
+		stepClear = function()
+			if steps[nextClear] and not steps[nextClear]() then
+				nextClear += 1
+			end
+		end
+		finishClear = function()
+			for _, finish in finishes do
+				finish()
+			end
+		end
 	end
 
 	-- 3. IT CRACKS, in the colour of its rarity: first two small ones, then all around
@@ -508,9 +596,13 @@ local function playMine(show: any)
 		body.Shift = Vector3.zero
 	end
 
-	-- 4. MYTHIC AND UP: the ground splits, stones float, the egg rises.
+	-- 4. MYTHIC AND UP: the ground starts to split, stones float, the egg rises.
+	local Split = Mythic.Split
+	local setGround: any = nil
+	if theme then
+		setGround = HatchPieces.groundCracks(body.Ground, tall * 0.35, tall * 0.35 + Split.Reach, math.max(some(look.GroundCracks + Split.Arms), 5), tone, show.Earth, show.WallX + 8, stage, tall * 0.4, Split.Sections)
+	end
 	if look.Omen > 0 then
-		local setGround = HatchPieces.groundCracks(body.Ground, tall * 0.35, tall * 0.35 + 18, look.GroundCracks, tone, show.Earth, show.WallX + 8, stage, tall * 0.4)
 		local stones = Instance.new("Folder")
 		stones.Name = "Stones"
 		stones.Parent = stage
@@ -521,7 +613,9 @@ local function playMine(show: any)
 		wander = 0.16
 		local dropped, kicked = false, 0
 		during(look.Omen, function(dt, s, time)
-			setGround(s * 1.35)
+			if setGround then
+				setGround(s * Split.Before, 0.25 * s)
+			end
 			if s < 0.84 then
 				local up = math.min(s / 0.6, 1)
 				body.Lift = tall * 0.42 * up * up * (3 - 2 * up)
@@ -570,6 +664,10 @@ local function playMine(show: any)
 	after(final * 0.35, shed)
 	after(final * 0.65, shed)
 	Audio.cue("Riser", real(final))
+	local function whiten(left: number) -- seconds until the silent beat, below 0
+		local last = math.clamp((left + Timing.WhiteOut) / Timing.WhiteOut, 0, 1)
+		cover.FillTransparency = 1 - last * last * (if isCalm() then 0.3 else 0.75)
+	end
 	during(final, function(dt, s, time)
 		cracks.Light = 0.3 + s * 0.6
 		light.Brightness = 0.8 + s * 0.8
@@ -579,8 +677,9 @@ local function playMine(show: any)
 			jolt(Shake.Final * (0.4 + 0.6 * s))
 			body.hit(-0.06)
 		end
-		local last = math.clamp((time - final + Timing.WhiteOut) / Timing.WhiteOut, 0, 1)
-		cover.FillTransparency = 1 - last * last * (if isCalm() then 0.3 else 0.75)
+		if not theme then
+			whiten(time - final)
+		end
 		live(dt)
 		-- Not right before the burst, which is a flash itself.
 		if final - time > Config.Flash.StrikeGap then
@@ -592,11 +691,43 @@ local function playMine(show: any)
 		end
 	end)
 
+	-- Mythic and up: TIME SLOWS and the ground splits wide open, with light in it.
+	local entrance: any = nil
+	local stepCrust: ((number) -> ())? = nil
+	if theme and setGround then
+		local ground = body.Ground
+		Audio.cue("GroundSplit")
+		Audio.cue("Riser", real(Split.Time))
+		jolt(Shake.Land)
+		VFX.shock(floorAt(ground), tone, 40, 0.8, 1)
+		stepCrust = HatchPieces.shellChunks(ground + UP * 0.6, Vector3.new(tall * 2, 0.6, tall * 2), { show.Earth, show.Earth:Lerp(BLACK, 0.35) }, some(Split.Rocks), tall * 0.17, 30, stage)
+		wild, tension = 0.5, Split.Push
+		during(Split.Time, function(dt, s, time)
+			local slow = 1 + (Split.Slow - 1) * math.min(s * 6, 1)
+			setGround(Split.Before + (1.05 - Split.Before) * math.min(s * 1.25, 1), 0.25 + 0.75 * s)
+			if stepCrust then
+				stepCrust(dt * slow)
+			end
+			if not isCalm() then
+				HatchCamera.setGrey(Split.Grey * math.min(s * 5, 1))
+			end
+			whiten(time - Split.Time)
+			live(dt, slow)
+		end)
+	end
+
 	-- 6. THE SILENT BEAT: no sound, no movement at all.
 	HatchCamera.setShake(0)
 	dress.still()
-	Audio.hush(real(Timing.Hush))
-	during(Timing.Hush, hold)
+	local hush = if theme then Mythic.Hush else Timing.Hush
+	Audio.hush(real(hush))
+	if theme then
+		entrance = MythicEntrance.new(show, theme, stage, toCamera(), amount) -- while nothing moves, nobody sees the work
+	end
+	during(hush, hold)
+	if theme then
+		HatchCamera.setGrey(0)
+	end
 
 	-- 7. IT BURSTS: a flash, a ring, bolts all around, and one frozen blink in which the
 	-- shell only just comes apart.
@@ -657,15 +788,23 @@ local function playMine(show: any)
 
 	local raise = 0.08 -- the creature stands above the words at the bottom
 	local raiseNow = raise
+	local circle: any = nil -- the camera's way around a Mythical: { Time, Shot, Cut }
 	local function frameCreature(dt: number, along: number, orbit: number, rate: number)
 		local tallNow, wideNow = height * creature.Size, show.Width * creature.Size
 		local fov = HatchCamera.creatureFov(tallNow)
 		raiseNow += (raise - raiseNow) * ease(dt, 4)
 		-- The jump is part of the picture, so its head never leaves the screen.
-		shoot(frame(spot:Lerp(show.Home, along), tallNow + creature.Lift, wideNow, back, orbit, HatchCamera.creatureShare(tallNow), raiseNow, fov), fov, dt, rate)
+		if circle and circle.Cut then
+			circle.Cut = false
+			HatchCamera.cutTo(circle.Shot, fov, dt)
+		elseif circle then
+			shoot(circle.Shot, fov, dt, rate)
+		else
+			shoot(frame(spot:Lerp(show.Home, along), tallNow + creature.Lift, wideNow, back, orbit, HatchCamera.creatureShare(tallNow), raiseNow, fov), fov, dt, rate)
+		end
 		-- The planets stay behind it, and so do the rays.
 		sky.Far = math.clamp(HatchCamera.standOff(tallNow, wideNow, HatchCamera.creatureShare(tallNow), fov) + show.Depth * creature.Size + 60, 130, 420)
-		sky.RayCenter = spot:Lerp(show.Home, along) + UP * (tallNow * 0.5 + creature.Lift) - toCamera() * (math.max(show.Depth, show.Width) * creature.Size * 0.6 + 1)
+		sky.RayCenter = spot:Lerp(show.Home, along) + UP * (tallNow * 0.5 + creature.Lift) - (if circle then circle.Way else toCamera()) * (math.max(show.Depth, show.Width) * creature.Size * 0.6 + 1)
 		sky.RayReach = math.max(tallNow, 6) * Config.RayLength
 		sky.step(dt)
 	end
@@ -679,6 +818,9 @@ local function playMine(show: any)
 			local slow = 0.1 + 0.12 * s * s
 			stepShell(dt * slow)
 			stepCrumbs(dt * slow)
+			if stepCrust then
+				stepCrust(dt * slow)
+			end
 			dress.step(dt * slow)
 			creature.step(dt * slow)
 			if isCalm() then
@@ -720,6 +862,7 @@ local function playMine(show: any)
 
 	-- 8. THE CREATURE rises as a bright shape, lands hard, and its colours flood in.
 	local shown, landedAt, storms, nextStorm = 0, -1, 0, 0.5
+	local mostStorms = look.Storm
 	sky.Rays = look.Rays * (if isCalm() then 0.6 else 1)
 	-- Bolts keep their distance from it as it grows.
 	local function widen(share: number)
@@ -731,10 +874,39 @@ local function playMine(show: any)
 		VFX.burst(show.Home + UP * 0.6, show.Earth:Lerp(WHITE, 0.6), some(Amounts.CreatureDust), 16 + high * 0.8, 1.6 + math.min(high * 0.08, 5), "Smoke")
 		jolt(strength * math.clamp(high / 30, 0.4, 2))
 	end
+	-- The earthquake some of them bring: a few soft jolts that die away.
+	local function rumble()
+		for index = 1, if entrance.Quake > 0 then 5 else 0 do
+			after(index * 0.38, function()
+				jolt(entrance.Quake * (1.1 - index * 0.18))
+			end)
+		end
+	end
+	-- One frame of the circle. The last one is exactly the usual shot, so it hands over
+	-- without a jump, however fast the player hurries through it.
+	local function goAround(dt: number)
+		circle.Time += dt
+		local s = math.min(circle.Time / Mythic.Circle.Time, 1)
+		local fov = HatchCamera.creatureFov(height)
+		circle.Shot, creature.Turn = HatchCamera.circle(show.Home, height, show.Width, back, angle + math.sin(shown * 0.4) * 0.1, circle.Side, s, raiseNow, fov)
+		circle.Way = ((circle.Shot.Position - show.Home) * Vector3.new(1, 0, 1)).Unit
+		if s >= 1 then
+			circle, creature.Turn = nil, 0
+		end
+	end
 	local function perform(dt: number)
 		stepLater(dt)
 		stepShell(dt)
 		stepCrumbs(dt)
+		if stepCrust then
+			stepCrust(dt)
+		end
+		if circle then
+			goAround(dt)
+		end
+		if entrance then
+			entrance.step(dt, creature.Turn)
+		end
 		dress.step(dt)
 		shown += dt
 		creature.step(dt)
@@ -745,6 +917,10 @@ local function playMine(show: any)
 			kick(-2)
 			Audio.cue("CreatureLand", rank)
 			Audio.cue("Thunder", rank)
+			if entrance then
+				entrance.land()
+				rumble()
+			end
 		end
 		if landedAt >= 0 and shape.Parent then
 			local s = (shown - landedAt) / Timing.Flood
@@ -754,7 +930,7 @@ local function playMine(show: any)
 			end
 		end
 		frameCreature(dt, math.min(shown / look.Leap, 1), angle + math.sin(shown * 0.4) * 0.1, 7)
-		if storms < look.Storm and shown > nextStorm and strike(height * creature.Size * 0.6) then
+		if storms < mostStorms and shown > nextStorm and strike(height * creature.Size * 0.6) then
 			storms += 1
 			nextStorm = shown + 0.45 + math.random() * 0.6
 		end
@@ -832,11 +1008,38 @@ local function playMine(show: any)
 	jolt(0.4 + place * 0.3)
 	during(Timing.SkinLock * pace, perform)
 
+	-- MYTHIC AND UP: the camera goes all the way around it, and the rest of what it
+	-- brings breaks loose. The name comes before the circle is closed.
+	if theme then
+		reveal.hideWords()
+		raise = 0
+		circle = { Time = 0, Cut = true, Shot = CFrame.identity, Way = toCamera(), Side = startSide(angle) }
+		entrance.rise()
+		rumble()
+		mostStorms, nextStorm = storms + entrance.Bolts, shown + 0.8
+		Audio.cue("MythicCircle")
+		VFX.shock(floorAt(show.Home), theme.Glow, math.clamp(height * 1.3, 8, 90), 0.9, math.clamp(height * 0.05, 0.8, 4))
+		during(Mythic.Circle.Time * Mythic.Circle.NameAt, perform)
+	end
+
 	-- 9. THE PAYOFF: RevealUI slams the name in and counts the money up.
-	raise = 0.03 -- the name needs the top of the screen
+	raise = if theme then 0 else 0.03 -- the name needs the top of the screen
 	reveal.showCreature()
 	pose(creature.Model, "Signature", Timing.Signature / math.max(reveal.speed(), 1))
-	Audio.cue("Melody", rank)
+	if theme and theme.Tune then
+		Audio.cue("MythicName", theme.Tune) -- its own tune, instead of the usual one
+	else
+		Audio.cue("Melody", rank)
+	end
+	if theme then
+		after(Mythic.Name.Slam * 0.4, function() -- as the name hits
+			jolt(Mythic.Name.Shake)
+			kick(-3)
+			if mayStrike() then
+				flash(Mythic.Name.Flash) -- on the lightning's clock, so the two never add up
+			end
+		end)
+	end
 	local crown = show.Home + UP * (height * 0.75)
 	local reach = math.max(height, 6)
 	local function party(colors: { Color3 }, count: number, piece: number)

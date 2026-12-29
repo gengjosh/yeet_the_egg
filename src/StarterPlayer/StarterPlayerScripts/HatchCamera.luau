@@ -196,10 +196,11 @@ end
 
 -- A shot of something standing at `feet`. back = 1 looks down the lane, -1
 -- looks back at the hub; angle turns the camera around the subject. `raise`
--- lifts the subject above the middle, as a share of the screen's height.
-function HatchCamera.frame(feet: Vector3, height: number, width: number, back: number, angle: number, share: number, raise: number, fov: number): CFrame
+-- lifts the subject above the middle, as a share of the screen's height. `high`: how
+-- far the camera is above the feet, if not as usual.
+function HatchCamera.frame(feet: Vector3, height: number, width: number, back: number, angle: number, share: number, raise: number, fov: number, high: number?): CFrame
 	local away = HatchCamera.standOff(height, width, share, fov)
-	local eye = feet + Vector3.new(-back * math.cos(angle) * away, math.max(4, height * 0.35), math.sin(angle) * away)
+	local eye = feet + Vector3.new(-back * math.cos(angle) * away, high or math.max(4, height * 0.35), math.sin(angle) * away)
 	local drop = raise * away * 2 * math.tan(math.rad(fov / 2))
 	return CFrame.lookAt(keepClear(eye), feet + UP * (height / 2 - drop))
 end
@@ -217,6 +218,26 @@ function HatchCamera.creatureShare(height: number): number
 end
 function HatchCamera.creatureFov(height: number): number
 	return Lens.Fov + math.min(height / 100, 1) * (Lens.GiantFov - Lens.Fov)
+end
+
+-- THE CIRCLE around a Mythical, s from 0 to 1. It starts low and close behind it, rises
+-- until all of it is in the picture, and ends in the usual shot at `finish` (an angle).
+-- The lane is too narrow to go around something this big, so the camera goes as far as
+-- the walls allow and the creature turns the rest of the way. Returns the shot and how
+-- far the creature is turned away from it. side: 1 or -1, where the camera starts.
+function HatchCamera.circle(feet: Vector3, height: number, width: number, back: number, finish: number, side: number, s: number, raise: number, fov: number): (CFrame, number)
+	local Circle = Config.Mythic.Circle
+	local e = s * s * (3 - 2 * s)
+	local share = HatchCamera.creatureShare(height) / (Circle.Close + (1 - Circle.Close) * e)
+	local away = HatchCamera.standOff(height, width, share, fov)
+	local wide = math.min(math.asin(math.min((SAFE_Z - 4) / away, 1)), math.rad(Circle.Widest))
+	local from = side * wide
+	local usual = math.max(4, height * 0.35)
+	local top = math.max(math.min(height * Circle.Top, SAFE_Y - feet.Y), usual)
+	local high = Circle.Low + (usual - Circle.Low) * e + (top - usual) * math.sin(math.pi * s) ^ 2
+	-- Both turn the same way around, so together they make one long circle.
+	local turn = -side * back * math.rad(if isCalm() then Circle.CalmTurn else Circle.Turn) * (1 - e)
+	return HatchCamera.frame(feet, height, width, back, from + (finish - from) * e, share, raise, fov, high), turn
 end
 
 function HatchCamera.start(givenReveal: any)

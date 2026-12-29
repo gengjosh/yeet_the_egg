@@ -59,8 +59,9 @@ end
 
 -- Looks for scenery in the way of `model`, which stands as it will in the end, seen
 -- from each of `eyes`. Call the function this returns every frame; it does a little each time.
+-- It returns false once there is nothing left to do.
 -- finish() does the rest at once and hides what it found.
-function HatchClear.new(model: Model, eyes: { Vector3 }): (() -> (), () -> ())
+function HatchClear.new(model: Model, eyes: { Vector3 }): (() -> boolean, () -> ())
 	local points: { Vector3 } = {}
 	local small, large = Vector3.one * math.huge, Vector3.one * -math.huge -- the corners of the creature
 	for _, part in model:GetDescendants() do
@@ -143,13 +144,14 @@ function HatchClear.new(model: Model, eyes: { Vector3 }): (() -> (), () -> ())
 			end
 		end
 	end)
-	local function step()
+	local function step(): boolean
 		if coroutine.status(work) == "suspended" then
 			local ok, problem = coroutine.resume(work)
 			if not ok then
 				warn("[HatchClear] " .. tostring(problem))
 			end
 		end
+		return coroutine.status(work) == "suspended"
 	end
 	return step, function()
 		while coroutine.status(work) == "suspended" do

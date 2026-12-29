@@ -127,23 +127,33 @@ end
 -- Dark jagged cracks in the ground with light in them, and slabs of earth pushed
 -- up beside them. bulk: how wide they are, if not by `inner`. Returns
 -- set(progress 0..1), which spreads them outward.
-function HatchPieces.groundCracks(center: Vector3, inner: number, reach: number, arms: number, color: Color3, earth: Color3, wallX: number, stage: Instance, bulk: number?): (number) -> ()
-	local thick = bulk or inner
+-- sections: how many bends an arm has. Given one, the cracks also thin out to a point,
+-- and light rises from them; set's second argument (0..1) is how much.
+function HatchPieces.groundCracks(center: Vector3, inner: number, reach: number, arms: number, color: Color3, earth: Color3, wallX: number, stage: Instance, bulk: number?, sections: number?): (number, number?) -> ()
+	local thick, count = bulk or inner, sections or 3
 	local floor = GameConfig.getGroundY(center.X)
 	local middle = Vector3.new(center.X, floor, center.Z)
 	local pieces: { any } = {}
+	local hub: BasePart? = nil
+	local shafts: { Beam } = {}
+	if sections then
+		local base = prop(Vector3.one, color, Enum.Material.SmoothPlastic)
+		base.Transparency, base.CFrame = 1, CFrame.new(middle)
+		base.Parent = stage
+		hub = base
+	end
 	for arm = 1, arms do
 		local angle = arm / arms * math.pi * 2 + math.random() * 0.5
 		local from = middle + Vector3.new(math.cos(angle), 0, math.sin(angle)) * inner
-		for part = 1, 3 do
+		for part = 1, count do
 			angle += (if (arm + part) % 2 == 0 then 1 else -1) * (0.25 + math.random() * 0.35)
-			local long = (reach - inner) / 3 * (0.8 + math.random() * 0.4)
+			local long = (reach - inner) / count * (0.8 + math.random() * 0.4)
 			local to = from + Vector3.new(math.cos(angle), 0, math.sin(angle)) * long
 			-- Not under the platform, into the end wall or up the canyon.
 			if to.X < GameConfig.PlatformEdge + 2 or to.X > wallX or math.abs(to.Z) > GameConfig.RunwayHalfWidth - 4 then
 				break
 			end
-			local wide = math.max(thick * (0.55 - 0.12 * part), 0.3)
+			local wide = if sections then math.max(thick * 0.45 * (1 - (part - 0.5) / count), 0.22) else math.max(thick * (0.55 - 0.12 * part), 0.3)
 			local base = CFrame.lookAt(from, to)
 			local lift = arm * 0.006 -- so crossing arms never flicker
 			for layer = 1, 2 do
@@ -151,7 +161,19 @@ function HatchPieces.groundCracks(center: Vector3, inner: number, reach: number,
 				local piece = prop(Vector3.new(0.05, 0.3, 0.05), if lit then color else color:Lerp(BLACK, 0.88), if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic)
 				piece.Transparency = 1
 				piece.Parent = stage
-				table.insert(pieces, { Part = piece, Base = base * CFrame.new(0, (if lit then 0.12 else 0.04) + lift, 0), Wide = if lit then wide * 0.45 else wide, Long = long + wide * 0.4, At = (part - 1) / 3 })
+				table.insert(pieces, { Part = piece, Base = base * CFrame.new(0, (if lit then 0.12 else 0.04) + lift, 0), Wide = if lit then wide * 0.45 else wide, Long = long + wide * 0.4, At = (part - 1) / count })
+			end
+			if hub and part == 2 then
+				local root, tip = Instance.new("Attachment"), Instance.new("Attachment")
+				root.Position = from:Lerp(to, 0.5) - middle
+				tip.Position = root.Position + UP * thick * 5
+				root.Parent, tip.Parent = hub, hub
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = root, tip
+				beam.Color, beam.Transparency = ColorSequence.new(color), NumberSequence.new(0.5, 1)
+				beam.LightEmission, beam.LightInfluence, beam.FaceCamera, beam.Enabled = 0.6, 0, true, false
+				beam.Parent = hub
+				table.insert(shafts, beam)
 			end
 			if part == 1 then
 				local slab = prop(Vector3.new(0.05, 0.05, 0.05), earth:Lerp(BLACK, 0.2), Enum.Material.SmoothPlastic, true)
@@ -162,9 +184,14 @@ function HatchPieces.groundCracks(center: Vector3, inner: number, reach: number,
 			from = to
 		end
 	end
-	return function(progress: number)
+	return function(progress: number, shine: number?)
+		for _, beam in shafts do
+			local strength = shine or 0
+			beam.Enabled = strength > 0.02
+			beam.Width0, beam.Width1 = thick * 0.35 * strength, thick * 1.8 * strength
+		end
 		for _, piece in pieces do
-			local s = math.clamp((progress - piece.At) * 3, 0, 1)
+			local s = math.clamp((progress - piece.At) * count, 0, 1)
 			if s > 0 and piece.Done ~= s then
 				piece.Done = s
 				piece.Part.Transparency = 0
