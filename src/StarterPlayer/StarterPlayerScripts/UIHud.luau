@@ -246,12 +246,12 @@ return function(ui: any, screen: ScreenGui)
 		end
 		lastStrength = data.Strength
 		ui.Strength.Text = GameConfig.format(data.Strength)
-		local luck = GameConfig.getRebirthLuck(data.Rebirths)
+		local luck = GameConfig.getRebirthLuck(data.Rebirths) * GameConfig.getSlingshot(data.Slingshot).Luck
 		if lastLuck and luck > lastLuck then
 			punch(luckSpring, 0.35)
 		end
 		lastLuck = luck
-		ui.Luck.Text = `x{luck}`
+		ui.Luck.Text = `x{math.round(luck * 100) / 100}`
 		ui.setXP(data.Level, data.XP, GameConfig.getXPNeeded(data.Level))
 
 		local canShop, canRebirth = ui.refreshPanels(data)
