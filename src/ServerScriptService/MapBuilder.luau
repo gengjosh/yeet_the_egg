@@ -73,7 +73,8 @@ local function buildHub(map: Instance)
 		end
 	end
 
-	billboard(hub, Vector3.new(-10, 50, 0), UDim2.fromScale(76, 12), GameConfig.Title, rgb(255, 226, 60), 700)
+	-- Under the Meadow's bridge as seen from the pens, so the train stays in view.
+	billboard(hub, Vector3.new(-10, 38, 0), UDim2.fromScale(46, 7.4), GameConfig.Title, rgb(255, 226, 60), 700)
 	hub.Parent = map
 end
 
