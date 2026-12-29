@@ -256,6 +256,6 @@ return function(ui: any, screen: ScreenGui)
 		local canShop, canRebirth = ui.refreshPanels(data)
 		setShopBadge(canShop)
 		setRebirthBadge(canRebirth)
-		setOffer(ui.nextOffer(data), cash)
+		setOffer(ui.nextOffer(data), if data.Infinite then math.huge else cash)
 	end
 end

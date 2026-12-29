@@ -93,6 +93,12 @@ with `tools/extract_assets.py`. The stud images' ids are in `build_place.py`.
 stored in chunks in `ReplicatedStorage.YeetScenery`; `BiomeView.luau` shows only the
 chunks near each player's camera and blends the light and sky between biomes.
 
+## Dev panel
+
+Add your UserId in `src/ServerScriptService/DevConfig.luau`, then rebuild. In the game,
+press P or the DEV button. `DevService.luau` checks the list on every request, so nobody
+else can use it. Infinite money, the slingshot tier and the forced results are never saved.
+
 ## Before you publish
 
 1. Publish the place to Roblox. DataStore saves need a published place.

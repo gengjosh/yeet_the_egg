@@ -13,6 +13,7 @@ local TextChatService = game:GetService("TextChatService")
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local PetFactory = require(ReplicatedStorage.Modules.PetFactory)
 local DataManager = require(ServerScriptService.DataManager)
+local DevService = require(ServerScriptService.DevService)
 local MapBuilder = require(ServerScriptService.MapBuilder)
 
 local Remotes = ReplicatedStorage.Remotes
@@ -37,6 +38,11 @@ type Session = {
 	Markers: { [string]: Model }, -- on the slots of giants, which stand behind the pen
 	Barbell: Model?,
 	NextRep: number,
+	-- Dev panel only. Never saved.
+	InfiniteMoney: boolean,
+	Slingshot: number,
+	ForceLuck: number?, -- both apply to the next launch, then clear
+	ForceTier: string?,
 }
 local sessions: { [Player]: Session } = {}
 local penOwners: { [number]: Player } = {}
@@ -443,8 +449,22 @@ local function roll(entries: { any }): any
 	return entries[#entries]
 end
 
-local function rollPet(biomeIndex: number, luck: number): any
-	local tier = roll(GameConfig.getTierOdds(biomeIndex, luck))
+-- A tier picked in the dev panel. Its odds come from this biome, or from the
+-- first biome that has the tier.
+local function getForcedTier(name: string, biomeIndex: number, luck: number): any
+	for offset = 0, #GameConfig.Biomes do
+		for _, entry in GameConfig.getTierOdds(if offset == 0 then biomeIndex else offset, luck) do
+			if entry.Name == name then
+				return entry
+			end
+		end
+	end
+	return nil
+end
+
+local function rollPet(biomeIndex: number, luck: number, forcedTier: string?): any
+	local tier = (if forcedTier then getForcedTier(forcedTier, biomeIndex, luck) else nil)
+		or roll(GameConfig.getTierOdds(biomeIndex, luck))
 	local mutation = roll(GameConfig.getLayerOdds(GameConfig.Mutations, luck))
 	local size = roll(GameConfig.getLayerOdds(GameConfig.Sizes, luck))
 	local names = GameConfig.Pets[tier.Name]
@@ -541,9 +561,10 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 
 	-- The pet is stored now, so leaving mid-flight can't lose it. Clients learn
 	-- nothing about it until landing.
-	local luck = GameConfig.getRebirthLuck(data.Rebirths) * grade.Luck
+	local luck = GameConfig.getRebirthLuck(data.Rebirths) * grade.Luck * (session.ForceLuck or 1)
 	local biomeIndex = GameConfig.getBiomeIndex(total)
-	local pet = rollPet(biomeIndex, luck)
+	local pet = rollPet(biomeIndex, luck, session.ForceTier)
+	session.ForceLuck, session.ForceTier = nil, nil
 	table.insert(data.Pending, pet)
 	session.InFlight = { Uid = pet.Uid, Distance = math.floor(total) }
 	session.Busy = true
@@ -579,16 +600,19 @@ end)
 
 -- SHOP -----------------------------------------------------------------------
 Remotes.Purchase.OnServerInvoke = function(player: Player, kind: unknown, id: unknown): (boolean, string)
-	local data = DataManager.get(player)
-	if not data then
+	local data, session = DataManager.get(player), sessions[player]
+	if not data or not session then
 		return false, "Still loading..."
 	end
+	local free = session.InfiniteMoney -- a dev switch: prices are skipped, not paid
 	if kind == "Strength" then
 		local cost = GameConfig.getStrengthCost(data.StrengthBought)
-		if data.Cash < cost then
-			return false, "Not enough cash!"
+		if not free then
+			if data.Cash < cost then
+				return false, "Not enough cash!"
+			end
+			data.Cash -= cost
 		end
-		data.Cash -= cost
 		data.StrengthBought += 1
 		publish(player)
 		return true, `+{GameConfig.StrengthPerLevel} Strength!`
@@ -598,10 +622,12 @@ Remotes.Purchase.OnServerInvoke = function(player: Player, kind: unknown, id: un
 			return false, "Unknown trail"
 		end
 		if not table.find(data.OwnedTrails, id) then
-			if data.Cash < trail.Cost then
-				return false, "Not enough cash!"
+			if not free then
+				if data.Cash < trail.Cost then
+					return false, "Not enough cash!"
+				end
+				data.Cash -= trail.Cost
 			end
-			data.Cash -= trail.Cost
 			table.insert(data.OwnedTrails, id)
 		end
 		data.Trail = id
@@ -612,11 +638,12 @@ Remotes.Purchase.OnServerInvoke = function(player: Player, kind: unknown, id: un
 		local needed = GameConfig.getRebirthStrength(data.Rebirths)
 		if GameConfig.getStrength(data.Level, data.StrengthBought) < needed then
 			return false, `You need {needed} Strength!`
-		elseif data.Cash < cost then
+		elseif not free and data.Cash < cost then
 			return false, "Not enough cash!"
 		end
 		data.Rebirths += 1
-		data.Cash, data.Level, data.XP, data.StrengthBought = 0, 1, 0, 0
+		data.Cash = if free then data.Cash else 0
+		data.Level, data.XP, data.StrengthBought = 1, 0, 0
 		publish(player)
 		return true, "REBORN! Luck and Distance up forever!"
 	end
@@ -837,7 +864,7 @@ local function onPlayer(player: Player)
 	if not data then
 		return
 	end
-	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, Carrying = nil, InFlight = nil, PlacedAt = 0, Models = {}, Markers = {}, Barbell = nil, NextRep = 0 }
+	local session: Session = { Pen = nil, Busy = false, ChargeStart = nil, Carrying = nil, InFlight = nil, PlacedAt = 0, Models = {}, Markers = {}, Barbell = nil, NextRep = 0, InfiniteMoney = false, Slingshot = 1, ForceLuck = nil, ForceTier = nil }
 	sessions[player] = session
 	player:SetAttribute("Pen", 0)
 	player:SetAttribute("Carrying", false)
@@ -886,6 +913,57 @@ local function onLeave(player: Player)
 	end
 	DataManager.release(player)
 end
+
+-- DEV PANEL ------------------------------------------------------------------
+-- Puts a new pet straight into the first open slot.
+local function spawnPet(player: Player, name: string, tier: string, size: string, mutation: string?): (boolean, string)
+	local data, session = DataManager.get(player), sessions[player]
+	if not data or not session or not session.Pen then
+		return false, "No pen yet"
+	end
+	for slotIndex = 1, Hub.SlotsPerPen do
+		if not data.Slots[slotIndex] then
+			fillSlot(player, data, session, slotIndex, {
+				Uid = HttpService:GenerateGUID(false), Name = name, Tier = tier, Mutation = mutation or "Normal", Size = size, OneIn = 1,
+			})
+			return true, `{size} {name} is in slot {slotIndex}`
+		end
+	end
+	return false, "Your pen is full - sell a creature first"
+end
+
+local function resetPlayer(player: Player): (boolean, string)
+	local data, session = DataManager.get(player), sessions[player]
+	if not data or not session then
+		return false, "Still loading..."
+	elseif session.Busy then
+		return false, "Wait for your egg to hatch first"
+	end
+	setTraining(player, session, nil)
+	session.ChargeStart, session.Carrying = nil, nil
+	session.InfiniteMoney, session.Slingshot, session.ForceLuck, session.ForceTier = false, 1, nil, nil
+	player:SetAttribute("Carrying", false)
+	player:SetAttribute("InfiniteMoney", false)
+	player:SetAttribute("Slingshot", 1)
+	for uid in table.clone(session.Models) do
+		destroyModel(session, uid)
+	end
+	DataManager.reset(player)
+	if session.Pen then
+		for slotIndex = 1, Hub.SlotsPerPen do
+			showSlot(player, slotIndex)
+		end
+	end
+	publish(player)
+	return true, "Your data was reset. You're a new player!"
+end
+
+DevService.start({
+	getSession = function(player: Player): any
+		return sessions[player]
+	end,
+	publish = publish, spawnPet = spawnPet, reset = resetPlayer,
+})
 
 -- STUDIO TESTING -------------------------------------------------------------
 -- /pet <name or part of it> [size] [mutation]    e.g. /pet hellwing titanic void
@@ -944,15 +1022,7 @@ if RunService:IsStudio() then
 		elseif not mutation then
 			return false, `No mutation called "{mutationText}"`
 		end
-		for slotIndex = 1, Hub.SlotsPerPen do
-			if not data.Slots[slotIndex] then
-				fillSlot(player, data, session, slotIndex, {
-					Uid = HttpService:GenerateGUID(false), Name = name, Tier = tier, Mutation = mutation, Size = size, OneIn = 1,
-				})
-				return true, `{size} {mutation} {name} is in slot {slotIndex}`
-			end
-		end
-		return false, "Your pen is full - try /pet clear"
+		return spawnPet(player, name, tier :: string, size, mutation)
 	end
 
 	local hook = Instance.new("BindableFunction")

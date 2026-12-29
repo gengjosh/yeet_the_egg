@@ -130,7 +130,7 @@ return function(ui: any, screen: ScreenGui, _flashGui: ScreenGui)
 	-- TOASTS
 	local toastToken = 0
 	local TOAST_WIDTH, TOAST_TEXT, TOAST_LEFT = 620, 22, 62
-	local toast = make("Frame", { Name = "Toast", Visible = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -270), Size = UDim2.fromOffset(300, 48), BackgroundColor3 = BASE, ZIndex = 15 }, screen)
+	local toast = make("Frame", { Name = "Toast", Visible = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -270), Size = UDim2.fromOffset(300, 48), BackgroundColor3 = BASE, ZIndex = 45 }, screen) -- above open panels
 	round(toast, 11)
 	outline(toast, 4)
 	rim(toast, 11, WHITE, 0.75)

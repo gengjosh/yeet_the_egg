@@ -147,6 +147,19 @@ function DataManager.get(player: Player): any
 	return cache[player]
 end
 
+-- Back to a brand new save. The same table is kept, because running code holds
+-- on to it. Written straight away, under the lock this session already has.
+function DataManager.reset(player: Player)
+	local data = cache[player]
+	if data then
+		table.clear(data)
+		for key, value in newData() do
+			data[key] = value
+		end
+		task.spawn(DataManager.save, player)
+	end
+end
+
 function DataManager.isSaving(player: Player): boolean
 	return canSave[player] == true
 end

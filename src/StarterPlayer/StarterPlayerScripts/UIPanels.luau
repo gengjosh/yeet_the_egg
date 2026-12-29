@@ -48,8 +48,9 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		end
 	end
 
+	local panelHeight = HEIGHT
 	local function panel(name: string, title: string, color: Color3): ScrollingFrame
-		local frame = make("Frame", { Name = name, Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, SHIFT, 0.5, 4), Size = UDim2.fromOffset(WIDTH, HEIGHT), ZIndex = 40, Active = true }, screen)
+		local frame = make("Frame", { Name = name, Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, SHIFT, 0.5, 4), Size = UDim2.fromOffset(WIDTH, panelHeight), ZIndex = 40, Active = true }, screen)
 		local body = make("Frame", { Name = "Body", Position = UDim2.fromOffset(OVERHANG, HEADER - 10), Size = UDim2.new(1, -OVERHANG * 2, 1, 10 - HEADER), BackgroundColor3 = BASE, BorderSizePixel = 0, Active = true }, frame)
 		round(body, 10)
 		outline(body, 6)
@@ -79,10 +80,13 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		return list
 	end
 
+	ui.makePanel = panel
+
 	-- Short screens (phones) get a shorter panel; its list scrolls anyway.
 	function ui.fitPanels(room: number)
+		panelHeight = math.min(HEIGHT, room - 28)
 		for _, item in panels do
-			item.Frame.Size = UDim2.fromOffset(WIDTH, math.min(HEIGHT, room - 28))
+			item.Frame.Size = UDim2.fromOffset(WIDTH, panelHeight)
 		end
 	end
 
@@ -93,7 +97,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	local tabColumn = make("Frame", { Name = "PanelTabs", Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, SHIFT + WIDTH / 2 + 74, 0.5, 20), Size = UDim2.fromOffset(132, 470), ZIndex = 41 }, screen)
 	make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, tabColumn)
 	local function refreshTabs()
-		tabColumn.Visible = ui.OpenPanel ~= nil
+		tabColumn.Visible = ui.OpenPanel ~= nil and ui.OpenPanel ~= "Dev"
 		for _, tab in tabs do
 			local active = tab.Panel == ui.OpenPanel and (tab.Section == nil or tab.Section == shopSection)
 			if active ~= tab.Active then
@@ -314,7 +318,8 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 
 	-- Returns whether anything in the shop, and a rebirth, is affordable right now.
 	function ui.refreshPanels(stats: any): (boolean, boolean)
-		local cash, luck = stats.Cash, GameConfig.getRebirthLuck(stats.Rebirths)
+		-- A dev with infinite money can afford everything.
+		local cash, luck = if stats.Infinite then math.huge else stats.Cash, GameConfig.getRebirthLuck(stats.Rebirths)
 		strengthCaption.Text = "$" .. GameConfig.format(GameConfig.getStrengthCost(stats.StrengthBought))
 		local canShop = cash >= GameConfig.getStrengthCost(stats.StrengthBought)
 		setBuyState(strengthBuy, if canShop then "Buy" else "Poor")
@@ -336,7 +341,7 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		local cost, needed = GameConfig.getRebirthCost(stats.Rebirths), GameConfig.getRebirthStrength(stats.Rebirths)
 		luckBefore.Text, luckAfter.Text = `x{luck}`, `x{GameConfig.getRebirthLuck(nextCount)}`
 		farBefore.Text, farAfter.Text = `x{GameConfig.getRebirthDistance(stats.Rebirths)}`, `x{GameConfig.getRebirthDistance(nextCount)}`
-		setNeedCash(cash, cost, `${GameConfig.format(cash)} / ${GameConfig.format(cost)}`)
+		setNeedCash(cash, cost, `${GameConfig.format(stats.Cash)} / ${GameConfig.format(cost)}`)
 		setNeedStrength(stats.Strength, needed, `{GameConfig.format(stats.Strength)} / {GameConfig.format(needed)} Strength`)
 		local canRebirth = cash >= cost and stats.Strength >= needed
 		setBuyState(rebirthBuy, if canRebirth then "Buy" else "Poor")

@@ -142,6 +142,7 @@ local function readStats(): any
 		Cash = get("Cash", 0), Income = get("Income", 0), Strength = get("Strength", GameConfig.StartStrength),
 		Level = get("Level", 1), XP = get("XP", 0), StrengthBought = get("StrengthBought", 0),
 		Rebirths = get("Rebirths", 0), Trail = get("Trail", "Basic"), OwnedTrails = get("OwnedTrails", "Basic"),
+		Infinite = get("InfiniteMoney", false),
 	}
 end
 local refreshQueued = false
@@ -180,6 +181,14 @@ ui.onPurchase = function(kind: string, id: string?)
 		end
 	end
 end
+
+-- Set by the server for the people in DevConfig. Others never get the button.
+task.spawn(function()
+	while not player:GetAttribute("DevPanel") do
+		player:GetAttributeChangedSignal("DevPanel"):Wait()
+	end
+	require(script.Parent:WaitForChild("DevPanel")).start(ui)
+end)
 
 Remotes.Notify.OnClientEvent:Connect(function(message: string, good: boolean)
 	ui.toast(message, good)

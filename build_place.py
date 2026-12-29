@@ -36,7 +36,7 @@ def scripts(folder):
 
 
 EVENTS = ["ChargeStart", "ChargeRelease", "Launch", "Explode", "Hatch", "Announce", "Rep", "Notify"]
-remotes = "".join(item("RemoteEvent", n) for n in EVENTS) + item("RemoteFunction", "Purchase")
+remotes = "".join(item("RemoteEvent", n) for n in EVENTS) + item("RemoteFunction", "Purchase") + item("RemoteFunction", "Dev")
 
 # Without these, Studio treats the file as a very old place and falls back to
 # legacy lighting and chat.

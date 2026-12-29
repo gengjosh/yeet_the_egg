@@ -296,6 +296,12 @@ function GameConfig.getTrail(id: string): any
 	return GameConfig.Trails[1]
 end
 
+-- Names only for now; Step 6 adds their prices, power and models.
+GameConfig.Slingshots = {
+	{ Name = "Wooden" }, { Name = "Reinforced" }, { Name = "Iron" }, { Name = "Gold" },
+	{ Name = "Crystal" }, { Name = "Inferno" }, { Name = "Storm" }, { Name = "Cosmic" },
+} :: { any }
+
 function GameConfig.getRebirthCost(rebirths: number): number
 	return 350000 * 4 ^ rebirths
 end
