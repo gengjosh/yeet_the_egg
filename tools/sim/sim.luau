@@ -145,7 +145,8 @@ for _ = 1, count do
 		local pet: any
 		if save then
 			local least
-			pet, least = C.rollHatch(save, biome, luck, income, rng)
+			least = C.isLuckyThrow(save)
+			pet = C.rollHatch(save, biome, luck, income, rng)
 			C.countHatch(save, biome, pet.Tier)
 			if least then
 				table.insert(lucky, { n, now, C.Tiers[pet.Tier].Rank, C.getPetIncome(pet) / math.max(income, 1) })
