@@ -207,6 +207,8 @@ local SOUNDS: { [string]: { { any } } } = {
 	Storm = { { 0, "Tick", 5, 0.5 }, { 0.05, "Tick", 6, 0.5 }, { 0.1, "Boom", 2.6, 0.5 }, { 0.13, "Whoosh", 1.7, 0.8 } },
 	-- Space holds its breath, then a soft thump and falling stars.
 	Cosmic = { { 0, "Whoosh", 0.35, 0.8 }, { 0.14, "Boom", 1.6, 0.5 }, { 0.16, "Whoosh", 1.2, 0.8 }, { 0.32, "Tick", 4.5, 0.7 }, { 0.4, "Tick", 3.8, 0.6 }, { 0.48, "Tick", 3.2, 0.5 }, { 0.58, "Tick", 2.6, 0.4 } },
+	-- Stone grinds, the mountain gives one deep thump, and rubble patters down.
+	Magma = { { 0, "Splat", 0.35, 0.7 }, { 0.04, "Tick", 0.3, 0.8 }, { 0.09, "Whoosh", 0.45, 1 }, { 0.15, "Boom", 1.2, 0.55 }, { 0.3, "Land", 0.6, 0.6 }, { 0.42, "Tick", 0.7, 0.5 }, { 0.52, "Tick", 0.55, 0.4 } },
 }
 
 -- A launch leaves this lane. Snaps the bands and plays the slingshot's sound.
@@ -303,6 +305,14 @@ local LOOKS: { [string]: Look } = {
 			{ Texture = SMOKE, Colors = { rgb(196, 70, 255), rgb(60, 26, 130) }, Rate = 16, Size = 2.4, Life = 0.9, Speed = 3, Pull = 0, Glow = 0.5, Grow = true },
 		},
 		Ribbon = { Colors = { rgb(255, 92, 214), rgb(92, 240, 255) }, Width = 0.9, Life = 0.45 },
+	},
+	Magma = { -- a volcanic bomb: chunks of rock, spatter falling away from them, thick ash
+		Emit = {
+			{ Texture = SQUARE, Colors = { rgb(255, 122, 24), rgb(44, 34, 46) }, Rate = 18, Size = 1.1, Life = 1, Speed = 15, Pull = -32, Glow = 0.2 },
+			{ Texture = SPARK, Colors = { rgb(255, 232, 120), rgb(255, 70, 40) }, Rate = 28, Size = 1.7, Life = 0.8, Speed = 20, Pull = -24, Glow = 1, Long = 1.6 },
+			{ Texture = SMOKE, Colors = { rgb(255, 96, 40), rgb(50, 40, 52) }, Rate = 14, Size = 2.6, Life = 1, Speed = 4, Pull = 5, Glow = 0.25, Grow = true },
+		},
+		Ribbon = { Colors = { rgb(255, 222, 84), rgb(255, 70, 40) }, Width = 1, Life = 0.48 },
 	},
 }
 
