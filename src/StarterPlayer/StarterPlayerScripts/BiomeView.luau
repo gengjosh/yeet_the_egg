@@ -208,7 +208,7 @@ function BiomeView.start()
 		table.insert(chunks, { Item = item, From = item:GetAttribute("From") :: number, To = item:GetAttribute("To") :: number, Shown = false })
 	end
 	task.spawn(function()
-		local hidden = ReplicatedStorage:WaitForChild("YeetScenery")
+		local hidden = ReplicatedStorage:WaitForChild("YeetScenery", 300) :: Instance -- the server needs a few seconds to build nine biomes
 		hidden.ChildAdded:Connect(add)
 		for _, item in hidden:GetChildren() do
 			add(item)

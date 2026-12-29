@@ -189,8 +189,8 @@ local BiomeConfig = {
 			DripTop = 14, DripScale = 1.2,
 			Landmarks = {},
 			Sky = {
-				Clock = 17.4, Brightness = 2.1, Ambient = rgb(158, 118, 112), Outdoor = rgb(172, 126, 112),
-				Haze = 1.8, Density = 0.27, Air = rgb(255, 150, 96), Decay = rgb(150, 44, 40),
+				Clock = 18.25, Brightness = 2.6, Ambient = rgb(214, 160, 156), Outdoor = rgb(226, 170, 158),
+				Haze = 2.4, Density = 0.28, Air = rgb(255, 120, 70), Decay = rgb(150, 36, 40),
 			},
 		},
 		{ -- Sunken Kingdom
@@ -217,8 +217,8 @@ local BiomeConfig = {
 			DripTop = 14, DripScale = 1.2,
 			Landmarks = {},
 			Sky = {
-				Clock = 9.6, Brightness = 2.3, Ambient = rgb(140, 142, 158), Outdoor = rgb(154, 156, 172),
-				Haze = 1.2, Density = 0.2, Air = rgb(206, 230, 255), Decay = rgb(255, 214, 150),
+				Clock = 10.5, Brightness = 2.6, Ambient = rgb(176, 160, 140), Outdoor = rgb(190, 172, 146),
+				Haze = 0.8, Density = 0.14, Air = rgb(255, 236, 206), Decay = rgb(255, 206, 140),
 			},
 		},
 	} :: { Style },
