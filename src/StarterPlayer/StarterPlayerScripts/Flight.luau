@@ -251,7 +251,6 @@ local function runFlight(info: any, stage: Folder)
 		frozen:Destroy()
 		showSigns()
 		-- Time goes on: the egg blasts away down the lane.
-		VFX.shock(CFrame.new(start) * CFrame.Angles(0, 0, math.pi / 2), WHITE, 16, 0.45, 2)
 		VFX.streaks(start, trailConfig.Colors[1], 24, 110, 2.4)
 		VFX.bloom(0.3, 0.3)
 		setShake(2.4)
