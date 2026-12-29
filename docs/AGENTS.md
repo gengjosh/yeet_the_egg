@@ -33,7 +33,7 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 | 18 | Sunken Kingdom | `SunkenKingdomBuilder.luau`, `SunkenKingdomLife.luau`, `Modules/SoundSunkenKingdom.luau`, `tools/models/pet_<its six>.py` | `YeetMap.Biome8_SunkenKingdom` |
 | 19 | Sky Temple | `SkyTempleBuilder.luau`, `SkyTempleLife.luau`, `Modules/SoundSkyTemple.luau`, `tools/models/pet_<its six>.py` | `YeetMap.Biome9_SkyTemple` |
 | 20 | Bounces and meteor launches | `Flight.luau`, `MeteorShower.luau`, `Modules/SoundBounce.luau` | - |
-| 21 | Mythical moments | `Hatch*.luau`, `RevealUI.luau`, `UIReveal.luau`, `MythicAura.luau`, `MythicBeam.luau`, `Modules/HatchConfig.luau`, `Modules/SoundMythic.luau` | - |
+| 21 | Mythical moments | `Hatch*.luau`, `RevealUI.luau`, `UIReveal.luau`, `MythicEntrance.luau`, `MythicAura.luau`, `MythicBeam.luau`, `Modules/HatchConfig.luau`, `Modules/SoundMythic.luau` | - |
 | 22 | Lucky Meter, goal bar, popups | `UILuck.luau`, `UIHud.luau`, `UIOdds.luau` | - |
 | Lead | Everything else | Balance (every tuning number), GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, LifeKit, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub` |
 
@@ -113,6 +113,8 @@ For colour changes or anything else, keep to a few parts and at most 10 updates 
 **Goal.** `GameConfig.getNextGoal(bestDistance) -> biome?, 0..1`: the next biome and how far they are.
 
 **Announce** (server to everyone, after the show): `(who, pet, landedAt: Vector3, userId)`. For Mythic and up ClientController also calls `MythicBeam.show(pet, landedAt, isMine)`.
+
+**Mythical moments (rank 6 and up).** All numbers and the twelve entrances are in `HatchConfig.Mythic`; its sounds are in `SoundMythic`. `reveal.hideWords()` clears the screen for the camera circle.
 
 **Rarities** `GameConfig.TierOrder`: Common .. Secret, then Celestial (8) and Eternal (9). **Sizes**: Tiny, Normal, Big, Huge, Giant, Titanic. **Skins** (the field is still `Mutation`): Normal, Golden, Frost, Rainbow, Cosmic; Diamond, Void and Glitch are retired but old creatures wear them. `PetFactory.getPainter()`, called right after `createPet`, returns a function that repaints that model in any skin, without its particles.
 
