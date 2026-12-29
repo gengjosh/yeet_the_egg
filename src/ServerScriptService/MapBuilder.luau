@@ -123,8 +123,9 @@ local function buildMarkers(zone: Instance, biome: any, index: number)
 		local x = meters / scale
 		if meters < biome.End then
 			deco(zone, "MarkerLine", Vector3.new(1, 0.2, half * 2), CFrame.new(x, -5.02, 0), line).Transparency = 0.4
-			-- Beside the outer lane, never in front of an egg.
-			billboard(zone, Vector3.new(x, 7, -half + 2), UDim2.fromScale(18, 5.4), GameConfig.commas(meters) .. "m", WHITE, 350)
+			-- Beside the outer lane, never in front of an egg, and narrow enough
+			-- to stay out of the wall behind it.
+			billboard(zone, Vector3.new(x, 8, -half + 5.5), UDim2.fromScale(14, 4.2), GameConfig.commas(meters) .. "m", WHITE, 350)
 		end
 	end
 end

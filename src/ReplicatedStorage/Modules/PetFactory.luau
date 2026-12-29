@@ -839,7 +839,7 @@ function PetFactory.setEggBiome(egg: BasePart, biomeIndex: number)
 		return
 	end
 	egg:ApplyMesh(shell)
-	egg.Size, egg.Color = shell.Size, shell.Color
+	egg.Size, egg.Color = shell.Size, GameConfig.Biomes[biomeIndex].Egg
 	layer:ApplyMesh(glow)
 	layer.Size, layer.Color, layer.Material = glow.Size, glow.Color, glow.Material
 	weld.C0 = eggAt(shell):ToObjectSpace(eggAt(glow))

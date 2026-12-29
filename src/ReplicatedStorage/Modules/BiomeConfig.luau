@@ -159,14 +159,14 @@ local BiomeConfig = {
 			DripTop = 14, DripScale = 1.15,
 			Landmarks = {},
 			Sky = {
-				Clock = 14.2, Brightness = 2.2, Ambient = rgb(168, 150, 176), Outdoor = rgb(176, 160, 188),
+				Clock = 14.2, Brightness = 2.2, Ambient = rgb(134, 120, 144), Outdoor = rgb(142, 130, 154),
 				Haze = 1, Density = 0.2, Air = rgb(255, 206, 238), Decay = rgb(170, 170, 255),
 			},
 		},
 		{ -- Cosmic
 			Models = "GlitchVoid",
-			GroundA = rgb(92, 74, 178), GroundB = rgb(68, 52, 146),
-			WallA = rgb(84, 62, 160), WallB = rgb(58, 42, 122),
+			GroundA = rgb(122, 106, 204), GroundB = rgb(94, 78, 178),
+			WallA = rgb(112, 96, 196), WallB = rgb(92, 76, 176),
 			Hill = rgb(62, 46, 134), Line = rgb(120, 230, 255), Tile = 25,
 			Trees = { "CrystalTree", "Obelisk", "FloatRock", "CrystalTree" },
 			Small = { "Crystal", "Shard", "Cube" },

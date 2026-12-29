@@ -119,7 +119,7 @@ GameConfig.Biomes = {
 		Name = "Meadow", Start = 0, End = 500,
 		EggAsset = "EggBackyard", -- its egg model was made under an older name
 		Floor = rgb(120, 220, 92), Side = rgb(86, 186, 74), Glow = rgb(170, 255, 90),
-		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(240, 228, 200),
+		FloorMaterial = Enum.Material.Grass, Tint = rgb(255, 255, 255), Egg = rgb(255, 237, 208),
 		Loot = { Common = 75, Uncommon = 25 },
 	},
 	{
@@ -154,7 +154,7 @@ GameConfig.Biomes = {
 		Name = "Cosmic", Start = 14000, End = 20000,
 		EggAsset = "EggGlitchVoid",
 		Floor = rgb(64, 46, 134), Side = rgb(40, 28, 92), Glow = rgb(170, 110, 255),
-		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(232, 218, 255), Egg = rgb(150, 100, 255),
+		FloorMaterial = Enum.Material.SmoothPlastic, Tint = rgb(232, 218, 255), Egg = rgb(206, 186, 255),
 		Loot = { Legendary = 80, Mythic = 19.5, Secret = 0.5 },
 	},
 } :: { any }

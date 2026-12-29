@@ -638,7 +638,7 @@ function VFX.speedLines(amount: number, color: Color3, dt: number)
 	end
 end
 
--- Torn bars of colour for Secret hatches and the Glitch Void gate.
+-- Torn bars of colour for Secret hatches.
 function VFX.glitch(duration: number)
 	if VFX.calm() then
 		return
