@@ -1,5 +1,6 @@
 -- Checks the promises to the player against the real config. Run with: run.py --what check
 local C: any = require("./GameConfig")
+local H: any = require("./HiddenLuck")
 local rng: any = math.random
 math.randomseed(7)
 local rank = function(tier) return C.Tiers[tier].Rank end
@@ -12,35 +13,93 @@ end
 -- Meters: with the worst luck (total 1), nobody waits longer than promised.
 local longest, firstBad, luckyBad, luckyEarly, luckyAt = {}, 0, 0, 0, {}
 for _ = 1, 400 do
-	local save, since = C.newLuck(rng), {}
+	local save, since = H.newLuck(rng), {}
 	local seen = {}
 	for n = 1, 450 do
 		local biome = math.min(1 + n // 50, #C.Biomes)
-		local sure = C.isLuckyThrow(save)
-		local pet = C.rollHatch(save, biome, 1, 100, rng)
+		local sure = H.isLuckyThrow(save)
+		local pet = H.rollHatch(save, biome, 1, 100, rng)
 		if sure then
 			luckyAt[n] = true
 			if rank(pet.Tier) < rank("Epic") then luckyBad += 1 end
 		end
 		if biome > 1 and not seen[biome] and rank(pet.Tier) < rank("Rare") then firstBad += 1 end
 		seen[biome] = true
-		C.countHatch(save, biome, pet.Tier)
+		H.countHatch(save, biome, pet.Tier, rng)
 		if sure and not save.LuckyDone then luckyEarly += 1 end
-		for _, meter in C.Meters do
+		for _, meter in H.Meters do
 			since[meter.Tier] = (since[meter.Tier] or 0) + 1
 			longest[meter.Tier] = math.max(longest[meter.Tier] or 0, since[meter.Tier])
 			if rank(pet.Tier) >= rank(meter.Tier) then since[meter.Tier] = 0 end
 		end
 	end
 end
-for _, meter in C.Meters do
-	check(longest[meter.Tier] <= meter.Throws, `{meter.Tier} or better within {meter.Throws} throws (longest wait {longest[meter.Tier]})`)
+for _, meter in H.Meters do
+	check(longest[meter.Tier] <= meter.To, `{meter.Tier} or better within {meter.To} throws (longest wait {longest[meter.Tier]})`)
 end
 check(firstBad == 0, "first hatch in each biome after Meadow is Rare or better")
 check(luckyBad == 0 and luckyEarly == 0, "the lucky throw is Epic or better, once")
 local low, high = math.huge, 0
 for n in luckyAt do low, high = math.min(low, n), math.max(high, n) end
 check(low == 8 and high == 15, `the lucky throw comes on throw {low} to {high}`)
+
+-- Targets: always in range, every one of them comes up, and a new one after each reset.
+for _, meter in H.Meters do
+	local found, wrong = {}, 0
+	for _ = 1, 4000 do
+		local save = H.newLuck(rng)
+		H.countHatch(save, 1, meter.Tier, rng)
+		local target = save.Targets[meter.Tier]
+		found[target] = true
+		if save.Meters[meter.Tier] ~= 0 or target < meter.From or target > meter.To then wrong += 1 end
+	end
+	local all = true
+	for target = meter.From, meter.To do all = all and found[target] == true end
+	check(wrong == 0 and all, `{meter.Tier}: a new target from {meter.From} to {meter.To} after every reset`)
+end
+
+-- Saves: counters carry over, with or without targets, and an old one doesn't fire at once.
+do
+	local bad = 0
+	for _ = 1, 2000 do
+		local old = { Throws = 200, LuckyAt = 9, LuckyDone = true, Meters = {}, Hatched = { Forest = true } }
+		for _, meter in H.Meters do old.Meters[meter.Tier] = rng(0, meter.To - 1) end
+		local first = H.readLuck(old, rng)
+		local again = H.readLuck(first, rng)
+		for _, meter in H.Meters do
+			local tier = meter.Tier
+			if first.Meters[tier] ~= old.Meters[tier] or first.Targets[tier] <= first.Meters[tier] then bad += 1 end
+			if again.Meters[tier] ~= first.Meters[tier] or again.Targets[tier] ~= first.Targets[tier] then bad += 1 end
+		end
+		if first.Throws ~= 200 or not first.LuckyDone or not first.Hatched.Forest then bad += 1 end
+	end
+	check(bad == 0, "saved counters and targets carry over")
+end
+
+-- "Your real chances can be higher, never lower": of a rarity or better, of a size or bigger.
+do
+	local worse, tried = 0, 0
+	local function compare(real, base)
+		local reach = {}
+		for _, entry in real do reach[entry.Name] = entry.AtLeast end
+		local least = 1 -- what is missing below the lowest one is certain
+		for _, entry in base do
+			tried += 1
+			if (reach[entry.Name] or least) < entry.AtLeast - 1e-12 then worse += 1 end
+		end
+	end
+	for _ = 1, 4000 do
+		local save = H.newLuck(rng)
+		for _, meter in H.Meters do save.Meters[meter.Tier] = rng(0, save.Targets[meter.Tier] - 1) end
+		local biome, total = rng(#C.Biomes), 10 ^ (rng() * 6)
+		if rng() < 0.5 then save.Hatched[C.Biomes[biome].Name] = true end
+		compare(H.getOdds(save, biome, total, rng() < 0.2), C.getTierOdds(biome, total))
+	end
+	for _, size in C.Sizes do
+		if size.Weight > 0 then compare(C.getLayerOdds(C.Sizes, size.Name), C.getLayerOdds(C.Sizes)) end
+	end
+	check(worse == 0, `real chances are never below the ones shown ({tried} compared)`)
+end
 
 -- Odds: always add up to 1, and improve from biome to biome.
 for _, luck in { 1, 12, 500, 280000, 840000 } do

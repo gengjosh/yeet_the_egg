@@ -12,6 +12,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local DataManager = require(ServerScriptService.DataManager)
+local HiddenLuck = require(ServerScriptService.HiddenLuck)
 local DevService = require(ServerScriptService.DevService)
 local CreatureService = require(ServerScriptService.CreatureService)
 local MapBuilder = require(ServerScriptService.MapBuilder)
@@ -113,19 +114,6 @@ local function publish(player: Player)
 		end
 	end
 	player:SetAttribute("Slingshot", slingshot.Id)
-	-- Not while an egg is in the air: a meter that starts again would give its rarity away.
-	if session and not session.InFlight then
-		for tier, count in data.Luck.Meters do
-			player:SetAttribute("Meter_" .. tier, count)
-		end
-		local names = {}
-		for name in data.Luck.Hatched do
-			table.insert(names, name)
-		end
-		table.sort(names)
-		player:SetAttribute("HatchedIn", table.concat(names, ","))
-	end
-
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		-- 9e18: about the most an IntValue holds
@@ -157,10 +145,10 @@ local function multiply(dice: { number }): number
 	return total
 end
 
--- Rolls the creature, its size and its skin, and counts it on the player's meters. Returns
+-- Rolls the creature, its size and its skin, and counts it. Returns
 -- the pet and the odds the reveal shows on the way (GameConfig.getReveal).
 -- `forced` is what the dev panel picked for this launch; what is nil gets rolled.
-local function rollPet(player: Player, biomeIndex: number, dice: { number }, boost: number, forced: GameConfig.Forced): (any, any)
+local function rollPet(player: Player, biomeIndex: number, dice: { number }, boost: number, forced: HiddenLuck.Forced): (any, any)
 	if forced.Tier then
 		-- Its odds have to come from a biome that has it.
 		local rank = GameConfig.Tiers[forced.Tier].Rank
@@ -169,11 +157,11 @@ local function rollPet(player: Player, biomeIndex: number, dice: { number }, boo
 		end
 	end
 	local data = DataManager.get(player)
-	local pet = GameConfig.rollHatch(data.Luck, biomeIndex, multiply(dice) * boost, getIncome(data), random, forced)
+	local pet = HiddenLuck.rollHatch(data.Luck, biomeIndex, multiply(dice) * boost, getIncome(data), random, forced)
 	pet.Uid = HttpService:GenerateGUID(false)
 	local reveal = GameConfig.getReveal(pet, biomeIndex, #dice, boost)
 	pet.OneIn = reveal.Skin
-	GameConfig.countHatch(data.Luck, biomeIndex, pet.Tier)
+	HiddenLuck.countHatch(data.Luck, biomeIndex, pet.Tier, random)
 	return pet, reveal
 end
 

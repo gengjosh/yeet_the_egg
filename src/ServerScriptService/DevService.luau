@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local DataManager = require(ServerScriptService.DataManager)
 local DevConfig = require(ServerScriptService.DevConfig)
+local HiddenLuck = require(ServerScriptService.HiddenLuck)
 local MeteorService = require(ServerScriptService.MeteorService)
 
 local DevService = {}
@@ -118,6 +119,28 @@ function DevService.start(hooks: Hooks)
 	actions.Size = force("ForceSize", "size", isListed(GameConfig.Sizes))
 	actions.Skin = force("ForceSkin", "skin", isListed(GameConfig.Mutations))
 
+	-- HIDDEN LUCK. Only an answer to a dev holds any of it; the panel's own script, which
+	-- every player downloads, doesn't say what this is.
+	local LUCKY = "Lucky throw"
+	local function listCounters(luck: HiddenLuck.Luck): any
+		local list = { { Id = LUCKY, Text = if luck.LuckyDone then "LUCKY: DONE" else `LUCKY {luck.Throws} / {luck.LuckyAt}` } }
+		for _, meter in HiddenLuck.Meters do
+			table.insert(list, { Id = meter.Tier, Text = `{string.upper(meter.Tier)} {luck.Meters[meter.Tier]} / {luck.Targets[meter.Tier]}` })
+		end
+		return { Title = `GUARANTEES: THROWS SO FAR / HIDDEN TARGET (tap: next throw)`, Items = list }
+	end
+	function actions.Counter(_, data, _, id)
+		local luck = data.Luck
+		if id == LUCKY then
+			luck.LuckyDone, luck.LuckyAt = false, math.min(luck.Throws + 1, HiddenLuck.LuckyThrow.To)
+		elseif type(id) == "string" and luck.Targets[id] then
+			luck.Meters[id] = luck.Targets[id] - 1
+		else
+			return false, "Unknown counter"
+		end
+		return true, `The next throw is a guaranteed {if id == LUCKY then "lucky one" else id .. " or better"}`
+	end
+
 	-- For the whole server.
 	function actions.Meteor()
 		if MeteorService.isActive() then
@@ -149,6 +172,7 @@ function DevService.start(hooks: Hooks)
 			Money = DevConfig.MoneyAmounts, Meteor = MeteorService.isActive(),
 			Infinite = session.InfiniteMoney, Slingshot = select(2, GameConfig.getSlingshot(session.DevSlingshot or data.Slingshot)),
 			Dice = session.ForceDice, Tier = session.ForceTier, Size = session.ForceSize, Skin = session.ForceSkin,
+			Counters = listCounters(data.Luck),
 		}
 	end
 

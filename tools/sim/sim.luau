@@ -3,6 +3,7 @@
 local kind, count, report, double = ...
 count = tonumber(count)
 local C: any = require("./GameConfig")
+local H: any = require("./HiddenLuck")
 local L = C.Launch
 math.randomseed(11)
 local rng = math.random
@@ -90,7 +91,7 @@ for _ = 1, count do
 	local at = 1 -- the biome this player is leaving next
 	local seen: { [string]: boolean } = {}
 	local last = 0
-	local save: any = if C.newLuck then C.newLuck(rng) else nil
+	local save: any = if H.newLuck then H.newLuck(rng) else nil
 	local function new(what: string, major: boolean?)
 		if seen[what] then
 			return
@@ -151,9 +152,9 @@ for _ = 1, count do
 		local pet: any
 		if save then
 			local least
-			least = C.isLuckyThrow(save)
-			pet = C.rollHatch(save, biome, luck, income, rng)
-			C.countHatch(save, biome, pet.Tier)
+			least = H.isLuckyThrow(save)
+			pet = H.rollHatch(save, biome, luck, income, rng)
+			H.countHatch(save, biome, pet.Tier, rng)
 			if least then
 				table.insert(lucky, { n, now, C.Tiers[pet.Tier].Rank, C.getPetIncome(pet) / math.max(income, 1) })
 			end

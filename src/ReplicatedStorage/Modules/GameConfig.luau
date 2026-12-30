@@ -292,64 +292,13 @@ function GameConfig.getBiomeIndex(meters: number): number
 	return 1
 end
 
--- A PLAYER'S LUCK: what is guaranteed to them and when. Saved as data.Luck.
---   Throws    hatches so far          LuckyAt  the throw that is a sure big hatch
---   Meters    { [tier] = throws since the last one that good }
---   Hatched   { [biome's name] = true } once something hatched there
-export type Luck = { Throws: number, LuckyAt: number, LuckyDone: boolean, Meters: { [string]: number }, Hatched: { [string]: boolean } }
--- `random` gives a number from 0 to 1.
-function GameConfig.newLuck(random: () -> number): Luck
-	local throw = Balance.LuckyThrow
-	local meters = {}
-	for _, meter in Balance.Meters do
-		meters[meter.Tier] = 0
-	end
-	return { Throws = 0, LuckyAt = throw.From + math.floor(random() * (throw.To - throw.From + 1)), LuckyDone = false, Meters = meters, Hatched = {} }
-end
-
--- Is the next throw the sure big hatch? The server keeps this to itself.
-function GameConfig.isLuckyThrow(luck: Luck): boolean
-	return not luck.LuckyDone and luck.Throws + 1 >= luck.LuckyAt
-end
-
--- The least rank the next hatch can have in this biome.
-local function getFloor(biome: any, luck: Luck?, lucky: boolean?): number
-	local floor = GameConfig.Tiers[biome.Loot.First].Rank
-	if luck then
-		if biome.Start > 0 and not luck.Hatched[biome.Name] then
-			floor = math.max(floor, GameConfig.Tiers[Balance.FirstHatchTier].Rank)
-		end
-		if lucky then
-			floor = math.max(floor, GameConfig.Tiers[Balance.LuckyThrow.Tier].Rank)
-		end
-	end
-	return floor
-end
-
--- What the meters add to the chance of this rarity or better on the next throw.
-local function withMeters(chance: number, rank: number, luck: Luck?): number
-	if luck then
-		for _, meter in Balance.Meters do
-			if GameConfig.Tiers[meter.Tier].Rank >= rank then
-				local throw = (luck.Meters[meter.Tier] or 0) + 1
-				local late = (throw / meter.Throws - 1) / Balance.MeterQuarter + 1 -- 0 to 1 over the last quarter
-				if late >= 1 then
-					return 1
-				elseif late > 0 then
-					chance += (1 - chance) * Balance.MeterClimb * late * late
-				end
-			end
-		end
-	end
-	return chance
-end
-
 -- Returns { {Name, Chance, AtLeast} }, Chance summing to 1, lowest tier first.
 -- AtLeast is the chance of this one or better. `total` is the dice total, times the
--- meteor shower's boost. With a player's Luck these are their own odds right now.
-function GameConfig.getTierOdds(biomeIndex: number, total: number, luck: Luck?, lucky: boolean?): { any }
+-- meteor shower's boost. `least` is the lowest rank possible; `adjust` may change the
+-- chance of a rank or better.
+function GameConfig.getTierOdds(biomeIndex: number, total: number, least: number?, adjust: ((number, number) -> number)?): { any }
 	local biome = GameConfig.Biomes[biomeIndex]
-	local floor = getFloor(biome, luck, lucky)
+	local floor = math.max(GameConfig.Tiers[biome.Loot.First].Rank, least or 1)
 	local entries: { any } = {}
 	local above = 0
 	for index = #GameConfig.TierOrder, floor, -1 do
@@ -357,7 +306,8 @@ function GameConfig.getTierOdds(biomeIndex: number, total: number, luck: Luck?, 
 		local reached = 1
 		if index > floor then
 			local oneIn = biome.Loot[name]
-			reached = math.max(withMeters(if oneIn then math.min(total / oneIn, 1) else 0, index, luck), above)
+			local chance = if oneIn then math.min(total / oneIn, 1) else 0
+			reached = math.max(if adjust then adjust(chance, index) else chance, above)
 		end
 		if reached > 0 then
 			table.insert(entries, 1, { Name = name, Chance = reached - above, AtLeast = reached })
@@ -404,10 +354,10 @@ end
 -- can make, counted by how often it comes up. These are the odds we show with a
 -- hatch, so a lucky roll never makes a rare creature look common. `boost` is the
 -- meteor shower's extra on the total (1 without one).
-function GameConfig.getLaunchOdds(biomeIndex: number, dice: number, boost: number, luck: Luck?, lucky: boolean?): { any }
+function GameConfig.getLaunchOdds(biomeIndex: number, dice: number, boost: number): { any }
 	local sums: { [string]: any } = {}
 	for _, roll in GameConfig.getDiceOdds(dice) do
-		for _, entry in GameConfig.getTierOdds(biomeIndex, roll.Total * boost, luck, lucky) do
+		for _, entry in GameConfig.getTierOdds(biomeIndex, roll.Total * boost) do
 			local sum = sums[entry.Name] or { Name = entry.Name, Chance = 0, AtLeast = 0 }
 			sum.Chance += entry.Chance * roll.Chance
 			sum.AtLeast += entry.AtLeast * roll.Chance
@@ -424,7 +374,7 @@ function GameConfig.getLaunchOdds(biomeIndex: number, dice: number, boost: numbe
 end
 
 -- Sizes or Mutations as { {Name, Chance, AtLeast} }, without the retired ones. With `least`
--- everything below that one counts as that one: the lucky throw's size.
+-- everything below that one counts as that one.
 function GameConfig.getLayerOdds(layer: { any }, least: string?): { any }
 	local entries: { any }, total, above = {}, 0, 0
 	for _, item in layer do
@@ -504,9 +454,7 @@ end
 
 -- What the reveal shows, step by step. Every number is the normal chance, for one
 -- launch with this many dice into this biome, of getting this far or further. So it
--- only climbs, and it ends at Pet.OneIn: this creature, this size, this skin. The Lucky
--- Meter isn't in it: a sure Epic is still worth "1 in 2,600", not "1 in 1". What a player's
--- own chances are right now is on the odds screen.
+-- only climbs, and it ends at Pet.OneIn: this creature, this size, this skin.
 export type Step = { Name: string, OneIn: number }
 export type Reveal = { Tiers: { Step }, Creature: number, Sizes: { Step }, Skin: number }
 function GameConfig.getReveal(pet: any, biomeIndex: number, dice: number, boost: number): Reveal
@@ -542,77 +490,6 @@ function GameConfig.getReveal(pet: any, biomeIndex: number, dice: number, boost:
 		end
 	end
 	return { Tiers = tiers, Creature = creature, Sizes = sizes, Skin = skin }
-end
-
-local function pick(entries: { any }, random: () -> number): any
-	local at = random()
-	for _, entry in entries do
-		at -= entry.Chance
-		if at <= 0 then
-			return entry
-		end
-	end
-	return entries[#entries] -- rounding left a sliver over
-end
-
--- Rolls one hatch: the creature, its size and its skin. `income` is what the pen earns
--- now. Only reads `luck`: call countHatch afterwards.
-export type Forced = { Tier: string?, Size: string?, Skin: string? }
-function GameConfig.rollHatch(luck: Luck, biomeIndex: number, total: number, income: number, random: () -> number, forced: Forced?): any
-	local want: Forced = forced or {}
-	local lucky = GameConfig.isLuckyThrow(luck) and not want.Tier
-	local tier = want.Tier or pick(GameConfig.getTierOdds(biomeIndex, total, luck, lucky), random).Name
-	local names = GameConfig.getCreatures(biomeIndex, tier)
-	local pet: any = {
-		Name = names[math.min(math.floor(random() * #names) + 1, #names)],
-		Tier = tier, Biome = biomeIndex, Size = "Normal", Mutation = "Normal",
-	}
-	local least: string? = nil
-	if lucky then
-		-- The smallest size that is worth it.
-		local rule = Balance.LuckyThrow
-		local started = false
-		for _, size in GameConfig.Sizes do
-			started = started or size.Name == rule.Size
-			if started then
-				pet.Size, least = size.Name, size.Name
-				if size.Name == rule.MaxSize or GameConfig.getPetIncome(pet) >= income * rule.Worth then
-					break
-				end
-			end
-		end
-	end
-	pet.Size = want.Size or pick(GameConfig.getLayerOdds(GameConfig.Sizes, least), random).Name
-	pet.Mutation = want.Skin or pick(GameConfig.getLayerOdds(GameConfig.Mutations), random).Name
-	return pet
-end
-
--- Counts a hatch: every meter goes up by one, and the ones it filled start again.
-function GameConfig.countHatch(luck: Luck, biomeIndex: number, tier: string)
-	if GameConfig.isLuckyThrow(luck) and GameConfig.Tiers[tier].Rank >= GameConfig.Tiers[Balance.LuckyThrow.Tier].Rank then
-		luck.LuckyDone = true
-	end
-	luck.Throws += 1
-	luck.Hatched[GameConfig.Biomes[biomeIndex].Name] = true
-	for _, meter in Balance.Meters do
-		local reached = GameConfig.Tiers[tier].Rank >= GameConfig.Tiers[meter.Tier].Rank
-		luck.Meters[meter.Tier] = if reached then 0 else (luck.Meters[meter.Tier] or 0) + 1
-	end
-end
-
--- LUCKY METER for the screen: { { Tier, Throws, Count } }, Count = throws so far.
--- Reads the player's attributes (Meter_Rare and so on), so it works on the client.
-GameConfig.Meters = Balance.Meters
-GameConfig.LuckyThrow = Balance.LuckyThrow
-function GameConfig.readLuck(player: Player): Luck
-	local luck: Luck = { Throws = 0, LuckyAt = math.huge, LuckyDone = true, Meters = {}, Hatched = {} }
-	for _, meter in Balance.Meters do
-		luck.Meters[meter.Tier] = player:GetAttribute("Meter_" .. meter.Tier) or 0
-	end
-	for name in string.gmatch(player:GetAttribute("HatchedIn") or "", "[^,]+") do
-		luck.Hatched[name] = true
-	end
-	return luck
 end
 
 GameConfig.Reveal = {

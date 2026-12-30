@@ -115,25 +115,6 @@ Balance.Bounces = {
 -- METEOR SHOWER, in seconds. Boost multiplies luck, Distance the throw.
 Balance.Meteor = { Every = 15 * 60, Length = 2 * 60, Boost = 3, Distance = 1.5 }
 
--- LUCKY METER: this many throws without this rarity or better guarantee one. Getting one
--- on the way starts that count again. Over the last quarter the chance climbs from 0 to
--- Climb extra, and the last throw is certain.
-Balance.Meters = {
-	{ Tier = "Rare", Throws = 10 },
-	{ Tier = "Epic", Throws = 40 },
-	{ Tier = "Legendary", Throws = 120 },
-	{ Tier = "Mythic", Throws = 400 },
-}
-Balance.MeterQuarter = 0.25
-Balance.MeterClimb = 0.3
-
--- THE LUCKY THROW: once per player, on a random throw from From to To, at least this
--- rarity and at least this size; and bigger, up to MaxSize, until it earns Worth times
--- what the whole pen earns.
-Balance.LuckyThrow = { From = 8, To = 15, Tier = "Epic", Size = "Big", MaxSize = "Giant", Worth = 0.75 }
--- The first hatch in every biome after the first.
-Balance.FirstHatchTier = "Rare"
-
 -- REBIRTH: strength and money start again, for more money and distance forever.
 Balance.Rebirth = { Cost = 500e3, CostGrow = 9, Strength = 180, StrengthGrow = 25, Money = 0.5, Distance = 0.25 }
 

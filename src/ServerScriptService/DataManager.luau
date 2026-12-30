@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local GameConfig = require(game:GetService("ReplicatedStorage").Modules.GameConfig)
+local HiddenLuck = require(script.Parent.HiddenLuck)
 
 local DataManager = {}
 
@@ -54,34 +55,8 @@ local function newData(): any
 		Slingshot = "Wooden", OwnedSlingshots = { "Wooden" },
 		Settings = { FastReveal = false, ReduceEffects = false, OthersEffects = "Full", MusicVolume = 1, EffectsVolume = 1 },
 		LastSeen = 0,
-		Luck = GameConfig.newLuck(math.random), -- the Lucky Meter, the lucky throw and first hatches
+		Luck = HiddenLuck.newLuck(math.random),
 	}
-end
-
--- A save from before the Lucky Meter gets a new one, with its lucky throw still to come.
--- Damaged numbers start again; what is fine stays.
-local function readLuck(saved: any): any
-	local luck = GameConfig.newLuck(math.random)
-	if type(saved) ~= "table" then
-		return luck
-	end
-	local function count(value: any, default: number): number
-		return if type(value) == "number" and value >= 0 and value < math.huge then math.floor(value) else default
-	end
-	luck.Throws = count(saved.Throws, 0)
-	if type(saved.LuckyAt) == "number" and saved.LuckyAt <= GameConfig.LuckyThrow.To then
-		luck.LuckyAt = count(saved.LuckyAt, luck.LuckyAt)
-	end
-	luck.LuckyDone = saved.LuckyDone == true
-	for tier in luck.Meters do
-		luck.Meters[tier] = count(if type(saved.Meters) == "table" then saved.Meters[tier] else nil, 0)
-	end
-	for _, biome in GameConfig.Biomes do
-		if type(saved.Hatched) == "table" and saved.Hatched[biome.Name] == true then
-			luck.Hatched[biome.Name] = true
-		end
-	end
-	return luck
 end
 
 -- A value of the wrong kind becomes that of a new save; what is fine stays.
@@ -152,7 +127,7 @@ local function migrate(data: any, saved: any)
 	if saved.Luck == nil then
 		data.StrengthBought = GameConfig.convertStrength(data.StrengthBought) -- a save from before the smaller upgrades
 	end
-	data.Luck = readLuck(saved.Luck)
+	data.Luck = HiddenLuck.readLuck(saved.Luck, math.random)
 	local slots, backpack = {}, {}
 	local function keep(pet: any)
 		local good = check(pet)

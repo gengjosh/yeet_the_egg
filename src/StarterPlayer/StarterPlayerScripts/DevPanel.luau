@@ -174,6 +174,18 @@ function DevPanel.start(ui: any)
 		force("SIZE", "Size", "Size", fromLayer(GameConfig.Sizes))
 		force("SKIN", "Skin", "Skin", fromLayer(GameConfig.Mutations))
 
+		-- Everything here is written by the server.
+		local counterTitle = heading("")
+		local counters = grid(3, 60)
+		for index, item in state.Counters.Items do
+			local _, label = add(counters, item.Text, OFF, function()
+				ask("Counter", item.Id)
+			end)
+			table.insert(refreshers, function()
+				counterTitle.Text, label.Text = state.Counters.Title, state.Counters.Items[index].Text
+			end)
+		end
+
 		heading("METEOR SHOWER (whole server)")
 		local meteor = grid(1, 68)
 		local _, meteorLabel = add(meteor, "START", rgb(235, 90, 40), function()

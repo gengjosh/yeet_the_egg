@@ -13,8 +13,6 @@ local round, outline, shade, text, plain, button = Kit.round, Kit.outline, Kit.s
 local rgb = Color3.fromRGB
 type Spring = Kit.Spring
 
-local LUCK_ROOM = 151 -- height of the Lucky Meter (UILuck), which sits under the next-upgrade card
-
 return function(ui: any, screen: ScreenGui)
 	-- PLACES. Every HUD part says where it lives on this kind of screen, and how far it
 	-- slides away for a flight. `kind` is "Desktop", "Tablet" or "Phone"; `bottom` is how
@@ -257,7 +255,7 @@ return function(ui: any, screen: ScreenGui)
 		-- Desktop: higher up, so the long hint over a creature you hold fits beneath it.
 		local gap = if kind == "Desktop" then 50 else 14
 		offer.AnchorPoint = Vector2.new(1, if phone then 0 else 1)
-		return if phone then UDim2.new(1, -12, 0, -8) else UDim2.new(1, -14, 1, -(bottom + LUCK_ROOM + gap)), UDim2.new()
+		return if phone then UDim2.new(1, -12, 0, -8) else UDim2.new(1, -14, 1, -(bottom + gap)), UDim2.new()
 	end)
 
 	-- The HUD slides away for a flight and comes back after it.
