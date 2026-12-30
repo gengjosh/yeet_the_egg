@@ -26,18 +26,16 @@ local LOAD_LOGO = { Width = 0.86, Height = 0.46, Y = 0.42 }
 local END_LOGO = { Width = 0.8, Height = 0.33, Y = 0.19 } -- above the four heads, over the upper bar
 local SKY_LIFT = 0.35 -- seconds in which the loading sky slides up off the Meadow
 
--- One row per portal. Y: middle of the word, away from where the egg is in that shot.
-local PORTALS = {
-	{ Size = 122, Y = 0.235, Turn = -3, Color = rgb(70, 225, 80) },
-	{ Size = 140, Y = 0.24, Turn = 2, Color = rgb(110, 214, 255) },
-	{ Size = 158, Y = 0.245, Turn = -3, Color = rgb(255, 196, 24) },
-	{ Size = 178, Y = 0.76, Turn = 3, Color = rgb(255, 112, 20) },
-	{ Size = 204, Y = 0.255, Turn = -2, Color = rgb(255, 80, 210), Rainbow = true },
-} :: { any }
-local PORTAL_SECONDS = 0.95 -- from slam to gone
+-- The biome's name, small, in the left corner of the lower bar.
+local PLACES = {
+	rgb(156, 238, 98), rgb(66, 206, 98), rgb(255, 190, 64), rgb(178, 230, 255), rgb(255, 120, 210),
+	rgb(196, 134, 255), rgb(255, 116, 52), rgb(64, 218, 224), rgb(255, 226, 128),
+}
+local RAINBOW = 5 -- this one gets all the colours
+local PLACE = { Size = 44, Smallest = 24, In = 0.2, Out = 0.1 } -- text sizes, and seconds to slide in and out
 -- The names of the creatures are in the lower bar, tinted like their owner.
 local NAME_SIZE, TAG_SIZE = 82, 30
-local TINTS = { rgb(255, 150, 90), rgb(120, 170, 255), rgb(90, 225, 215), rgb(214, 160, 255) }
+local TINTS = { rgb(255, 150, 90), rgb(90, 225, 215), rgb(214, 160, 255), rgb(120, 170, 255) } -- in the order of IntroConfig.Creatures
 local NAME_SECONDS = 0.96
 local SLAM, FROM, LEAVE, FADE = 0.13, 2.3, 0.1, 0.2 -- FADE: in and out with the calm setting
 
@@ -58,8 +56,10 @@ local ground: Frame
 local egg: Frame, eggScale: UIScale, shadow: Frame
 local rail: Frame, railScale: UIScale, fill: Frame, percent: TextLabel
 local top: Frame, bottom: Frame
-type Word = { Root: any, Scale: UIScale, Fit: number, Text: string, Rainbow: UIGradient? }
-local portalWords: { Word } = {}
+type Word = { Root: any, Scale: UIScale, Fit: number, Text: string }
+local place: any, placeText: TextLabel, placeBrick: Frame, placePaint: UIGradient
+local placeIndex, placeSize = 0, 0
+local placeAt = UDim2.new()
 local names: { { Word: Word, Tag: Frame, TagScale: UIScale } } = {}
 local logo: any = nil
 local skip: TextButton, skipScale: UIScale, skipFace: Frame, skipText: TextLabel
@@ -87,7 +87,7 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 end
 
 -- A thick, shiny word: outline and side below, the coloured face on top.
-local function newWord(parent: Instance, text: string, light: Color3, color: Color3, zIndex: number, rainbow: boolean?): Word
+local function newWord(parent: Instance, text: string, light: Color3, color: Color3, zIndex: number): Word
 	-- No TextSize can be over 100, so words are made at 100 and scaled. There is room around them
 	-- because a canvas group cuts off what sticks out.
 	local size = UDim2.fromOffset(Logo.textWidth(text, 100) + 100, 140)
@@ -97,14 +97,11 @@ local function newWord(parent: Instance, text: string, light: Color3, color: Col
 		label(root, text, 100, color:Lerp(INK, 0.45), 2), label(root, text, 100, WHITE, 3),
 	}
 	labels[2].Position, labels[3].Position = UDim2.fromScale(0.5, 0.545), UDim2.fromScale(0.5, 0.54)
-	local gradient = make("UIGradient", {
-		Rotation = if rainbow then 0 else 90,
-		Color = if rainbow then Kit.RAINBOW else ColorSequence.new({
-			ColorSequenceKeypoint.new(0, light), ColorSequenceKeypoint.new(0.46, light:Lerp(color, 0.4)),
-			ColorSequenceKeypoint.new(0.47, color), ColorSequenceKeypoint.new(1, color:Lerp(INK, 0.1)),
-		}),
-	}, labels[4])
-	local word: Word = { Root = root, Scale = make("UIScale", {}, root), Fit = 1, Text = text, Rainbow = if rainbow then gradient else nil }
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, light), ColorSequenceKeypoint.new(0.46, light:Lerp(color, 0.4)),
+		ColorSequenceKeypoint.new(0.47, color), ColorSequenceKeypoint.new(1, color:Lerp(INK, 0.1)),
+	}) }, labels[4])
+	local word: Word = { Root = root, Scale = make("UIScale", {}, root), Fit = 1, Text = text }
 	root.Parent = parent
 	return word
 end
@@ -114,7 +111,7 @@ local function fitWord(word: Word, pixels: number, widest: number, at: UDim2)
 	word.Root.Position = at
 end
 -- age: seconds since it came. lasts: seconds until it is gone.
-local function poseWord(word: Word, age: number, lasts: number, turn: number): boolean
+local function poseWord(word: Word, age: number, lasts: number): boolean
 	local visible = age >= 0 and age < lasts
 	word.Root.Visible = visible
 	if visible then
@@ -124,10 +121,6 @@ local function poseWord(word: Word, age: number, lasts: number, turn: number): b
 		else
 			local leave = math.clamp((age - lasts + LEAVE) / LEAVE, 0, 1)
 			word.Scale.Scale = math.max(word.Fit * (Logo.slam(age, SLAM, FROM) + 0.05 * age) * (1 - leave * leave), 0.01)
-			word.Root.Rotation = turn * (1 + 2 * (1 - math.clamp(age / SLAM, 0, 1)))
-		end
-		if word.Rainbow and not calm then
-			word.Rainbow.Offset = Vector2.new(math.sin(age * 5) * 0.25, 0)
 		end
 	end
 	return visible
@@ -211,10 +204,6 @@ local function buildShow()
 		return make("Frame", { Name = "Bar", BackgroundColor3 = Color3.new(), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, at), Position = UDim2.fromScale(0, at), Size = UDim2.fromScale(1, BAR), Visible = false, ZIndex = 2 }, parent)
 	end
 	top, bottom = bar(0), bar(1)
-	for index, portal in Config.Tour do
-		local look = PORTALS[index] or PORTALS[#PORTALS]
-		portalWords[index] = newWord(parent, portal.Biome, look.Color:Lerp(WHITE, 0.6), look.Color, 4, look.Rainbow)
-	end
 	local pink = GameConfig.Tiers.Mythic.Color
 	for index, creature in Config.Creatures do
 		local word = newWord(parent, string.upper(creature.Name), WHITE, TINTS[index] or WHITE, 5)
@@ -249,6 +238,15 @@ local function buildShow()
 	skip.Activated:Connect(function()
 		IntroScreen.onSkip()
 	end)
+
+	place = make(if calm then "CanvasGroup" else "Frame", { Name = "Place", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Visible = false }, safe)
+	placeBrick = make("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.54), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2 }, place)
+	make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, placeBrick)
+	local stud = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromScale(0.5, 0.26), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, placeBrick)
+	make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, stud)
+	placeText = label(place, "", 40, WHITE, 1) -- on black: it needs no outline
+	placeText.TextXAlignment = Enum.TextXAlignment.Left
+	placePaint = make("UIGradient", {}, placeText)
 	safe.Parent = parent.Parent
 end
 
@@ -276,10 +274,13 @@ local function layout()
 		skip.Size = UDim2.fromOffset(wide, high)
 		skip.Position = UDim2.new(1, -math.max(14 * unit, 8), 1, -math.max((bar - high) / 2 - math.max(all.Max.Y - clear.Max.Y, 0), 2)) -- in the middle of the bar, if that is clear
 		skipText.TextSize = high * 0.62
-		for index, word in portalWords do
-			local look = PORTALS[index] or PORTALS[#PORTALS]
-			fitWord(word, look.Size * unit, size.X * 0.8, UDim2.fromScale(0.5, look.Y))
-		end
+		placeSize = math.clamp(PLACE.Size * unit, PLACE.Smallest, 100)
+		local block = placeSize * 0.5
+		place.Size = UDim2.fromOffset(Logo.textWidth("SUNKEN KINGDOM", placeSize) + placeSize * 1.2, placeSize * 1.3)
+		placeAt = UDim2.new(0, math.max(16 * unit, 10), 1, -math.max(bar / 2 - math.max(all.Max.Y - clear.Max.Y, 0), placeSize * 0.6))
+		placeBrick.Size = UDim2.fromOffset(block, block)
+		placeText.Position = UDim2.new(0.5, placeSize * 0.8, 0.5, 0)
+		placeText.TextSize = placeSize
 		-- Between two Skip buttons, so that a long name stays in the middle and clear of it.
 		-- What a notch takes on the right counts too.
 		local widest = size.X - 2 * (wide + 44 * unit + math.max(all.Max.X - clear.Max.X, 0))
@@ -387,12 +388,36 @@ function IntroScreen.step(_dt: number, time: number)
 	top.Size, bottom.Size = bar, bar
 	top.Visible, bottom.Visible = s < 1, s < 1
 
-	for index, word in portalWords do
-		poseWord(word, time - Config.Tour[index].Enter, PORTAL_SECONDS, (PORTALS[index] or PORTALS[#PORTALS]).Turn)
+	-- Which biome the egg is in. Its name slides in from the edge, and out again for the next.
+	local index, tour = 0, Config.Tour
+	while tour[index + 1] and time >= tour[index + 1].Enter do
+		index += 1
+	end
+	place.Visible = index > 0 and time < Events.Impact
+	if place.Visible then
+		if index ~= placeIndex then
+			placeIndex = index
+			placeText.Text = string.upper(tour[index].Biome)
+			local color = PLACES[index] or WHITE
+			placePaint.Color = if index == RAINBOW then Kit.RAINBOW else ColorSequence.new(color)
+			placeBrick.BackgroundColor3 = color;
+			(placeBrick:FindFirstChildOfClass("Frame") :: Frame).BackgroundColor3 = color:Lerp(WHITE, 0.35)
+		end
+		local age = time - tour[index].Enter
+		local left = (if tour[index + 1] then tour[index + 1].Enter else Events.Impact) - time
+		local s = math.clamp(math.min(age / PLACE.In, left / PLACE.Out), 0, 1)
+		if calm then
+			place.GroupTransparency = 1 - s
+			place.Position = placeAt
+		else
+			place.Position = placeAt - UDim2.fromOffset((1 - s) ^ 2 * place.Size.X.Offset * 1.1, 0)
+		end
 	end
 	for index, name in names do
 		local age = time - Config.Creatures[index].Rise
-		name.Tag.Visible = poseWord(name.Word, age, NAME_SECONDS, 0) and (calm or age > 0.12)
+		-- The last one stays until all four are seen together.
+		local lasts = if index == #names then Events.Wide - Config.Creatures[index].Rise else NAME_SECONDS
+		name.Tag.Visible = poseWord(name.Word, age, lasts) and (calm or age > 0.12)
 		name.TagScale.Scale = math.max(math.max(unit, 0.55) * (if calm then 1 else Logo.back((age - 0.12) / 0.16)), 0.01)
 	end
 
@@ -416,10 +441,9 @@ function IntroScreen.stop()
 	end
 	gui, logo = nil, nil
 	table.clear(clouds)
-	table.clear(portalWords)
 	table.clear(names)
 	built, calls, shown, lastLoad, laid = 0, 0, 0, 0, Vector2.zero
-	skipSince, liftSince = nil, nil
+	skipSince, liftSince, placeIndex = nil, nil, 0
 end
 
 return IntroScreen
