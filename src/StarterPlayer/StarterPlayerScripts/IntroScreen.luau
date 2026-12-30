@@ -1,5 +1,5 @@
 --!strict
--- IntroScreen: what the intro draws on the screen: loading screen, black bars, names, logo and
+-- IntroScreen: what the intro draws on the screen: loading screen, black bars, biome names, logo and
 -- the Skip button. IntroLogo builds the logo; IntroSound hears the same events.
 -- Everything follows from the time that step() is given, so there is nothing to undo after a jump.
 local GuiService = game:GetService("GuiService")
@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Config = require(Modules:WaitForChild("IntroConfig"))
-local GameConfig = require(Modules:WaitForChild("GameConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Logo = require(script.Parent:WaitForChild("IntroLogo"))
 local UIIcons = require(script.Parent:WaitForChild("UIIcons"))
@@ -33,11 +32,6 @@ local PLACES = {
 }
 local RAINBOW = 5 -- this one gets all the colours
 local PLACE = { Size = 44, Smallest = 24, In = 0.2, Out = 0.1 } -- text sizes, and seconds to slide in and out
--- The names of the creatures are in the lower bar, tinted like their owner.
-local NAME_SIZE, TAG_SIZE = 82, 30
-local TINTS = { rgb(255, 150, 90), rgb(90, 225, 215), rgb(214, 160, 255), rgb(120, 170, 255) } -- in the order of IntroConfig.Creatures
-local NAME_SECONDS = 0.96
-local SLAM, FROM, LEAVE, FADE = 0.13, 2.3, 0.1, 0.2 -- FADE: in and out with the calm setting
 
 local SKIP_MIN = 44 -- pixels; a finger needs that much
 
@@ -56,11 +50,9 @@ local ground: Frame
 local egg: Frame, eggScale: UIScale, shadow: Frame
 local rail: Frame, railScale: UIScale, fill: Frame, percent: TextLabel
 local top: Frame, bottom: Frame
-type Word = { Root: any, Scale: UIScale, Fit: number, Text: string }
 local place: any, placeText: TextLabel, placeBrick: Frame, placePaint: UIGradient
 local placeIndex, placeSize = 0, 0
 local placeAt = UDim2.new()
-local names: { { Word: Word, Tag: Frame, TagScale: UIScale } } = {}
 local logo: any = nil
 local skip: TextButton, skipScale: UIScale, skipFace: Frame, skipText: TextLabel
 local skipSince: number? = nil
@@ -84,46 +76,6 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 		make("UIStroke", { Color = INK, Thickness = stroke, StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize }, made)
 	end
 	return made
-end
-
--- A thick, shiny word: outline and side below, the coloured face on top.
-local function newWord(parent: Instance, text: string, light: Color3, color: Color3, zIndex: number): Word
-	-- No TextSize can be over 100, so words are made at 100 and scaled. There is room around them
-	-- because a canvas group cuts off what sticks out.
-	local size = UDim2.fromOffset(Logo.textWidth(text, 100) + 100, 140)
-	local root = make(if calm then "CanvasGroup" else "Frame", { BackgroundTransparency = 1, AnchorPoint = MIDDLE, Size = size, Visible = false, ZIndex = zIndex }, nil)
-	local labels = {
-		label(root, text, 100, INK, 1, 0.075), label(root, text, 100, INK, 1, 0.075),
-		label(root, text, 100, color:Lerp(INK, 0.45), 2), label(root, text, 100, WHITE, 3),
-	}
-	labels[2].Position, labels[3].Position = UDim2.fromScale(0.5, 0.545), UDim2.fromScale(0.5, 0.54)
-	make("UIGradient", { Rotation = 90, Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, light), ColorSequenceKeypoint.new(0.46, light:Lerp(color, 0.4)),
-		ColorSequenceKeypoint.new(0.47, color), ColorSequenceKeypoint.new(1, color:Lerp(INK, 0.1)),
-	}) }, labels[4])
-	local word: Word = { Root = root, Scale = make("UIScale", {}, root), Fit = 1, Text = text }
-	root.Parent = parent
-	return word
-end
--- pixels: the text size wanted. widest: it shrinks to stay narrower than this.
-local function fitWord(word: Word, pixels: number, widest: number, at: UDim2)
-	word.Fit = math.min(pixels / 100, widest / Logo.textWidth(word.Text, 100))
-	word.Root.Position = at
-end
--- age: seconds since it came. lasts: seconds until it is gone.
-local function poseWord(word: Word, age: number, lasts: number): boolean
-	local visible = age >= 0 and age < lasts
-	word.Root.Visible = visible
-	if visible then
-		if calm then
-			word.Scale.Scale = word.Fit
-			word.Root.GroupTransparency = 1 - math.clamp(math.min(age, lasts - age) / FADE, 0, 1)
-		else
-			local leave = math.clamp((age - lasts + LEAVE) / LEAVE, 0, 1)
-			word.Scale.Scale = math.max(word.Fit * (Logo.slam(age, SLAM, FROM) + 0.05 * age) * (1 - leave * leave), 0.01)
-		end
-	end
-	return visible
 end
 
 -- BUILDING ---------------------------------------------------------------------------
@@ -204,16 +156,6 @@ local function buildShow()
 		return make("Frame", { Name = "Bar", BackgroundColor3 = Color3.new(), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, at), Position = UDim2.fromScale(0, at), Size = UDim2.fromScale(1, BAR), Visible = false, ZIndex = 2 }, parent)
 	end
 	top, bottom = bar(0), bar(1)
-	local pink = GameConfig.Tiers.Mythic.Color
-	for index, creature in Config.Creatures do
-		local word = newWord(parent, string.upper(creature.Name), WHITE, TINTS[index] or WHITE, 5)
-		local tag = make("Frame", { AnchorPoint = MIDDLE, Size = UDim2.fromOffset(196, 34), BorderSizePixel = 0, Visible = false, ZIndex = 6 }, parent)
-		Kit.round(tag, 9)
-		Kit.shade(tag, pink)
-		border(tag, 5, 34)
-		label(tag, "MYTHICAL", TAG_SIZE, WHITE, 2, 0.1)
-		names[index] = { Word = word, Tag = tag, TagScale = make("UIScale", {}, tag) }
-	end
 	logo = Logo.make(parent, calm)
 	logo.Root.ZIndex = 12
 
@@ -281,13 +223,6 @@ local function layout()
 		placeBrick.Size = UDim2.fromOffset(block, block)
 		placeText.Position = UDim2.new(0.5, placeSize * 0.8, 0.5, 0)
 		placeText.TextSize = placeSize
-		-- Between two Skip buttons, so that a long name stays in the middle and clear of it.
-		-- What a notch takes on the right counts too.
-		local widest = size.X - 2 * (wide + 44 * unit + math.max(all.Max.X - clear.Max.X, 0))
-		for _, name in names do
-			fitWord(name.Word, math.min(NAME_SIZE * unit, bar * 0.86), widest, UDim2.new(0.5, 0, 1, -bar * 0.4))
-			name.Tag.Position = UDim2.new(0.5, 0, 1, -bar)
-		end
 	end
 end
 local function build(upTo: number)
@@ -413,14 +348,6 @@ function IntroScreen.step(_dt: number, time: number)
 			place.Position = placeAt - UDim2.fromOffset((1 - s) ^ 2 * place.Size.X.Offset * 1.1, 0)
 		end
 	end
-	for index, name in names do
-		local age = time - Config.Creatures[index].Rise
-		-- The last one stays until all four are seen together.
-		local lasts = if index == #names then Events.Wide - Config.Creatures[index].Rise else NAME_SECONDS
-		name.Tag.Visible = poseWord(name.Word, age, lasts) and (calm or age > 0.12)
-		name.TagScale.Scale = math.max(math.max(unit, 0.55) * (if calm then 1 else Logo.back((age - 0.12) / 0.16)), 0.01)
-	end
-
 	if time >= Events.Logo and time < Events.Home then
 		placeLogo(END_LOGO)
 		logo.pose(time - Events.Logo, math.clamp((time - Events.LogoOut) / (Events.Home - Events.LogoOut), 0, 1))
@@ -441,7 +368,6 @@ function IntroScreen.stop()
 	end
 	gui, logo = nil, nil
 	table.clear(clouds)
-	table.clear(names)
 	built, calls, shown, lastLoad, laid = 0, 0, 0, 0, Vector2.zero
 	skipSince, liftSince, placeIndex = nil, nil, 0
 end
