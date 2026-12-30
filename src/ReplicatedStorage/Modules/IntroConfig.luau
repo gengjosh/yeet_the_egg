@@ -13,7 +13,11 @@ local IntroConfig = {
 	Length = 32,
 	SkipAfter = 2, -- seconds before the Skip button shows
 	LoadLimit = 10, -- seconds of loading before the game starts without the intro
-	LogoAtLoad = 1.1, -- the logo over the Meadow, at the end of the loading screen
+	LogoAtLoad = 1.1, -- seconds of the logo over the Meadow, at the end of the loading screen
+	LogoEye = v(-46, 22, 0), LogoLook = v(120, 30, 0),
+	LoadStops = { 150, 800, 1700, 3000, 4300, 5700, 7100, 8400, 9600 }, -- X, each looked at once behind the loading screen
+	LoadStopSeconds = 0.35,
+	ViewRange = 1500, ChunksPerFrame = 8, -- scenery around the camera, more than while playing
 
 	Shots = {
 		{ Name = "Arrival", At = 0 },
@@ -26,20 +30,21 @@ local IntroConfig = {
 	},
 
 	-- WHERE (studs)
-	Pad = v(-10, 1, 0),
+	Pad = v(-13, 1, 0),
 	HomeX = -25, -- in the player's own lane, a few steps from the launch pad
-	Stage = v(9672, -5, 0), -- the tiny player in the wide shot
-	SlingshotScale = 0.72, -- in the player's hands
+	Cleared = { { "Finish" }, { "Biome9_SkyTemple", "Backdrop" } }, -- in YeetMap: what the explosion takes away
+	Stage = v(9716, -5, 0), -- the tiny player in the wide shot
+	SlingshotScale = 0.5, SmallScale = 0.34, -- in the player's hands: the best one, and the one that drops
 
-	-- What happens when. Every part of the intro hears about these.
+	-- What happens when. Every part of the intro hears about these, and about PortalIn, PortalOut
+	-- and Rise with the number of the portal or creature.
 	Events = {
-		{ At = 0, Name = "Comet" }, { At = 3.2, Name = "Slam" }, { At = 4, Name = "Charge" },
-		{ At = 7.72, Name = "Silence" }, { At = 8, Name = "Release" }, { At = 9.35, Name = "Snap" },
-		{ At = 20, Name = "Freeze" }, { At = 20.55, Name = "Explode" }, { At = 25.6, Name = "Wide" },
-		{ At = 27, Name = "Logo" }, { At = 28.9, Name = "LogoOut" }, { At = 29, Name = "Home" },
-		{ At = 29.3, Name = "Beam" }, { At = 30.2, Name = "Shatter" }, { At = 30.75, Name = "Bonk" },
-		{ At = 31.15, Name = "Catch" }, { At = 31.45, Name = "Curtain" },
+		Comet = 0, Slam = 3.2, Charge = 4, Silence = 7.72, Release = 8, Snap = 9.35,
+		Freeze = 20, Explode = 20.55, Wide = 25.6, Logo = 27, LogoOut = 28.9,
+		Home = 29, Beam = 29.3, Shatter = 30.2, Bonk = 30.75, Catch = 31.15, Curtain = 31.45,
 	},
+	-- When the player shows up in the dust, and when they pull back.
+	Hands = { Appear = 3.2, DrawFrom = 4.3, DrawTo = 6.6 },
 
 	Comet = {
 		{ At = 0, X = 10300, Y = 760, Z = 60 }, { At = 0.75, X = 9500, Y = 520, Z = 0 },
@@ -58,9 +63,9 @@ local IntroConfig = {
 	-- Seconds and studs around a portal in which the egg is slow.
 	Slow = { Before = 0.2, After = 0.24, In = 46, Out = 34 },
 	Egg = {
-		Size = 4.6, EndSize = 11,
+		HeldSize = 2, Size = 4.6, EndSize = 11,
 		Between = {
-			{ At = 8, X = -6, Y = 5.6, Z = 0 }, { At = 8.12, X = -2, Y = 6, Z = 0 }, { At = 9.35, X = 15, Y = 9, Z = 0 },
+			{ At = 8, X = -11, Y = 5.2, Z = 0 }, { At = 8.12, X = -6, Y = 5.8, Z = 0 }, { At = 9.35, X = 15, Y = 9, Z = 0 },
 			{ At = 11.9, X = 1000, Y = 13, Z = -20 }, { At = 13.8, X = 3000, Y = 17, Z = 18 },
 			{ At = 15.7, X = 5000, Y = 48, Z = -14 }, { At = 17.6, X = 6900, Y = 15, Z = 20 },
 			{ At = 19.5, X = 9250, Y = 36, Z = 0 }, { At = 20, X = 9742, Y = 38, Z = 0 },
@@ -70,12 +75,12 @@ local IntroConfig = {
 	-- At: where it stands. Rise: when it comes up. Turn: degrees to the side, Eye and Look: its own
 	-- low shot, in heights from its feet.
 	Creatures = {
-		{ Name = "Cinderplate Scorpion", Tier = "Mythic", Rise = 21.6, At = v(9850, -5, -62), Turn = 12 },
-		{ Name = "Starveil Jellyfish", Tier = "Mythic", Rise = 22.6, At = v(9905, -5, 68), Turn = -10 },
-		{ Name = "Reefmane Sea Dragon", Tier = "Mythic", Rise = 23.6, At = v(9915, -5, -185), Turn = 24 },
-		{ Name = "Tempest Serpent", Tier = "Mythic", Rise = 24.6, At = v(9885, -5, 190), Turn = -24 },
+		{ Name = "Cinderplate Scorpion", Tier = "Mythic", Rise = 21.6, At = v(9880, -5, -58), Turn = 12 },
+		{ Name = "Starveil Jellyfish", Tier = "Mythic", Rise = 22.6, At = v(9880, -5, 50), Turn = -10 },
+		{ Name = "Reefmane Sea Dragon", Tier = "Mythic", Rise = 23.6, At = v(9895, -5, -178), Turn = 36 },
+		{ Name = "Tempest Serpent", Tier = "Mythic", Rise = 24.6, At = v(9895, -5, 162), Turn = -34 },
 	},
-	Solo = { Eye = v(-1.15, 0.07, 0.42), EyeEnd = v(-0.98, 0.1, -0.12), Look = v(0, 0.56, 0), Fov = 66, FovEnd = 58, Seconds = 1 },
+	Solo = { Eye = v(-1.5, 0.06, 0.5), EyeEnd = v(-1.25, 0.1, -0.15), Look = v(0, 0.48, 0), Fov = 66, FovEnd = 58, Seconds = 1 },
 
 	Camera = {
 		-- 1 ARRIVAL: through the clouds, over the whole map, down onto the pad
@@ -84,15 +89,15 @@ local IntroConfig = {
 		{ At = 1.6, Frame = "Comet", Eye = v(92, 40, -26), Look = v(-240, -95, 0), Fov = 92, Roll = -6 },
 		{ At = 2.55, Frame = "Comet", Eye = v(84, 34, 20), Look = v(-220, -80, 0), Fov = 96, Roll = 5 },
 		{ At = 2.95, Frame = "Comet", Eye = v(60, 34, 6), Look = v(-120, -80, 0), Fov = 100, Roll = 0 },
-		{ At = 3.02, Frame = "Pad", Eye = v(21, 1.4, 11), Look = v(4, 13, 0), Fov = 74, Roll = -4, Cut = true },
-		{ At = 3.2, Frame = "Pad", Eye = v(20, 1.5, 10.5), Look = v(0, 4, 0), Fov = 78, Roll = 3 },
-		{ At = 4, Frame = "Pad", Eye = v(12, 1.5, 7.5), Look = v(0, 3.7, 0), Fov = 56, Roll = 0 },
+		{ At = 3.02, Frame = "Pad", Eye = v(10.5, 1.2, 9), Look = v(3, 11, 0), Fov = 80, Roll = -4, Cut = true },
+		{ At = 3.2, Frame = "Pad", Eye = v(10, 1.2, 8.6), Look = v(0, 4, 0), Fov = 84, Roll = 3 },
+		{ At = 4, Frame = "Pad", Eye = v(6.5, 1.3, 6.6), Look = v(0, 3.6, 0), Fov = 62, Roll = 0 },
 		-- 2 CHARGE: low and slowly around the player
-		{ At = 4, Frame = "Pad", Eye = v(9.5, 0.9, 6.5), Look = v(0, 4, 0), Fov = 60, Cut = true },
-		{ At = 5.2, Frame = "Pad", Eye = v(10.5, 1.1, -3.5), Look = v(0.4, 4.1, 0), Fov = 57 },
-		{ At = 6.4, Frame = "Pad", Eye = v(3.5, 1.4, -9.6), Look = v(0.2, 4.2, 0), Fov = 54 },
-		{ At = 7.72, Frame = "Pad", Eye = v(-6.2, 2.4, -5.6), Look = v(3, 4.7, 0), Fov = 46, Roll = 3 },
-		{ At = 8, Frame = "Pad", Eye = v(-6.4, 2.4, -5.3), Look = v(3, 4.7, 0), Fov = 40, Roll = 4 },
+		{ At = 4, Frame = "Pad", Eye = v(8.5, 0.9, 3.8), Look = v(0.3, 3.9, 0), Fov = 62, Cut = true },
+		{ At = 5.2, Frame = "Pad", Eye = v(6.8, 1, 7), Look = v(0.4, 4, 0), Fov = 58 },
+		{ At = 6.4, Frame = "Pad", Eye = v(2.5, 1.2, 8.8), Look = v(0.6, 4, 0), Fov = 52 },
+		{ At = 7.72, Frame = "Pad", Eye = v(-3.4, 1.7, 7.8), Look = v(1.6, 4.4, 0), Fov = 46, Roll = -3 },
+		{ At = 8, Frame = "Pad", Eye = v(-3.6, 1.7, 7.6), Look = v(1.6, 4.4, 0), Fov = 40, Roll = -4 },
 		-- 3 LAUNCH: the egg in slow motion, then gone
 		{ At = 8, Frame = "Egg", Eye = v(8.5, -1.6, -8), Look = v(-1.5, 0.4, 0), Fov = 64, Roll = -6, Cut = true },
 		{ At = 8.7, Frame = "Egg", Eye = v(3, -0.4, -9.5), Look = v(0, 0.2, 0), Fov = 50, Roll = 0 },
@@ -130,14 +135,14 @@ local IntroConfig = {
 		{ At = 20.8, Frame = "Egg", Eye = v(-150, -30, -30), Look = v(60, 20, 0), Fov = 96, Roll = -3 },
 		{ At = 21.6, Frame = "Egg", Eye = v(-185, -34, 0), Look = v(60, 24, 0), Fov = 78, Roll = 0 },
 		-- all four over the tiny player; the logo comes over the same shot
-		{ At = 25.6, Frame = "Stage", Eye = v(-26, 2, 9), Look = v(120, 46, 0), Fov = 74, Roll = -2, Cut = true },
-		{ At = 27, Frame = "Stage", Eye = v(-44, 5, 2), Look = v(120, 44, 0), Fov = 80, Roll = 0 },
-		{ At = 29, Frame = "Stage", Eye = v(-56, 8, -3), Look = v(120, 42, 0), Fov = 82, Roll = 0 },
+		{ At = 25.6, Frame = "Stage", Eye = v(-15, 2, 7), Look = v(120, 40, 0), Fov = 78, Roll = -2, Cut = true },
+		{ At = 27, Frame = "Stage", Eye = v(-24, 3, 2), Look = v(120, 36, 0), Fov = 84, Roll = 0 },
+		{ At = 29, Frame = "Stage", Eye = v(-30, 4, -3), Look = v(120, 34, 0), Fov = 86, Roll = 0 },
 		-- 6 BACK TO ZERO
-		{ At = 29, Frame = "Home", Eye = v(11, 1.6, 5), Look = v(0, 4, 0), Fov = 62, Roll = 0, Cut = true },
-		{ At = 30.2, Frame = "Home", Eye = v(9.5, 1.2, -2.5), Look = v(0, 7, 0), Fov = 66, Roll = 3 },
+		{ At = 29, Frame = "Home", Eye = v(11, 2.4, 6), Look = v(0, 4.6, 0), Fov = 62, Roll = 0, Cut = true },
+		{ At = 30.2, Frame = "Home", Eye = v(11.5, 1.6, 1.5), Look = v(0, 6.6, 0), Fov = 70, Roll = 3 },
 		{ At = 30.5, Frame = "Home", Eye = v(9.5, 3.5, -4), Look = v(0, 4.6, 0), Fov = 50, Roll = 0, Cut = true },
-		{ At = 31.15, Frame = "Home", Eye = v(8.6, 3.4, -3.2), Look = v(0, 3.8, 0), Fov = 46, Roll = 0 },
+		{ At = 31.15, Frame = "Home", Eye = v(8.8, 3.6, -3), Look = v(0, 3.7, 0), Fov = 48, Roll = 0 },
 		{ At = 31.25, Frame = "Home", Eye = v(-9, 5, 5), Look = v(3, 2.6, 0), Fov = 62, Roll = 0, Cut = true },
 		{ At = 32, Frame = "Home", Eye = v(-11.6, 6.2, 0), Look = v(0, 3.5, 0), Fov = 70, Roll = 0 },
 	} :: { any },

@@ -40,7 +40,7 @@ function IntroEgg.event(name: string, index: number, _late: boolean)
 end
 
 -- at: the middle of the egg, or nil while there is none. size: its height in studs.
-function IntroEgg.step(_dt: number, time: number, at: Vector3?, size: number, _speed: number)
+function IntroEgg.step(_dt: number, time: number, at: Vector3?, size: number, _speed: number, _comet: Vector3?)
 	if egg then
 		egg.Size = Vector3.one * size
 		egg.CFrame = if at then CFrame.new(at) else CFrame.new(0, -400, 0)

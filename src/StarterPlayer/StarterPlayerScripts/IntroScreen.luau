@@ -49,6 +49,12 @@ function IntroScreen.showSkip()
 	end
 end
 
+function IntroScreen.hideSkip()
+	if gui then
+		skip.Visible = false
+	end
+end
+
 function IntroScreen.event(name: string, index: number, _late: boolean)
 	if not gui then
 		return

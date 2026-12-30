@@ -21,17 +21,23 @@ local SKY_SPEED = 2.2
 type Chunk = { Item: Instance, From: number, To: number, Shown: boolean }
 local chunks: { Chunk } = {}
 
+local reach, perFrame = Config.ViewRange, PER_FRAME
+-- For the intro: a wider view that is filled faster. Without numbers it is back to normal.
+function BiomeView.setReach(range: number?, changes: number?)
+	reach, perFrame = range or Config.ViewRange, changes or PER_FRAME
+end
+
 local function updateChunks(x: number, shown: Instance, hidden: Instance)
 	local changes = 0
 	-- Nearest first matters only when flying fast, so look ahead a little.
 	for _, chunk in chunks do
 		local away = math.max(chunk.From - x, x - chunk.To, 0)
-		local show = away < Config.ViewRange + (if chunk.Shown then 60 else 0)
+		local show = away < reach + (if chunk.Shown then 60 else 0)
 		if show ~= chunk.Shown then
 			chunk.Shown = show
 			chunk.Item.Parent = if show then shown else hidden
 			changes += 1
-			if changes >= PER_FRAME then
+			if changes >= perFrame then
 				return
 			end
 		end

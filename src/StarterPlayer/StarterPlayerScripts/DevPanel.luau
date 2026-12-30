@@ -195,6 +195,17 @@ function DevPanel.start(ui: any)
 			meteorLabel.Text = if state.Meteor then "STOP THE METEOR SHOWER" else "START A METEOR SHOWER"
 		end)
 
+		heading("INTRO (only you see it)")
+		local intro = grid(4, 60)
+		add(intro, "PLAY INTRO", rgb(70, 190, 90), function()
+			ui.playIntro()
+		end)
+		for _, shot in require(ReplicatedStorage.Modules.IntroConfig).Shots do
+			add(intro, "TO " .. string.upper(shot.Name), OFF, function()
+				ui.playIntro(shot.At)
+			end)
+		end
+
 		heading("DANGER")
 		local danger = grid(1, 68)
 		local armedAt = -math.huge

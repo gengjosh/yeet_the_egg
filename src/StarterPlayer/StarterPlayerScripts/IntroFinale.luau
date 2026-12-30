@@ -19,7 +19,7 @@ function IntroFinale.build(stage: Instance)
 		PetFactory.placeOnGround(model, CFrame.new(spot.At.X, -600, spot.At.Z))
 		model:SetAttribute("NoPop", true)
 		model.Parent = stage
-		table.insert(stars, { Model = model, Spot = spot, Height = PetFactory.getHeight(pet) })
+		table.insert(stars, { Model = model, Spot = spot, Height = model:GetExtentsSize().Y })
 		task.wait()
 	end
 end

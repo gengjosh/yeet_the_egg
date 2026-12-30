@@ -27,6 +27,7 @@ local SlingshotView = require(script.Parent:WaitForChild("SlingshotView"))
 local BiomeView = require(script.Parent:WaitForChild("BiomeView"))
 local CreatureEffects = require(script.Parent:WaitForChild("CreatureEffects"))
 local MythicBeam = require(script.Parent:WaitForChild("MythicBeam"))
+local Intro = require(script.Parent:WaitForChild("Intro"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -43,6 +44,12 @@ PenLife.start(ui)
 CreatureEffects.start()
 GuideArrow.start()
 MeteorShower.start(ui)
+ui.playIntro = function(from: number?)
+	if not Intro.play(ui, from) then
+		ui.toast("Finish what you're doing first", false)
+	end
+end
+task.spawn(Intro.start, ui)
 
 local Launch = GameConfig.Launch
 local BASE_FOV = 70
