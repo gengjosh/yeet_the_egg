@@ -269,16 +269,15 @@ Remotes.ChargeRelease.OnServerEvent:Connect(function(player: Player, claimed: un
 	local maxDistance = GameConfig.getMaxDistance(GameConfig.getStrength(data.Level, data.StrengthBought), data.Rebirths)
 		* slingshot.Power * (if meteor then GameConfig.Meteor.Distance else 1)
 	local first = math.clamp(maxDistance * grade.Multiplier * rng:NextNumber(1 - Launch.Spread, 1 + Launch.Spread), Launch.MinThrow, GameConfig.MaxDistance)
-	-- The very first throw is a gift. The best distance records what the player
-	-- would have thrown without it, so real throws can still set a new best.
+	-- The very first throw is a gift. It counts as the best distance, or the goal
+	-- bar would say something else than the screen just did.
 	local isFirst = data.BestDistance == 0 and first < Launch.FirstThrowMin
-	local unaided = first
 	if isFirst then
 		first = rng:NextNumber(Launch.FirstThrowMin, Launch.FirstThrowMax)
 	end
 	local bounces = if isFirst then {} else GameConfig.rollBounces(first, random)
 	local total = if #bounces > 0 then bounces[#bounces].To else first
-	local score = math.floor(if isFirst then unaided else total)
+	local score = math.floor(total)
 	-- Everything is decided here, before the first frame of the animation. The
 	-- creature goes into the save now, so leaving mid-reveal can't lose it.
 	local dice = {}

@@ -69,7 +69,9 @@ local function readLuck(saved: any): any
 		return if type(value) == "number" and value >= 0 and value < math.huge then math.floor(value) else default
 	end
 	luck.Throws = count(saved.Throws, 0)
-	luck.LuckyAt = count(saved.LuckyAt, luck.LuckyAt)
+	if type(saved.LuckyAt) == "number" and saved.LuckyAt <= GameConfig.LuckyThrow.To then
+		luck.LuckyAt = count(saved.LuckyAt, luck.LuckyAt)
+	end
 	luck.LuckyDone = saved.LuckyDone == true
 	for tier in luck.Meters do
 		luck.Meters[tier] = count(if type(saved.Meters) == "table" then saved.Meters[tier] else nil, 0)
@@ -80,6 +82,37 @@ local function readLuck(saved: any): any
 		end
 	end
 	return luck
+end
+
+-- A value of the wrong kind becomes that of a new save; what is fine stays.
+local function repair(data: any)
+	local fresh = newData()
+	for key, default in fresh do
+		local value = data[key]
+		if type(default) == "number" then
+			if type(value) ~= "number" or value ~= value or value < default or value == math.huge then
+				data[key] = default
+			end
+		elseif type(default) == "string" and type(value) ~= "string" then
+			data[key] = default
+		end
+	end
+	for key, first in { OwnedTrails = "Basic", OwnedSlingshots = "Wooden" } do
+		local owned = { first }
+		for _, id in if type(data[key]) == "table" then data[key] else {} do
+			if type(id) == "string" and not table.find(owned, id) then
+				table.insert(owned, id)
+			end
+		end
+		data[key] = owned
+	end
+	local settings = if type(data.Settings) == "table" then data.Settings else {}
+	for name, default in fresh.Settings do
+		if settings[name] ~= nil and type(settings[name]) ~= type(default) then
+			settings[name] = default
+		end
+	end
+	data.Settings = settings
 end
 
 -- Brings a save from an older version up to date. Runs on every load.
@@ -95,6 +128,15 @@ local function migrate(data: any, saved: any)
 		if not GameConfig.Tiers[pet.Tier] then
 			pet.Tier = "Common"
 		end
+		if type(pet.Size) ~= "string" then
+			pet.Size = "Normal"
+		end
+		if type(pet.Mutation) ~= "string" then
+			pet.Mutation = "Normal"
+		end
+		if type(pet.OneIn) ~= "number" then
+			pet.OneIn = 1
+		end
 		if type(pet.Uid) ~= "string" then
 			pet.Uid = HttpService:GenerateGUID(false)
 		elseif known[pet.Uid] then
@@ -106,7 +148,8 @@ local function migrate(data: any, saved: any)
 		end
 		return pet
 	end
-	if saved.Luck == nil and type(data.StrengthBought) == "number" then
+	repair(data)
+	if saved.Luck == nil then
 		data.StrengthBought = GameConfig.convertStrength(data.StrengthBought) -- a save from before the smaller upgrades
 	end
 	data.Luck = readLuck(saved.Luck)
