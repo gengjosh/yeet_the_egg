@@ -17,14 +17,15 @@ local WIDTH, HEIGHT = 565, 130
 local LINE_Y = 46 -- middle of the big letters
 local BEND, LEAN = 8, 5 -- the row curves: outer letters are this much lower, and turned this many degrees
 local DEPTH = 5.5 -- how thick the letters are
-local BIG, SMALL = 98, 52 -- text sizes
+local BIG, SMALL = 98, 48 -- text sizes
 local WORDS = {
 	{ Text = "YEET", Size = BIG, X = 17, Drop = 0, Color = rgb(255, 184, 20), Light = rgb(255, 238, 96), Side = rgb(198, 84, 8) },
-	{ Text = "AN", Size = SMALL, X = 241, Drop = 9, Color = rgb(206, 226, 255), Light = WHITE, Side = rgb(92, 112, 190) },
+	{ Text = "AN", Size = SMALL, X = 236.4, Drop = 9.8, Color = rgb(206, 226, 255), Light = WHITE, Side = rgb(92, 112, 190) },
 	{ Text = "EGG", Size = BIG, X = 310, Drop = 0, Color = rgb(64, 208, 66), Light = rgb(186, 255, 112), Side = rgb(14, 112, 56) },
 }
 local EGG = { Size = 88, X = 520, Y = 42, Turn = 16 }
-local PLATE = { X = 260, Y = 104, Width = 250, Height = 39, Text = "FOR MYTHICS", TextSize = 34 }
+-- Its top edge is tucked behind all three words. TextY: the text sits in the part you can see.
+local PLATE = { X = 260, Y = 99.6, Width = 250, Height = 47.8, TextY = 4.4, Text = "FOR MYTHICS", TextSize = 34 }
 
 -- MOTION, seconds
 local SLAM, FROM = 0.15, 2.5 -- it flies in this fast, starting this many times too big
@@ -120,23 +121,18 @@ function IntroLogo.make(parent: Instance, calm: boolean): any
 		end
 	end
 
-	-- A brick in the colour of Mythicals, with studs along its top.
+	-- A plain brick in the colour of Mythicals. It grows out from behind the letters.
 	local pink = GameConfig.Tiers.Mythic.Color
-	local plate = make("Frame", { BackgroundTransparency = 1, AnchorPoint = MIDDLE, Position = UDim2.fromOffset(PLATE.X, PLATE.Y), Size = UDim2.fromOffset(PLATE.Width, PLATE.Height), ZIndex = 2 }, root)
+	local plate = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(PLATE.X, PLATE.Y - PLATE.Height / 2), Size = UDim2.fromOffset(PLATE.Width, PLATE.Height), ZIndex = 2 }, root)
 	local plateScale = make("UIScale", {}, plate)
-	for index = 0, 6 do
-		local stud = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new((index + 0.5) / 7, 0, 0, -6), Size = UDim2.fromOffset(22, 13), BackgroundColor3 = pink:Lerp(WHITE, 0.35), BorderSizePixel = 0 }, plate)
-		Kit.round(stud, 3)
-		make("UIStroke", { Color = INK, Thickness = 3 / 13, StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize }, stud)
-	end
 	local lip = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = pink:Lerp(INK, 0.45), BorderSizePixel = 0, ZIndex = 2 }, plate)
 	Kit.round(lip, 7)
-	make("UIStroke", { Color = INK, Thickness = 4 / PLATE.Height, StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize }, lip)
+	make("UIStroke", { Color = INK, Thickness = 5.7 / PLATE.Height, StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize }, lip)
 	local face = make("Frame", { Size = UDim2.new(1, 0, 1, -5), BorderSizePixel = 0, ZIndex = 3 }, plate)
 	Kit.round(face, 7)
 	Kit.shade(face, pink)
-	letter(face, PLATE.Text, PLATE.TextSize, INK, 2, 0.07)
-	local words = letter(face, PLATE.Text, PLATE.TextSize, WHITE, 0, nil)
+	letter(face, PLATE.Text, PLATE.TextSize, INK, PLATE.TextY + 2, 0.07)
+	local words = letter(face, PLATE.Text, PLATE.TextSize, WHITE, PLATE.TextY, nil)
 	words.ZIndex = 3
 	make("UIStroke", { Color = INK, Thickness = 0.07, StrokeSizingMode = Enum.StrokeSizingMode.ScaledSize }, words)
 
