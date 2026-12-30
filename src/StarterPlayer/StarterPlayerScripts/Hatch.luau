@@ -19,6 +19,7 @@ local VFX = require(script.Parent:WaitForChild("VFX"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Animator = require(script.Parent:WaitForChild("Animator"))
 local BiomeView = require(script.Parent:WaitForChild("BiomeView"))
+local CreatureEffects = require(script.Parent:WaitForChild("CreatureEffects"))
 local HatchCamera = require(script.Parent:WaitForChild("HatchCamera"))
 local HatchPieces = require(script.Parent:WaitForChild("HatchPieces"))
 local HatchLook = require(script.Parent:WaitForChild("HatchLook"))
@@ -260,6 +261,7 @@ local function playOthers(show: any)
 		if creature.Landed and not posed then
 			posed = true
 			creature.wake()
+			CreatureEffects.burst(creature.Model, false)
 			if near() then
 				VFX.shock(floorAt(show.Home), color, math.clamp(show.Height * 1.2, 8, 70), 0.6, 2)
 			end
@@ -1021,6 +1023,7 @@ local function playMine(show: any)
 	for _, item in auras do
 		item.Enabled = true
 	end
+	CreatureEffects.burst(creature.Model, true) -- its own effect shoots out of it, and stays
 	reveal.showSkin(own, true)
 	Audio.cue("SkinLock", place)
 	local skinColor = GameConfig.findByName(GameConfig.Mutations, own).Color

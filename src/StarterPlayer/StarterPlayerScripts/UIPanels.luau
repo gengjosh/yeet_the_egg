@@ -322,6 +322,27 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 	end
 	switch(1, "ReduceEffects", "Reduce shake and flashes", "Calmer camera, no bright flashes, fewer particles.")
 	switch(2, "FastReveal", "Fast hatching", "Plays the egg hatch at more than double speed.")
+	-- Three choices, one after the other. CreatureEffects reads the attribute.
+	do
+		local item = cardFrame(settings, 3, UDim2.new(1, 0, 0, 118), rgb(64, 70, 150), rgb(44, 42, 96))
+		plain(item, 30, { Text = "Other players' effects", Position = UDim2.fromOffset(22, 16), Size = UDim2.new(1, -230, 0, 38), TextXAlignment = LEFT, ZIndex = 2 }, 4)
+		plain(item, 20, { Text = "Ribbons and lights around creatures that aren't yours.", TextWrapped = true, TextColor3 = SOFT, Position = UDim2.fromOffset(22, 56), Size = UDim2.new(1, -230, 0, 50), TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
+		local flip, caption = button(item, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.5, 0), Size = UDim2.fromOffset(160, 78), ZIndex = 3 }, "", WHITE)
+		local me = Players.LocalPlayer
+		local NEXT, COLORS = { Full = "Low", Low = "Off", Off = "Full" }, { Full = rgb(70, 215, 50), Low = rgb(255, 170, 40), Off = rgb(128, 122, 156) }
+		local function now(): string
+			return me:GetAttribute("OthersEffects") or "Full"
+		end
+		local function show()
+			caption.Text = string.upper(now())
+			tint(flip, COLORS[now()])
+		end
+		show()
+		me:GetAttributeChangedSignal("OthersEffects"):Connect(show)
+		flip.Activated:Connect(function()
+			ReplicatedStorage.Remotes.SetSetting:FireServer("OthersEffects", NEXT[now()])
+		end)
+	end
 	-- A volume, in steps of a fifth. A missing attribute means full.
 	local function volume(order: number, attribute: string, title: string, note: string)
 		local item = cardFrame(settings, order, UDim2.new(1, 0, 0, 118), rgb(64, 70, 150), rgb(44, 42, 96))
@@ -342,8 +363,8 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 			end)
 		end
 	end
-	volume(3, "EffectsVolume", "Effects volume", "Dice, eggs, creatures and buttons.")
-	volume(4, "MusicVolume", "Music volume", "The tune in the hub and the meteor shower.")
+	volume(4, "EffectsVolume", "Effects volume", "Dice, eggs, creatures and buttons.")
+	volume(5, "MusicVolume", "Music volume", "The tune in the hub and the meteor shower.")
 
 
 	-- The cheapest trail the player doesn't own yet, or nil when they have them all.

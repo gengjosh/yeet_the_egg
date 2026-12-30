@@ -107,12 +107,10 @@ local function particles(parent: BasePart, s: number, props: any)
 	emitter.Parent = parent
 end
 
--- Added after the model is scaled, so every value here is a final size.
+-- The particles of a skin. What a rare creature wears by itself comes from CreatureEffects
+-- on each client. Added after the model is scaled, so every value here is a final size.
 local function addAura(body: BasePart, pet: any, tier: any, s: number, giant: boolean)
 	local size = math.min(s, 8)
-	if tier.Rank >= 5 then
-		particles(body, s, { Color = ColorSequence.new(WHITE, tier.Color), Rate = 3 })
-	end
 	if pet.Mutation == "Golden" then
 		particles(body, s, { Color = ColorSequence.new(rgb(255, 250, 190), rgb(255, 190, 30)), Rate = 8, Acceleration = Vector3.new(0, 3 * size, 0) })
 	elseif pet.Mutation == "Rainbow" then

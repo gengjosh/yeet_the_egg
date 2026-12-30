@@ -361,19 +361,9 @@ HatchConfig.Mythic = {
 
 	-- THE BEAM in the sky that everybody sees when the show is over
 	Beam = { Seconds = 8, Rise = 1.6, Fall = 2.2, Width = 26, Reach = 550, MinWidth = 13, Most = 3 },
-	-- THE AURA of the ones in the pens
-	Aura = {
-		Rank = 6, Most = 6, Range = 420, -- only the nearest few, this many studs from the camera
-		Least = 0.55, Largest = 0.95, -- radius of the ring on the ground, in creature heights; it goes around the whole creature
-		Ring = 0.07, Clear = 0.12, Soft = 0.62, -- width of the ring in radii; how see-through it is, and the wide glow around it
-		Rays = 8, RayClear = 0.3, Turn = 0.16, -- the star inside it; turns in radians a second
-		Halo = 1.5, HaloClear = 0.35, Column = 0.5, ColumnClear = 0.72, -- behind the creature: sizes in creature heights
-		Motes = 11, MoteSize = 3, Rise = 8, -- particles a second (12 at most), their size, studs a second
-	},
-
 	-- ENTRANCES. Sizes are shares of the creature's height. Everything stands behind and
 	-- beside it, open to the camera. MythicEntrance builds them from:
-	--   Glow     the colour of the egg's veins, the aura and the lights
+	--   Glow     the colour of the egg's veins and the lights
 	--   Colors   of all pieces             Tune  its melody in SoundMythic
 	--   Columns  rise from the ground to its left and right. Shape: "Flame", "Crystal",
 	--            "Lava", "Water", "Light", "Twister", "Curtain" or "Cubes"; Tall, Wide;
