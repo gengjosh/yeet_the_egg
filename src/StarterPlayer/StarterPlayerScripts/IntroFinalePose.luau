@@ -70,7 +70,7 @@ local uneven = 0 -- the left limbs are this much behind the right ones
 local POSES: { [string]: (t: number, age: number, r: number, q: number, calm: boolean) -> () } = {}
 
 -- Rears up, throws its claws wide and stabs over its head with the tail.
-POSES["Cinderplate Scorpion"] = function(t, age, r, q)
+POSES["Cinderplate Scorpion"] = function(t: number, age: number, r: number, q: number, _calm: boolean)
 	local open = ramp(age, 0.42, 0.62)
 	local slam = math.exp(-math.max(age - 0.5, 0) * 7) * ramp(age, 0.46, 0.5)
 	Lift = 0.006 * math.sin(t * 1.9) - 0.035 * slam
@@ -86,7 +86,7 @@ POSES["Cinderplate Scorpion"] = function(t, age, r, q)
 end
 
 -- Twirls up like a closed umbrella, then all its arms fly open. Drifts and pulses.
-POSES["Starveil Jellyfish"] = function(t, age, r, q, calm)
+POSES["Starveil Jellyfish"] = function(t: number, age: number, r: number, q: number, calm: boolean)
 	local open = ramp(age, 0.36, 0.62)
 	local pulse = math.sin(t * 2.6)
 	Lift = 0.05 + 0.018 * math.sin(t * 2.6 - 0.9) + 0.04 * r
@@ -105,7 +105,7 @@ POSES["Starveil Jellyfish"] = function(t, age, r, q, calm)
 end
 
 -- Breaks the surface leaning back, spreads its fins and roars forward.
-POSES["Reefmane Sea Dragon"] = function(t, age, r, q)
+POSES["Reefmane Sea Dragon"] = function(t: number, age: number, r: number, q: number, _calm: boolean)
 	local open = ramp(age, 0.24, 0.5)
 	local breach = 1 - ramp(age, 0.3, 0.7)
 	Lift = 0.035 + 0.016 * math.sin(t * 1.8)
@@ -124,7 +124,7 @@ POSES["Reefmane Sea Dragon"] = function(t, age, r, q)
 end
 
 -- Uncoils with folded wings, snaps all six open and strikes. Its tail rattles.
-POSES["Tempest Serpent"] = function(t, age, r, q, calm)
+POSES["Tempest Serpent"] = function(t: number, age: number, r: number, q: number, calm: boolean)
 	local open = ramp(age, 0.36, 0.5)
 	local snap = math.exp(-math.max(age - 0.5, 0) * 6) * open -- a little too far, then back
 	Lift = 0.006 * math.sin(t * 1.6)
