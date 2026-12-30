@@ -42,7 +42,7 @@ GameConfig.Hub = {
 	SlotsPerPen = 10, -- the most creatures a pen holds; the server enforces it
 	GiantGap = 6, -- studs between one giant and the next
 	GiantStagger = 16, -- every other pen's row starts this much further back
-	GiantLawnEndX = -480,
+	GiantLawnEndX = -860,
 }
 
 -- The hub is a raised platform. Past its front edge the runway sits LaneDrop
@@ -121,6 +121,13 @@ GameConfig.Heights = {
 	Celestial = { Min = 100, Max = 120 },
 	Eternal = { Min = 100, Max = 120 },
 } :: { [string]: { Min: number, Max: number } }
+-- Showpieces that are taller than the rest of their rarity.
+GameConfig.HeightsOf = {
+	["Starveil Jellyfish"] = { Min = 80, Max = 120 },
+	["Cinderplate Scorpion"] = { Min = 80, Max = 120 },
+	["Reefmane Sea Dragon"] = { Min = 80, Max = 120 },
+	["Tempest Serpent"] = { Min = 80, Max = 120 },
+} :: { [string]: { Min: number, Max: number } }
 GameConfig.CarryHeight = 5 -- height of the "Small" form, for icons and previews
 GameConfig.GiantRank = 4 -- Epic and up stand behind the pen instead of on their slot
 
@@ -130,8 +137,10 @@ GameConfig.Pets = {
 	Uncommon = { "Scramble Cat", "Clover Fox", "Moss Frog" },
 	Rare = { "Neon Panda", "Turbo Turtle", "Circuit Owl", "Ember Gecko", "Basalt Crab", "Coral Seahorse", "Bubble Puffer", "Cloud Lamb", "Breeze Finch" },
 	Epic = { "Hologram Hydra", "Laser Lynx", "Synth Serpent", "Magma Toad", "Ash Vulture", "Reef Manta", "Lantern Angler", "Gale Pegasus", "Halo Tiger" },
-	Legendary = { "Magma Dragon", "Golden Gryphon", "Inferno Ram", "Obsidian Rhino", "Abyss Shark", "Solar Roc" },
-	Mythic = { "Omega Yolk Dragon", "Cryo Leviathan", "Frostquake Mammoth", "Hellwing Dragon", "Caldera Colossus", "Tidecrown Kraken", "Aurora Qilin" },
+	Legendary = { "Magma Dragon", "Golden Gryphon", "Inferno Ram", "Obsidian Rhino", "Abyss Shark", "Solar Roc",
+		"Elderleaf Beetle", "Sunblade Lion", "Stainglass Swan", "Prism Peacock" },
+	Mythic = { "Omega Yolk Dragon", "Cryo Leviathan", "Frostquake Mammoth", "Hellwing Dragon", "Caldera Colossus", "Tidecrown Kraken", "Aurora Qilin",
+		"Starveil Jellyfish", "Cinderplate Scorpion", "Reefmane Sea Dragon", "Tempest Serpent" },
 	Secret = { "ERR_EGG_NOT_FOUND", "Eggsistential Dread" },
 	Celestial = { "Cosmic Stag", "Stormfeather Phoenix" },
 	Eternal = { "The Zeroth Hatchling" },
@@ -165,7 +174,7 @@ GameConfig.Biomes = {
 			Uncommon = { "Clover Fox", "Moss Frog" },
 			Rare = { "Circuit Owl" },
 			Epic = { "Synth Serpent" },
-			Legendary = { "Inferno Ram" },
+			Legendary = { "Elderleaf Beetle", "Inferno Ram" },
 			Mythic = { "Frostquake Mammoth" },
 			Secret = { "Eggsistential Dread" },
 		},
@@ -180,7 +189,7 @@ GameConfig.Biomes = {
 			Uncommon = { "Scramble Cat" },
 			Rare = { "Turbo Turtle" },
 			Epic = { "Laser Lynx", "Synth Serpent" },
-			Legendary = { "Magma Dragon" },
+			Legendary = { "Sunblade Lion", "Magma Dragon" },
 			Mythic = { "Hellwing Dragon" },
 			Secret = { "ERR_EGG_NOT_FOUND" },
 		},
@@ -195,7 +204,7 @@ GameConfig.Biomes = {
 			Uncommon = { "Clover Fox" },
 			Rare = { "Circuit Owl", "Neon Panda" },
 			Epic = { "Laser Lynx" },
-			Legendary = { "Inferno Ram" },
+			Legendary = { "Stainglass Swan", "Inferno Ram" },
 			Mythic = { "Cryo Leviathan", "Frostquake Mammoth" },
 			Secret = { "Eggsistential Dread" },
 		},
@@ -210,7 +219,7 @@ GameConfig.Biomes = {
 			Uncommon = { "Moss Frog" },
 			Rare = { "Turbo Turtle", "Neon Panda" },
 			Epic = { "Hologram Hydra" },
-			Legendary = { "Golden Gryphon" },
+			Legendary = { "Prism Peacock", "Golden Gryphon" },
 			Mythic = { "Omega Yolk Dragon" },
 			Secret = { "ERR_EGG_NOT_FOUND" },
 		},
@@ -225,7 +234,7 @@ GameConfig.Biomes = {
 			Rare = { "Circuit Owl", "Turbo Turtle" },
 			Epic = { "Hologram Hydra", "Synth Serpent" },
 			Legendary = { "Magma Dragon" },
-			Mythic = { "Hellwing Dragon", "Cryo Leviathan" },
+			Mythic = { "Starveil Jellyfish", "Hellwing Dragon", "Cryo Leviathan" },
 			Secret = { "ERR_EGG_NOT_FOUND", "Eggsistential Dread" },
 		},
 	},
@@ -238,7 +247,7 @@ GameConfig.Biomes = {
 			Rare = { "Ember Gecko", "Basalt Crab" },
 			Epic = { "Magma Toad", "Ash Vulture" },
 			Legendary = { "Obsidian Rhino" },
-			Mythic = { "Caldera Colossus" },
+			Mythic = { "Cinderplate Scorpion", "Caldera Colossus" },
 		},
 	},
 	{
@@ -250,7 +259,7 @@ GameConfig.Biomes = {
 			Rare = { "Coral Seahorse", "Bubble Puffer" },
 			Epic = { "Reef Manta", "Lantern Angler" },
 			Legendary = { "Abyss Shark" },
-			Mythic = { "Tidecrown Kraken" },
+			Mythic = { "Reefmane Sea Dragon", "Tidecrown Kraken" },
 		},
 	},
 	{
@@ -262,7 +271,7 @@ GameConfig.Biomes = {
 			Rare = { "Cloud Lamb", "Breeze Finch" },
 			Epic = { "Gale Pegasus", "Halo Tiger" },
 			Legendary = { "Solar Roc" },
-			Mythic = { "Aurora Qilin" },
+			Mythic = { "Tempest Serpent", "Aurora Qilin" },
 		},
 	},
 } :: { any }
@@ -446,7 +455,7 @@ end
 
 -- Full height of this pet in studs.
 function GameConfig.getPetHeight(pet: any): number
-	local range = GameConfig.Heights[pet.Tier]
+	local range = GameConfig.HeightsOf[pet.Name] or GameConfig.Heights[pet.Tier]
 	return range.Min + (range.Max - range.Min) * GameConfig.findByName(GameConfig.Sizes, pet.Size).Reach
 end
 

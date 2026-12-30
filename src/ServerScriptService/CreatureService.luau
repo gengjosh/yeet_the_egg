@@ -303,7 +303,8 @@ local function spreadGiants()
 			end
 		end
 	end
-	for _ = 1, 40 do
+	for round = 1, 60 do
+		local pull = if round <= 40 then 0.04 else 0 -- first towards their row, then only apart
 		for index, a in list do
 			for other = index + 1, #list do
 				local b = list[other]
@@ -326,8 +327,8 @@ local function spreadGiants()
 		end
 		for _, giant in list do
 			local x, z = giant.X :: number, giant.Z :: number
-			giant.X = keep(x + (giant.RowX - x) * 0.04, low.X, high.X, giant.Half)
-			giant.Z = keep(z + (giant.RowZ - z) * 0.04, low.Z, high.Z, giant.Half)
+			giant.X = keep(x + (giant.RowX - x) * pull, low.X, high.X, giant.Half)
+			giant.Z = keep(z + (giant.RowZ - z) * pull, low.Z, high.Z, giant.Half)
 		end
 	end
 	for _, giant in list do
@@ -372,7 +373,7 @@ local function showPet(player: Player, slotIndex: number, at: Vector3?, isNew: b
 	end
 	session.Models[pet.Uid] = model
 	if GameConfig.isGiant(pet) then
-		local roam = math.clamp(height * 0.25, 7, 18)
+		local roam = math.clamp(height * 0.25, 7, 11)
 		model:SetAttribute("Roam", roam)
 		field[pet.Uid] = { Model = model, Pen = penIndex, Height = height, Reach = (width + depth) / 4 * 0.85, Half = math.max(width, depth) / 2, X = nil, Z = nil, RowX = 0, RowZ = 0 }
 		return

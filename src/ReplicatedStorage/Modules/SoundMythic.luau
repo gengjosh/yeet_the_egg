@@ -45,6 +45,10 @@ return {
 				{ 4, 7, 11, 14, 16 }, -- Cosmic Stag: star by star
 				{ 0, 7, 5, 12, 9, 16, 19 }, -- Stormfeather Phoenix: beating wings
 				{ 0, 4, 7, 12, 16, 19, 24 }, -- The Zeroth Hatchling: everything opens
+				{ 12, 7, 14, 11, 19 }, -- Starveil Jellyfish: drifting stars
+				{ -7, -4, -7, 0, 5 }, -- Cinderplate Scorpion: a sting
+				{ 0, 2, 7, 5, 12, 14 }, -- Reefmane Sea Dragon: swells
+				{ 5, 0, 9, 5, 14, 17 }, -- Tempest Serpent: gust after gust
 			} },
 			{ Sound = "Shimmer", Delay = 0.9, Volume = 0.8 },
 			{ Sound = "Twinkle", Delay = 1.2, Volume = 0.8 },

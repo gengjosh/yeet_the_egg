@@ -458,6 +458,32 @@ HatchConfig.Mythic = {
 			Motes = { Texture = "Smoke", Rate = 10, Size = 6, Up = 4, Side = 18 },
 			Bolts = 5,
 		},
+		["Starveil Jellyfish"] = { -- a night sky that sinks down
+			Tune = 13, Glow = rgb(255, 232, 110), Colors = { rgb(92, 84, 226), rgb(255, 226, 90), rgb(160, 190, 250) },
+			Columns = { Count = 5, Shape = "Curtain", Tall = 0.7, Wide = 0.12, Lean = 0.08, Sway = 0.07, Rate = 1.1, Wave = 0.05, Float = 0.12 },
+			Fall = { Count = 14, Shape = "Star", Size = 0.024, Speed = 7 },
+			Motes = { Texture = "Spark", Rate = 16, Size = 1.8, Up = 3 },
+		},
+		["Cinderplate Scorpion"] = { -- the ground breaks open
+			Tune = 14, Glow = rgb(255, 170, 30), Colors = { rgb(44, 30, 36), rgb(206, 48, 32), rgb(255, 184, 40) },
+			Columns = { Count = 6, Shape = "Crystal", Tall = 0.5, Wide = 0.2, Lean = -0.24 },
+			Fall = { Count = 10, Shape = "Shard", Size = 0.026, Speed = -16 },
+			Motes = { Texture = "Fire", Rate = 18, Size = 3.4, Up = 18 },
+			Quake = 1.2,
+		},
+		["Reefmane Sea Dragon"] = { -- a swell full of coral light
+			Tune = 15, Glow = rgb(255, 130, 120), Colors = { rgb(40, 190, 190), rgb(255, 120, 110), rgb(160, 246, 230) },
+			Columns = { Count = 5, Shape = "Water", Tall = 0.5, Wide = 0.26, Lean = 0.2, Sway = 0.07, Rate = 1.5, Wave = 0.1 },
+			Swirl = { Count = 12, Shape = "Ball", Size = 0.03, Speed = 0.9 },
+			Motes = { Texture = "Spark", Rate = 12, Size = 1.6, Up = 11 },
+		},
+		["Tempest Serpent"] = { -- a thunderstorm with golden light
+			Tune = 16, Glow = rgb(255, 210, 80), Colors = { rgb(74, 100, 160), rgb(176, 206, 240), rgb(255, 204, 70) },
+			Columns = { Count = 5, Shape = "Twister", Tall = 0.85, Wide = 0.15, Lean = 0.16, Sway = 0.08, Rate = 6 },
+			Fall = { Count = 10, Shape = "Flat", Size = 0.024, Speed = 32 },
+			Motes = { Texture = "Smoke", Rate = 10, Size = 7, Up = 2, Side = 22 },
+			Bolts = 6,
+		},
 		["The Zeroth Hatchling"] = { -- creation, in every colour
 			Tune = 12, Glow = rgb(255, 236, 170), Colors = { rgb(255, 90, 130), rgb(255, 214, 70), rgb(110, 240, 130), rgb(80, 190, 255), rgb(190, 110, 255) },
 			Columns = { Count = 5, Shape = "Light", Tall = 0.95, Wide = 0.24, Lean = 0.06, Sway = 0.02, Rate = 1.2 },

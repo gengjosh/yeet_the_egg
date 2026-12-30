@@ -781,7 +781,7 @@ local function playMine(show: any)
 	local height = show.Height
 	local sizes = info.Reveal.Sizes
 	local function shareOf(name: string): number
-		return GameConfig.getPetHeight({ Tier = show.Pet.Tier, Size = name }) / height
+		return GameConfig.getPetHeight({ Name = show.Pet.Name, Tier = show.Pet.Tier, Size = name }) / height
 	end
 	local creature = hatchCreature(show, spot, shareOf(sizes[1].Name), tall, look.Leap)
 	local auras: { any } = {}

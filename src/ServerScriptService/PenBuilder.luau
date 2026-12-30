@@ -31,7 +31,7 @@ local ROOM_LOW, ROOM_HIGH = Vector3.new(-16.2, FLOOR_Y + 0.06, -11.2), Vector3.n
 local SIGN_SIDE = -1 -- on the right when you walk in; the flag is on the left
 
 -- The giants' field: a fence around the lawn behind the pens
-local FIELD_FRONT, FIELD_BACK, FIELD_Z = -133, -476, 103 -- the hills start at |z| 115 and x -480
+local FIELD_FRONT, FIELD_BACK, FIELD_Z = -133, Hub.GiantLawnEndX + 4, 103 -- the hills start at |z| 115 and behind the lawn
 local FIELD_INSIDE = 2.5 -- studs giants keep away from its middle line
 
 local PenBuilder = {}
