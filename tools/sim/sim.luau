@@ -51,9 +51,9 @@ local function charge(): number
 	elseif pick < 0.62 then
 		return 1
 	elseif pick < 0.77 then
-		return L.PerfectBoost
+		return L.GreatMiddleBoost
 	elseif pick < 0.96 then
-		return L.OverchargeBoost
+		return L.PerfectBoost
 	end
 	return L.FramePerfectBoost
 end

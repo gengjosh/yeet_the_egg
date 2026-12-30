@@ -331,6 +331,7 @@ local function release()
 	local charge = (os.clock() - charging) / Launch.ChargeTime
 	charging = nil
 	released = { Charge = math.min(charge, 1), At = os.clock() }
+	ui.setCharge(charge) -- the marker stops exactly where it counts
 	Remotes.ChargeRelease:FireServer(charge)
 end
 
@@ -437,11 +438,11 @@ RunService.RenderStepped:Connect(function(dt)
 		egg.Parent = effects
 		local charge = if charging then (os.clock() - charging) / Launch.ChargeTime else 0
 		pull = if released then released.Charge else math.min(charge, 1)
-		local jitter = if charge >= Launch.OverchargeStart then math.random(-25, 25) / 60 else 0
+		local jitter = if charge >= Launch.LetGoStart then math.random(-25, 25) / 60 else 0
 		egg.Color = GameConfig.Biomes[1].Egg:Lerp(Color3.fromRGB(255, 60, 40), math.clamp((charge - 0.6) / 0.4, 0, 1))
 		egg.Position = Vector3.new(0, jitter, laneZ + jitter) + Launch.LoadedAt + Launch.PullBack * pull
 		if charging then
-			VFX.charge(egg.Position, charge, Launch.OverchargeStart, dt)
+			VFX.charge(egg.Position, charge, Launch.LetGoStart, dt)
 		end
 		ui.setCharge(charge)
 		if charging and os.clock() - lastTick > 0.09 then

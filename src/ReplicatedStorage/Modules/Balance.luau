@@ -98,9 +98,10 @@ Balance.Launch = {
 	FirstThrowMax = 465,
 	-- What the timing is worth
 	WeakMin = 0.25, WeakRange = 0.65, -- a weak throw is worth 0.25x to 0.9x
-	PerfectBoost = 1.1,
-	OverchargeBoost = 1.5,
-	FramePerfectBoost = 1.75,
+	GreatBoost = 1,
+	GreatMiddleBoost = 1.1, -- the very middle of the green zone
+	PerfectBoost = 1.5,
+	FramePerfectBoost = 1.75, -- the last sliver before it explodes
 }
 
 -- BOUNCES. Chance is of all throws: 65% bounce at least once, 40% at least twice, 20%

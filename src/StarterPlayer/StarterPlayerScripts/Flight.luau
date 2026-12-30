@@ -430,7 +430,8 @@ local function runFlight(info: any, stage: Folder)
 	egg.Parent = stage
 	local wake: any = if isMine then VFX.wake(egg, stage, trailConfig.Colors) else nil
 	local slingTrail = SlingshotView.decorate(egg, info.Slingshot)
-	local power = (Launch.Power[info.Grade] or 1) * (if isMine then 1 else 0.5)
+	local hit = GameConfig.gradeCharge(info.Charge)
+	local power = hit.Power * (if isMine then 1 else 0.5)
 
 	-- A tiny throw is drawn a little longer than it scored, so the egg always
 	-- clears the platform's edge instead of coming down inside it.
@@ -448,12 +449,8 @@ local function runFlight(info: any, stage: Folder)
 		-- Before begin, which hides the distance again until the egg really flies.
 		ui.setFlight(true)
 		ui.setBiome(GameConfig.Biomes[1])
-		local gradeColors = {
-			["PERFECT!"] = Color3.fromRGB(140, 255, 120), ["CLEAN!"] = Color3.fromRGB(190, 255, 180),
-			["OVERCHARGED!"] = Color3.fromRGB(255, 80, 60), ["FRAME PERFECT!"] = Color3.fromRGB(255, 220, 40),
-		}
-		ui.callout(info.Grade, gradeColors[info.Grade] or Color3.fromRGB(215, 215, 225))
-		local strong = info.Grade == "OVERCHARGED!" or info.Grade == "FRAME PERFECT!"
+		ui.callout(info.Grade, hit.Color)
+		local strong = hit.Strong
 		setShake(if strong then 3.4 else 2.4)
 		if mayFlash() then
 			VFX.bloom(if strong then 0.7 else 0.45, 0.4)

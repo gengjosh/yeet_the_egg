@@ -62,6 +62,7 @@ function UIBuilder.build(): any
 		end
 		ui.fitReveal(scale / plain)
 		ui.placeCallout(phone)
+		ui.placeLaunch(phone)
 		uiScale.Scale = scale
 		Kit.setStrokeScale(scale)
 		-- Any touch screen has a thumbstick, tablets too.

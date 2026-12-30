@@ -502,11 +502,6 @@ GameConfig.Reveal = {
 GameConfig.Launch = {
 	-- CHARGING
 	ChargeTime = 1.5, -- seconds from empty to full; past full the egg explodes
-	GreenStart = 0.6,
-	OverchargeStart = 0.86,
-	FramePerfectStart = 0.965,
-	PerfectCenter = 0.73, -- middle of the green zone
-	PerfectWindow = 0.025,
 	ClockTolerance = 0.25, -- seconds of network jitter forgiven
 
 	-- WHAT A THROW IS WORTH, DISTANCE and how far bounces go: in Balance.
@@ -530,9 +525,6 @@ GameConfig.Launch = {
 	PullBack = Vector3.new(-7.4, -0.9, 0), -- how far a full charge drags it
 	ReleaseHold = 0.09, -- frozen beat before the egg flies
 	ReleaseTime = 0.14, -- how long the egg takes to whip back through the slingshot
-	Power = { -- size of the launch effects
-		["WEAK..."] = 0.6, ["CLEAN!"] = 1, ["PERFECT!"] = 1.15, ["OVERCHARGED!"] = 1.35, ["FRAME PERFECT!"] = 1.55,
-	} :: { [string]: number },
 
 	-- CAMERA
 	ChargeFov = 12, -- how much the view tightens while charging
@@ -555,6 +547,32 @@ for key, value in Balance.Launch do
 	(GameConfig.Launch :: any)[key] = value
 end
 
+-- THE ZONES OF THE LAUNCH BAR, from the bottom up. The bar, its labels, the popup and the
+-- distance all read this list, so they always agree. The multipliers are in Balance.
+--   From: where it starts (0..1); it ends where the next one starts, and a line belongs to
+--   the zone above it. Label: written beside the bar. LetGo: the prompt says LET GO!
+--   Power: size of the launch effects. Middle: a bit extra in the middle of the zone.
+local L = GameConfig.Launch :: any
+L.Zones = {
+	{ Grade = "GOOD!", From = 0, Multiplier = L.WeakMin, Grows = L.WeakRange, Power = 0.6, Color = Color3.fromRGB(255, 150, 45) },
+	{ Grade = "GREAT!", Label = "GREAT", From = 0.6, Multiplier = L.GreatBoost, Power = 1, Color = Color3.fromRGB(110, 225, 70),
+		Middle = { At = 0.73, Window = 0.025, Multiplier = L.GreatMiddleBoost, Power = 1.15 } },
+	{ Grade = "PERFECT!", Label = "PERFECT", From = 0.86, Multiplier = L.PerfectBoost, Power = 1.35, Color = Color3.fromRGB(255, 226, 60), LetGo = true },
+	-- The pale tip of the rainbow, part of the PERFECT zone on the bar.
+	{ Grade = "FRAME PERFECT!", From = 0.965, Multiplier = L.FramePerfectBoost, Power = 1.55, Color = Color3.fromRGB(255, 245, 170), LetGo = true },
+} :: { any }
+L.LetGoStart = L.Zones[3].From
+
+-- Which zone a charge of 0..1 is in.
+function GameConfig.getLaunchZone(charge: number): (any, number)
+	for index = #L.Zones, 2, -1 do
+		if charge >= L.Zones[index].From then
+			return L.Zones[index], index
+		end
+	end
+	return L.Zones[1], 1
+end
+
 -- Where the egg bounces to after its first landing at `first`: { { To, Mega } }.
 export type Bounce = { To: number, Mega: boolean }
 function GameConfig.rollBounces(first: number, random: () -> number): { Bounce }
@@ -574,20 +592,19 @@ end
 
 -- charge is 0..1. Returns a result table; Exploded means zero distance.
 function GameConfig.gradeCharge(charge: number): any
-	local L = GameConfig.Launch :: any
 	if charge > 1 then
 		return { Grade = "SCRAMBLED!", Multiplier = 0, Exploded = true }
-	elseif charge >= L.FramePerfectStart then
-		return { Grade = "FRAME PERFECT!", Multiplier = L.FramePerfectBoost }
-	elseif charge >= L.OverchargeStart then
-		return { Grade = "OVERCHARGED!", Multiplier = L.OverchargeBoost }
-	elseif charge >= L.GreenStart then
-		if math.abs(charge - L.PerfectCenter) <= L.PerfectWindow then
-			return { Grade = "PERFECT!", Multiplier = L.PerfectBoost }
-		end
-		return { Grade = "CLEAN!", Multiplier = 1 }
 	end
-	return { Grade = "WEAK...", Multiplier = L.WeakMin + L.WeakRange * (charge / L.GreenStart) }
+	local zone, index = GameConfig.getLaunchZone(charge)
+	local multiplier, power = zone.Multiplier, zone.Power
+	if zone.Grows then
+		multiplier += zone.Grows * (charge - zone.From) / (L.Zones[index + 1].From - zone.From)
+	end
+	local middle = zone.Middle
+	if middle and math.abs(charge - middle.At) <= middle.Window then
+		multiplier, power = middle.Multiplier, middle.Power
+	end
+	return { Grade = zone.Grade, Multiplier = multiplier, Power = power, Color = zone.Color, Strong = zone.LetGo == true }
 end
 
 function GameConfig.getMaxDistance(strength: number, rebirths: number): number

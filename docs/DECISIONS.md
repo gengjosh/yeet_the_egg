@@ -55,3 +55,8 @@ A new giant takes the nearest free spot on the field (`GiantField.luau`) and nob
 - **The biome tour uses the real map.** `LifeClock` holds the train, herd, eruption and whale at the second they look best, on that device only, and lets go at the slam.
 - **The crater is built for the intro** where the finish stands. The finish is hidden locally and comes back when the intro ends or is skipped.
 - **The Volcano shot passes in front of the eruption,** because its boulders are solid enough to hide the egg.
+
+## Launch bar
+- **One list, `GameConfig.Launch.Zones`, decides the bar, labels, prompt, popup and distance.** The multipliers are in Balance.
+- **Two bonuses have no label:** the middle of GREAT is worth 1.1x and the pale tip of the rainbow (FRAME PERFECT) 1.75x.
+- **On phones the prompt is above the bar,** because the YEET button is below it.

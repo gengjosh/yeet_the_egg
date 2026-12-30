@@ -16,7 +16,8 @@ type Spring = Kit.Spring
 return function(ui: any, screen: ScreenGui)
 	-- LAUNCH BAR: a tall meter beside the character. It pops up while you hold,
 	-- runs red to green, and ends in a rainbow overcharge cap.
-	local L = GameConfig.Launch
+	local Zones = GameConfig.Launch.Zones -- everything here is drawn from them
+	local good, great, best, tip = Zones[1], Zones[2], Zones[3], Zones[4]
 	local BAR_WIDTH, BAR_HEIGHT = 64, 306
 	local meter = make("Frame", { Name = "Meter", Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 215, 0.5, -62), Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT), ZIndex = 10 }, screen)
 	local meterSpring = spring(meter)
@@ -33,10 +34,10 @@ return function(ui: any, screen: ScreenGui)
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, rgb(40, 225, 190)),
-			ColorSequenceKeypoint.new(1 - L.OverchargeStart, rgb(50, 225, 150)),
-			ColorSequenceKeypoint.new(1 - L.GreenStart, rgb(110, 225, 70)),
-			ColorSequenceKeypoint.new(1 - L.GreenStart + 0.03, rgb(255, 215, 50)),
-			ColorSequenceKeypoint.new(0.7, rgb(255, 150, 45)),
+			ColorSequenceKeypoint.new(1 - best.From, rgb(50, 225, 150)),
+			ColorSequenceKeypoint.new(1 - great.From, great.Color),
+			ColorSequenceKeypoint.new(1 - great.From + 0.03, rgb(255, 215, 50)),
+			ColorSequenceKeypoint.new(0.7, good.Color),
 			ColorSequenceKeypoint.new(1, rgb(255, 70, 70)),
 		}),
 	}, fill)
@@ -44,8 +45,7 @@ return function(ui: any, screen: ScreenGui)
 	local function band(from: number, to: number, color: Color3): Frame
 		return make("Frame", { Position = UDim2.fromScale(0, 1 - to), Size = UDim2.fromScale(1, to - from), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 2 }, bar)
 	end
-	band(L.PerfectCenter - L.PerfectWindow, L.PerfectCenter + L.PerfectWindow, rgb(235, 255, 215))
-	local cap = band(L.OverchargeStart, 1, WHITE)
+	local cap = band(best.From, 1, WHITE)
 	make("UIGradient", {
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, rgb(190, 60, 255)), ColorSequenceKeypoint.new(0.3, rgb(255, 60, 90)),
@@ -53,20 +53,30 @@ return function(ui: any, screen: ScreenGui)
 			ColorSequenceKeypoint.new(1, rgb(60, 235, 120)),
 		}),
 	}, cap)
-	band(L.OverchargeStart - 0.008, L.OverchargeStart + 0.008, INK)
-	band(L.FramePerfectStart, 1, rgb(255, 245, 170))
-	-- What the targets are worth, beside the bar.
+	band(best.From - 0.008, best.From + 0.008, INK)
+	band(tip.From, 1, tip.Color)
+	-- What the zones are worth, beside the middle of each.
 	local function mark(at: number, caption: string, color: Color3): Spring
-		local label = plain(meter, 24, { Text = caption, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 24, 1 - at, 0), Size = UDim2.fromOffset(130, 28), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = color }, 4)
+		local label = plain(meter, 24, { Text = caption, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 32, 1 - at, 0), Size = UDim2.fromOffset(190, 28), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = color }, 4)
 		return spring(label)
 	end
-	local perfectMark = mark(L.PerfectCenter, "PERFECT", rgb(190, 255, 150))
-	local overMark = mark((L.OverchargeStart + 1) / 2, L.OverchargeBoost .. "x", rgb(255, 226, 60))
+	local marks: { [any]: Spring } = {}
+	for index, zone in Zones do
+		if zone.Label then
+			local above = if zone.LetGo then nil else Zones[index + 1] -- the rainbow runs to the top
+			marks[zone] = mark((zone.From + (if above then above.From else 1)) / 2, `{zone.Label} {zone.Multiplier}x`, zone.Color)
+		end
+	end
 	local needle = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 32, 0, 20), BackgroundColor3 = WHITE, ZIndex = 5 }, meter)
 	round(needle, 8)
 	outline(needle, 5)
 	local prompt = plain(meter, 32, { Text = "", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 20), Size = UDim2.fromOffset(240, 38) }, 5)
 	local promptSpring = spring(prompt)
+	-- On phones the YEET button is where the prompt would be, so it goes above the bar.
+	function ui.placeLaunch(phone: boolean)
+		prompt.AnchorPoint = Vector2.new(0.5, if phone then 1 else 0)
+		prompt.Position = if phone then UDim2.new(0.5, 0, 0, -10) else UDim2.new(0.5, 0, 1, 20)
+	end
 
 	-- YEET BUTTON: gold, with a big egg popping out of its left side.
 	local yeet, yeetLabel = button(screen, { Name = "YeetButton", Visible = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 24, 1, -72), Size = UDim2.fromOffset(372, 96) }, "YEET!", rgb(255, 160, 20))
@@ -88,7 +98,7 @@ return function(ui: any, screen: ScreenGui)
 	local eggSpring = spring(eggView)
 
 	-- The bar can linger after release, so it hides itself.
-	local charge, lingerUntil, promptZone = 0, 0, ""
+	local charge, lingerUntil, lastZone = 0, 0, nil :: any
 	function ui.isCharging(): boolean
 		return charge > 0
 	end
@@ -163,22 +173,24 @@ return function(ui: any, screen: ScreenGui)
 		end
 		if charge <= 0 then
 			meter.Visible = true
-			promptZone = ""
+			lastZone = nil
+			prompt.Text = ""
 			springFrom(meterSpring, 0.3)
 		end
 		charge = amount
 		needle.Position = UDim2.fromScale(0.5, 1 - math.clamp(amount, 0, 1))
-		local hot = amount >= L.OverchargeStart
-		local zone = if hot then "RISKY!" elseif amount >= L.GreenStart then "LET GO!" else "HOLD..."
-		if zone ~= promptZone then
-			promptZone = zone
-			prompt.Text = zone
-			prompt.TextColor3 = if hot then rgb(255, 105, 95) elseif zone == "LET GO!" then rgb(150, 255, 120) else WHITE
-			springFrom(promptSpring, 0.5)
-			if hot then
-				punch(overMark, 0.35)
-			elseif zone == "LET GO!" then
-				punch(perfectMark, 0.35)
+		local zone = GameConfig.getLaunchZone(amount)
+		local hot = zone.LetGo == true
+		if zone ~= lastZone then
+			lastZone = zone
+			local message = if hot then "LET GO!" else "HOLD..."
+			if message ~= prompt.Text then
+				prompt.Text = message
+				prompt.TextColor3 = if hot then zone.Color else WHITE
+				springFrom(promptSpring, 0.5)
+			end
+			if marks[zone] then
+				punch(marks[zone], 0.35)
 			end
 		end
 		local pulse = if hot then 0.5 + 0.5 * math.sin(os.clock() * 13) else 0
