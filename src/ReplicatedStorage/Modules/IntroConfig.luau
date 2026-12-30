@@ -45,7 +45,7 @@ local IntroConfig = {
 	Pad = v(-13, 1, 0),
 	HomeX = -25, -- in the player's own lane, a few steps from the launch pad
 	Cleared = { { "Finish" }, { "Biome9_SkyTemple", "Backdrop" } }, -- in YeetMap: what is out of the way from Clear on
-	Stage = v(9716, -5, 0), -- the tiny player in the wide shot
+	Stage = v(9735, -5, 0), -- the tiny player in the wide shot
 	SlingshotScale = 0.5, SmallScale = 0.34, -- in the player's hands: the best one, and the one that drops
 
 	-- What happens when. Every part of the intro hears about these, and about Enter and Best with
@@ -114,16 +114,16 @@ local IntroConfig = {
 		},
 	},
 
-	-- At: where it stands. Rise: when it breaks out. Turn: degrees to the side, Eye and Look: its own
-	-- low shot, in heights from its feet.
+	-- Crater: the hole the creatures come out of. Creatures: Rise: when it breaks out, alone in its own
+	-- shot (its camera points are in Camera). At: where it stands with the others. Turn: degrees to the
+	-- side. SoloAt, SoloTurn: the same until then, if it is different. Scale: how much bigger than usual.
 	Crater = { At = v(9890, -5, 0), Radius = 62 },
 	Creatures = {
-		{ Name = "Cinderplate Scorpion", Tier = "Mythic", Rise = 23.9, At = v(9880, -5, -66), Turn = 12 }, -- claws its way out
-		{ Name = "Reefmane Sea Dragon", Tier = "Mythic", Rise = 24.9, At = v(9895, -5, -180), Turn = 36 }, -- straight up through the lava
-		{ Name = "Tempest Serpent", Tier = "Mythic", Rise = 25.9, At = v(9895, -5, 150), Turn = -34 }, -- up around the column of fire
-		{ Name = "Starveil Jellyfish", Tier = "Mythic", Rise = 26.9, At = v(9990, -5, 40), Turn = -4 }, -- the biggest, slowly, behind them all
-	},
-	Solo = { Eye = v(-1.5, 0.06, 0.5), EyeEnd = v(-1.25, 0.1, -0.15), Look = v(0, 0.48, 0), Fov = 66, FovEnd = 58, Seconds = 1 },
+		{ Name = "Cinderplate Scorpion", Tier = "Mythic", Rise = 23.9, At = v(9908, 2, -77), SoloAt = v(9870, 4, -76), Turn = 20, SoloTurn = 14 }, -- claws its way out
+		{ Name = "Reefmane Sea Dragon", Tier = "Mythic", Rise = 24.9, At = v(9908, 6, -206), Turn = 42, SoloTurn = 30 }, -- straight up through the lava
+		{ Name = "Tempest Serpent", Tier = "Mythic", Rise = 25.9, At = v(9898, -2, 128), Turn = -30, SoloTurn = 36 }, -- up around the column of fire
+		{ Name = "Starveil Jellyfish", Tier = "Mythic", Rise = 26.9, At = v(10015, -3, 28), Turn = -5, Scale = 2 }, -- the biggest, slowly, behind them all
+	} :: { any },
 
 	Camera = {
 		-- 1 ARRIVAL: through the clouds, over the whole map, down onto the pad
@@ -190,16 +190,32 @@ local IntroConfig = {
 		{ At = 20.8, Frame = "Egg", Eye = v(-22, -30, 3), Look = v(20, 60, 0), Fov = 96, Roll = 0 },
 		{ At = 21, Frame = "Egg", Eye = v(-34, 14, 6), Look = v(16, -6, 0), Fov = 74, Roll = 8 },
 		{ At = 21.3, Frame = "Egg", Eye = v(-70, 60, 10), Look = v(20, -10, 0), Fov = 92, Roll = 0 },
-		-- 5 FINALE: silence, cracks, the ground swells and bursts. The four solo shots come from
-		-- Creatures and Solo.
-		{ At = 21.3, Frame = "Crater", Eye = v(-120, 9, 34), Look = v(0, 14, 0), Fov = 66, Roll = -3, Cut = true },
-		{ At = 22, Frame = "Crater", Eye = v(-112, 8, 28), Look = v(0, 12, 0), Fov = 62, Roll = 0 },
-		{ At = 23.1, Frame = "Crater", Eye = v(-128, 7, 10), Look = v(0, 24, 0), Fov = 58, Roll = 3 },
-		{ At = 23.9, Frame = "Crater", Eye = v(-185, 9, 0), Look = v(0, 62, 0), Fov = 88, Roll = 0 },
+		-- 5 FINALE: silence, cracks, the ground swells and bursts
+		{ At = 21.3, Frame = "Crater", Eye = v(-108, 14, 34), Look = v(0, 8, 0), Fov = 62, Roll = -3, Cut = true },
+		{ At = 22, Frame = "Crater", Eye = v(-112, 28, 28), Look = v(0, 4, 0), Fov = 60, Roll = 0 },
+		{ At = 23.1, Frame = "Crater", Eye = v(-142, 50, 10), Look = v(0, 14, 0), Fov = 62, Roll = 3 },
+		{ At = 23.35, Frame = "Crater", Eye = v(-166, 54, 6), Look = v(0, 56, 0), Fov = 82, Roll = -2 },
+		{ At = 23.9, Frame = "Crater", Eye = v(-196, 60, 0), Look = v(0, 50, 0), Fov = 78, Roll = 0 },
+		-- the scorpion, over the edge of the crater
+		{ At = 23.9, Frame = "Crater", Eye = v(-146, 12, -36), Look = v(-20, 32, -44), Fov = 66, Roll = 4, Cut = true },
+		{ At = 24.5, Frame = "Crater", Eye = v(-142, 14, -44), Look = v(-20, 56, -74), Fov = 62, Roll = -2 },
+		{ At = 24.9, Frame = "Crater", Eye = v(-134, 15, -52), Look = v(-20, 58, -76), Fov = 58, Roll = 0 },
+		-- the sea dragon, up on the lava
+		{ At = 24.9, Frame = "Crater", Eye = v(-112, 20, 56), Look = v(0, 44, 0), Fov = 74, Roll = -5, Cut = true },
+		{ At = 25.25, Frame = "Crater", Eye = v(-110, 20, 60), Look = v(0, 92, 0), Fov = 68, Roll = 2 },
+		{ At = 25.9, Frame = "Crater", Eye = v(-102, 22, 66), Look = v(0, 97, 0), Fov = 60, Roll = 0 },
+		-- the serpent, around the fire
+		{ At = 25.9, Frame = "Crater", Eye = v(-122, 22, 128), Look = v(-4, 40, 20), Fov = 72, Roll = 5, Cut = true },
+		{ At = 26.45, Frame = "Crater", Eye = v(-112, 23, 138), Look = v(-16, 68, 52), Fov = 63, Roll = -2 },
+		{ At = 26.9, Frame = "Crater", Eye = v(-106, 24, 140), Look = v(-20, 72, 60), Fov = 56, Roll = 0 },
+		-- the jellyfish, until it fills the screen
+		{ At = 26.9, Frame = "Crater", Eye = v(-108, 34, 40), Look = v(125, 40, 28), Fov = 70, Roll = -3, Cut = true },
+		{ At = 27.6, Frame = "Crater", Eye = v(-78, 48, 36), Look = v(125, 84, 28), Fov = 68, Roll = 0 },
+		{ At = 28.2, Frame = "Crater", Eye = v(-54, 60, 34), Look = v(125, 100, 28), Fov = 64, Roll = 0 },
 		-- all four over the tiny player; the logo comes over the same shot
-		{ At = 28.2, Frame = "Stage", Eye = v(-15, 2, 7), Look = v(120, 40, 0), Fov = 78, Roll = -2, Cut = true },
-		{ At = 29.8, Frame = "Stage", Eye = v(-24, 3, 2), Look = v(120, 36, 0), Fov = 84, Roll = 0 },
-		{ At = 31.8, Frame = "Stage", Eye = v(-30, 4, -3), Look = v(120, 34, 0), Fov = 86, Roll = 0 },
+		{ At = 28.2, Frame = "Stage", Eye = v(-60, 21, 7), Look = v(120, 42, -22), Fov = 64, Roll = -2, Cut = true },
+		{ At = 29.8, Frame = "Stage", Eye = v(-66, 21, 3), Look = v(120, 44, -26), Fov = 61, Roll = 0 },
+		{ At = 31.8, Frame = "Stage", Eye = v(-71, 21, 0), Look = v(120, 45, -27), Fov = 61, Roll = 0 },
 		-- 6 BACK TO ZERO
 		{ At = 31.8, Frame = "Home", Eye = v(11, 2.4, 6), Look = v(0, 4.6, 0), Fov = 62, Roll = 0, Cut = true },
 		{ At = 33, Frame = "Home", Eye = v(11.5, 1.6, 1.5), Look = v(0, 6.6, 0), Fov = 70, Roll = 3 },
