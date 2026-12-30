@@ -3,6 +3,7 @@
 -- allowlist first, whatever the client claims, and every value is checked too.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
@@ -20,7 +21,11 @@ export type Hooks = {
 	reset: (Player) -> (boolean, string),
 }
 
+-- Everybody in Studio, the owner of the published game, and the list in DevConfig.
 local function isAllowed(player: Player): boolean
+	if RunService:IsStudio() or (game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId) then
+		return true
+	end
 	return table.find(DevConfig.AllowedUserIds, player.UserId) ~= nil
 end
 
