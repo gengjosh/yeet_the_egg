@@ -33,7 +33,11 @@ local STORE = "rbxassetid://"
 --   9126100173    Thunder With Lion Roar Growl Low Rumble Roar 1       Pro Sound Effects
 --   9114173350    Drinking Glass Smash 2                               Pro Sound Effects
 --   9120897407    Wood Impact 13                                       Pro Sound Effects
--- The game already uses all the others (SoundConfig, SoundMythic, SoundSunkenKingdom, SoundSkyTemple).
+--   9120223578    Toy Train Whistle 16                                 Pro Sound Effects
+--   9114519078    Foliage Rustle 1                                     Pro Sound Effects
+--   9119316414    Snow Impact Big Hits Semi-Deep 1                     Pro Sound Effects
+--   9116325857    Logs And Boards Splash Thrown In Water 7             Pro Sound Effects
+-- The game already uses all the others (SoundConfig and the Sound<Name> files).
 --
 -- Volume, Pitch: 1 is as recorded. Start: seconds of silence to skip at the front.
 -- Copies: how many may overlap. Length: fades out after this many seconds.
@@ -49,7 +53,11 @@ local SOUNDS: { [string]: any } = {
 	StormRoar = { Id = STORE .. "9126100173", Volume = 0.45 },
 	Glass = { Id = STORE .. "9114173350", Volume = 0.35 },
 	Wood = { Id = STORE .. "9120897407", Volume = 0.7 },
-	Orchestra = { Id = STORE .. "1843054403", Volume = 0.6 },
+	Whistle = { Id = STORE .. "9120223578", Volume = 0.45 },
+	Leaves = { Id = STORE .. "9114519078", Volume = 0.7, Length = 1.3 },
+	Snow = { Id = STORE .. "9119316414", Volume = 0.8 },
+	Splash = { Id = STORE .. "9116325857", Volume = 0.55, Copies = 2 },
+	Orchestra = { Id = STORE .. "1843054403", Volume = 0.6, Copies = 2 },
 
 	Pop = { Id = STORE .. "9117848644", Volume = 0.35, Start = 0.13, Copies = 2 },
 	Thump = { Id = STORE .. "9119328220", Volume = 0.4, Copies = 3 },
@@ -59,11 +67,13 @@ local SOUNDS: { [string]: any } = {
 	Note = { Id = STORE .. "9120288772", Volume = 0.3, Start = 0.09, Pitch = 2, Copies = 8 }, -- rings an A
 	Shimmer = { Id = STORE .. "9116395089", Volume = 1.6, Copies = 3 },
 	Twinkle = { Id = STORE .. "9125635430", Volume = 0.25, Start = 0.25, Copies = 2 },
+	Avalanche = { Id = STORE .. "9113220677", Volume = 0.45, Copies = 2 },
+	Bubbles = { Id = STORE .. "9113603658", Volume = 0.35, Length = 1.3 },
+	Swanee = { Id = STORE .. "1841185157", Volume = 0.22, Pitch = 1.5, Length = 1 },
 	Gong = { Id = STORE .. "9117197817", Volume = 0.3, Pitch = 0.42 },
-	Call = { Id = STORE .. "9119035888", Volume = 0.5, Pitch = 0.6, Length = 1.3 },
+	Call = { Id = STORE .. "9119035888", Volume = 0.5, Pitch = 0.6, Length = 1.4, Copies = 2 },
 	Whoosh = { Id = LOCAL .. "action_jump.mp3", Volume = 0.4, Copies = 3 },
-	Land = { Id = LOCAL .. "action_jump_land.mp3", Volume = 0.45, Copies = 2 },
-	Splash = { Id = LOCAL .. "impact_water.mp3", Volume = 0.35 },
+	Land = { Id = LOCAL .. "action_jump_land.mp3", Volume = 0.45, Copies = 4 },
 	Click = { Id = LOCAL .. "volume_slider.ogg", Volume = 0.35 },
 }
 
@@ -74,12 +84,12 @@ local SOUNDS: { [string]: any } = {
 --   Levels     { time, loudness } points; straight lines in between
 local MUSIC_VOLUME = 0.42
 local MUSIC: { any } = {
-	{ Id = STORE .. "9043657759", From = 0, To = Events.Freeze, At = 12 - Events.Release, Levels = {
+	{ Id = STORE .. "9043657759", From = 0, To = Events.Impact, At = 12 - Events.Release, Levels = {
 		{ 0, 0.35 }, { 3, 0.55 }, { Events.Slam + 0.8, 0.4 }, { Events.Silence - 0.05, 0.85 }, { Events.Silence, 0 }, { Events.Release, 0 },
-		{ Events.Release + 0.02, 0.8 }, { Events.Snap, 0.65 }, { 12, 0.75 }, { Events.Freeze - 0.03, 1 }, { Events.Freeze, 0 },
+		{ Events.Release + 0.02, 0.75 }, { Config.Tour[1].Enter, 0.55 }, { Events.Impact - 0.03, 1 }, { Events.Impact, 0 },
 	} },
-	{ Id = STORE .. "9043657955", From = Events.Explode, To = Events.Home, At = 0, Levels = {
-		{ Events.Explode, 1 }, { Events.LogoOut - 0.3, 1 }, { Events.Home, 0 },
+	{ Id = STORE .. "9043657955", From = Events.Erupt, To = Events.Home, At = 0, Levels = {
+		{ Events.Erupt, 1.15 }, { Events.LogoOut - 0.3, 1.15 }, { Events.Home, 0 },
 	} },
 }
 -- The meteor shower's music, heard only if one of those could not be loaded.
@@ -92,7 +102,14 @@ local GLIDES: { any } = {
 	-- the charge: up and up, until everything goes silent
 	{ Id = STORE .. "9116409842", Start = 1.5, From = Events.Charge, To = Events.Silence, Pitch = { 0.5, 2.1 }, Volume = { 0.06, 0.45 } },
 	-- wind while the egg flies
-	{ Id = LOCAL .. "action_falling.ogg", From = Events.Snap, To = Events.Freeze, Pitch = { 0.9, 1.5 }, Volume = { 0.07, 0.16 } },
+	{ Id = LOCAL .. "action_falling.ogg", From = Events.Snap, To = Events.Impact, Pitch = { 0.9, 1.5 }, Volume = { 0.07, 0.16 } },
+	-- slow motion past the planet: everything winds down
+	{ Id = STORE .. "9116409842", Start = 1.5, From = Config.Tour[6].Best - 0.35, To = Config.Tour[6].Best + 0.35, Pitch = { 1.5, 0.5 }, Volume = { 0.12, 0.3 } },
+	-- the dive out of the sun
+	{ Id = LOCAL .. "action_falling.ogg", From = Config.Tour[9].Best, To = Events.Impact, Pitch = { 2, 1 }, Volume = { 0.1, 0.4 } },
+	-- the ground: a growl that grows until it bursts
+	{ Id = STORE .. "9113220677", From = Events.Rumble, To = Events.Erupt, Pitch = { 0.4, 0.8 }, Volume = { 0.1, 0.65 } },
+	{ Id = STORE .. "9116409842", Start = 1.5, From = Events.Rumble + 0.2, To = Events.Erupt, Pitch = { 0.35, 1.3 }, Volume = { 0.03, 0.35 } },
 	-- the beam lifts the slingshot
 	{ Id = STORE .. "9116409842", Start = 1.5, From = Events.Beam, To = Events.Shatter, Pitch = { 0.9, 1.6 }, Volume = { 0.08, 0.25 } },
 	-- the wooden one falls: a tuning fork sliding down, like a slide whistle
@@ -120,11 +137,29 @@ local CUES: { [string]: { Layer } } = {
 		{ "Shimmer", 0.8, 0.8, 0.1 },
 	},
 	Snap = { { "Pass", 1.5, 1, 0 }, { "Whoosh", 1.4, 1.2, 0 }, { "Bass", 1.3, 0.7, 0 } },
-	Explode = {
-		{ "Thump", 0.7, 1.2, 0 }, { "Bass", 0.85, 1.3, 0 }, { "DeepHit", 0.8, 1.3, 0 }, { "Explosion", 0.8, 1.2, 0 },
-		{ "Debris", 0.8, 1, 0.2 }, { "Shimmer", 0.8, 1, 0.45 }, { "Twinkle", 0.9, 1, 0.6 },
+	Impact = {
+		{ "Thump", 0.75, 1.1, 0 }, { "Bass", 0.95, 1.1, 0 }, { "DeepHit", 1, 1, 0 }, { "Debris", 1, 0.9, 0.03 },
 	},
-	Wide = { { "Rush", 0.65, 0.8, 0 }, { "Gong", 1, 0.8, 0 } },
+	-- Stone cracks, faster and faster until it blows.
+	Rumble = {
+		{ "Bass", 0.7, 0.4, 0 }, { "Crack", 0.6, 0.5, 0.12 }, { "Crack", 0.7, 0.6, 0.4 }, { "Debris", 0.6, 0.5, 0.45 }, { "Crack", 0.75, 0.7, 0.6 },
+		{ "Crack", 0.8, 0.8, 0.74 }, { "Crackle", 0.6, 0.8, 0.8 }, { "Crack", 0.9, 0.9, 0.86 }, { "Crack", 1, 1, 0.95 }, { "Crack", 1.1, 1.1, 1.02 },
+	},
+	-- The biggest of all.
+	Erupt = {
+		{ "Thump", 0.7, 1.4, 0 }, { "Bass", 0.85, 1.5, 0 }, { "DeepHit", 0.8, 1.6, 0 }, { "Explosion", 0.8, 1.5, 0 }, { "Orchestra", 0.5, 1.2, 0 },
+		{ "Rush", 0.6, 1.2, 0 }, { "Avalanche", 0.8, 1.2, 0.08 }, { "Debris", 0.8, 1.2, 0.2 }, { "Crackle", 0.7, 1.2, 0.05 }, { "Shimmer", 0.8, 0.8, 0.45 },
+	},
+	-- All four roar together, and the wave blows the smoke away.
+	Wide = {
+		{ "Roar", 0.75, 1, 0 }, { "DeepRoar", 0.75, 1.1, 0 }, { "StormRoar", 0.8, 1.1, 0 }, { "Call", 0.7, 1.2, 0 },
+		{ "Bass", 0.9, 1.1, 0 }, { "DeepHit", 0.9, 0.8, 0 }, { "Rush", 0.65, 1.1, 0.1 }, { "Gong", 1, 0.8, 0.1 },
+	},
+	-- SPECIAL MOMENTS OF THE TOUR
+	Skip = { { "Splash", 1.35, 0.8, 0 }, { "Pop", 1.2, 0.8, 0 }, { "Land", 1.4, 0.7, 0 } },
+	Burst = { { "Snow", 0.95, 1.1, 0 }, { "Thump", 1.1, 0.9, 0 }, { "Ice", 1.2, 0.9, 0.1 }, { "Shimmer", 1.3, 0.7, 0.1 } },
+	Plunge = { { "Splash", 0.8, 1.1, 0 }, { "Bass", 1.1, 0.7, 0 }, { "Bubbles", 1, 1, 0.12 } },
+	Surface = { { "Splash", 1, 1.3, 0 }, { "Rush", 1.2, 1, 0 }, { "Thump", 1, 0.9, 0 } },
 	Logo = {
 		{ "Orchestra", 1, 1, 0 }, { "Thump", 0.75, 1.2, 0 }, { "Bass", 0.9, 1.2, 0 }, { "DeepHit", 0.9, 1, 0 }, { "Pop", 0.8, 1, 0 },
 		{ "Note", -16, 1, 0.02 }, { "Note", -4, 1, 0.02 }, { "Note", 3, 0.8, 0.04 }, { "Note", 8, 0.8, 0.06 },
@@ -144,28 +179,47 @@ local CUES: { [string]: { Layer } } = {
 	Catch = { { "Land", 1.2, 1, 0 }, { "Click", 1, 1, 0 }, { "Note", 7, 0.8, 0.04 }, { "Note", 12, 0.9, 0.14 } },
 	Curtain = { { "Whoosh", 1, 0.8, 0 }, { "Shimmer", 1.1, 0.6, 0.1 } },
 }
--- Each portal: the same hit, deeper and louder every time (see PORTAL), with something of its own.
-local PORTAL = { Volume = { 0.4, 0.55, 0.7, 0.85, 1.1 }, Pitch = { 1.3, 1.2, 1.08, 0.95, 0.8 } }
-local PORTALS: { { Layer } } = {
-	{ { "Pass", 1.6, 0.6, 0 }, { "Note", -4, 0.6, 0.02 }, { "Note", 3, 0.6, 0.08 } },
-	{ { "Ice", 1.2, 1, 0 }, { "Shimmer", 1.3, 0.8, 0 }, { "Note", -1, 0.65, 0.02 }, { "Note", 6, 0.65, 0.08 }, { "Note", 11, 0.65, 0.14 } },
-	{ { "Twinkle", 1.1, 1.2, 0 }, { "Gong", 1.5, 0.7, 0 }, { "Note", 3, 0.7, 0.02 }, { "Note", 8, 0.7, 0.08 }, { "Note", 11, 0.7, 0.14 }, { "Note", 15, 0.7, 0.2 } },
-	{ { "Explosion", 1, 0.9, 0 }, { "Crackle", 0.8, 1, 0.02 }, { "Rush", 0.8, 0.8, 0 }, { "Note", 6, 0.75, 0.02 }, { "Note", 11, 0.75, 0.08 }, { "Note", 15, 0.75, 0.14 } },
-	{ { "Explosion", 0.8, 1, 0 }, { "StormRoar", 1.3, 0.6, 0.05 }, { "Ice", 0.9, 0.8, 0.02 }, { "Twinkle", 1, 1.4, 0.1 }, { "Shimmer", 1, 1, 0.05 },
-		{ "Note", -4, 0.9, 0.02 }, { "Note", 3, 0.9, 0.06 }, { "Note", 8, 0.9, 0.1 }, { "Note", 15, 0.9, 0.15 }, { "Note", 20, 0.9, 0.2 } },
+-- THE TOUR: in every biome the next note up and a whoosh, a little higher and louder each time,
+-- then what belongs to it on Enter and on Best. The moments in CUES come on top.
+local STEPS = { -4, -1, 3, 6, 8, 11, 15, 18, 20 }
+local GROW = { Volume = { 0.55, 1 }, Pitch = { 0.95, 1.3 } } -- from the first biome to the last
+local GALLOP: { Layer } = {} -- da-da-dum, da-da-dum
+for round = 0, 3 do
+	for beat, volume in { 0.7, 0.8, 1.1 } do
+		table.insert(GALLOP, { "Land", if beat == 3 then 0.9 else 1.15, volume, 0.05 + round * 0.3 + beat * 0.07 })
+	end
+end
+local TOUR: { { Enter: { Layer }?, Best: { Layer }? } } = {
+	{ Enter = { { "Leaves", 1.4, 0.8, 0.1 } }, Best = { { "Whistle", 1, 1.2, 0 }, { "Wood", 0.7, 0.5, 0.05 }, { "Wood", 0.75, 0.5, 0.15 }, { "Wood", 0.7, 0.5, 0.29 } } }, -- the train
+	{ Enter = { { "Leaves", 1, 1.3, 0 }, { "Whoosh", 1.2, 0.8, 0.3 }, { "Whoosh", 1.4, 0.8, 0.6 } } }, -- left and right between the trees
+	{ Enter = GALLOP, Best = { { "Rush", 1.1, 0.8, 0 } } },
+	{ Enter = { { "Shimmer", 1.4, 0.5, 0.1 } } },
+	{ Enter = { { "Swanee", 1, 1, 0.1 } }, Best = { { "Twinkle", 1.2, 1, 0 }, { "Note", 8, 0.6, 0 }, { "Note", 11, 0.6, 0.08 }, { "Note", 15, 0.6, 0.16 }, { "Note", 20, 0.6, 0.24 } } },
+	{ Best = { { "Twinkle", 0.7, 1.1, 0 }, { "Shimmer", 0.6, 0.9, 0 } } }, -- and the winding down in GLIDES
+	{ Enter = { { "Avalanche", 0.8, 0.6, 0.15 } }, Best = { { "Explosion", 0.9, 1.1, 0 }, { "DeepHit", 1, 0.7, 0 }, { "Crackle", 0.8, 0.9, 0.05 } } },
+	{ Best = { { "Call", 0.75, 1.4, 0 } } }, -- the whale
+	{ Enter = { { "Note", 3, 0.6, 0.1 }, { "Note", 8, 0.6, 0.22 }, { "Note", 11, 0.6, 0.34 }, { "Note", 15, 0.7, 0.46 }, { "Note", 20, 0.8, 0.58 } }, Best = { { "Twinkle", 1.2, 1.4, 0 }, { "Shimmer", 1.2, 1, 0 } } },
 }
--- Each creature: the rise is the same, the voice its own (in the order of IntroConfig.Creatures).
-local RISE: { Layer } = { { "Thump", 0.85, 1, 0 }, { "Bass", 1, 1, 0 }, { "Debris", 0.8, 0.5, 0 }, { "Pop", 0.8, 0.8, 0.02 } }
+-- Each creature: it breaks out with the same hit, the voice is its own (in the order of
+-- IntroConfig.Creatures).
+local RISE: { Layer } = {
+	{ "Thump", 0.85, 1, 0 }, { "Bass", 1, 1, 0 }, { "Explosion", 1.1, 0.5, 0 }, { "Debris", 0.9, 0.9, 0.02 }, { "Pop", 0.8, 0.8, 0.02 },
+}
 local VOICES: { { Layer } } = {
-	{ { "Roar", 0.7, 1, 0.12 }, { "Crackle", 0.9, 0.7, 0.1 } }, -- Cinderplate Scorpion: a hot, sharp roar
-	{ { "Call", 1, 1.2, 0.05 }, { "Shimmer", 0.8, 1, 0.1 }, { "Twinkle", 0.8, 1, 0.25 } }, -- Starveil Jellyfish: a deep flute and stars
-	{ { "DeepRoar", 0.8, 1.1, 0.1 }, { "Splash", 0.7, 1, 0.02 } }, -- Reefmane Sea Dragon: deep, out of the water
-	{ { "StormRoar", 0.85, 1.2, 0.08 }, { "Rush", 0.9, 0.8, 0 } }, -- Tempest Serpent: thunder and wind
+	{ { "Crack", 0.7, 1, 0 }, { "Crack", 0.8, 0.9, 0.16 }, { "Roar", 0.7, 1.1, 0.15 } }, -- Cinderplate Scorpion: claws on stone, a sharp roar
+	{ { "Rush", 1, 1.1, 0 }, { "Avalanche", 1, 0.7, 0 }, { "DeepRoar", 0.9, 1.2, 0.12 } }, -- Reefmane Sea Dragon: up through the lava
+	{ { "Rush", 0.8, 0.9, 0 }, { "Rush", 1.05, 0.9, 0.2 }, { "Rush", 1.35, 0.9, 0.38 }, { "Pass", 1.3, 0.7, 0 }, { "StormRoar", 0.85, 1.2, 0.3 } }, -- Tempest Serpent: round and round
+	{ { "DeepHit", 0.6, 1, 0 }, { "Call", 0.55, 1.5, 0.05 }, { "DeepRoar", 0.5, 1.1, 0.15 }, { "Gong", 0.8, 0.9, 0 }, { "Twinkle", 0.7, 1, 0.3 } }, -- Starveil Jellyfish: the biggest, the deepest
 }
 
 -- PLAYING ----------------------------------------------------------------------------
 local LOAD_SECONDS = 4 -- the loading screen waits this long for the sounds, then goes on without the missing ones
-local CUT = 0.04 -- seconds in which everything goes quiet for a silence
+-- The silences: from From, everything is quiet after Fade seconds, until To.
+local SILENCES = {
+	{ From = Events.Silence, Fade = 0.04, To = Events.Release },
+	{ From = Events.Impact + 0.25, Fade = 0.2, To = Events.Rumble }, -- the slam and its dust, then nothing
+}
+local OPEN, UNDER = 22000, 650 -- hertz: the music is muffled while the egg is under water
 local FADE = 0.3 -- end of a sound with a Length
 local OWN_MUSIC_FADE = 0.6 -- the game's own music goes in this many seconds, and is back from Curtain on
 local STILL = 0.25 -- the clock stood still this long: music waits with it
@@ -176,7 +230,7 @@ type Clocked = { Player: AudioPlayer, Row: any, Fixed: number }
 type Waiting = { At: number, Layer: Layer, Share: number, Pitch: number }
 
 local folder: Folder? = nil -- holds everything; nil while the intro is not playing
-local effects: AudioFader, music: AudioFader, gate: AudioFader
+local effects: AudioFader, music: AudioFader, gate: AudioFader, water: AudioFilter
 local gameWire: Wire? = nil -- from the game's music to the limiter; leads through the gate meanwhile
 local limiter: Instance? = nil
 local voices: { [string]: { Voice } } = {}
@@ -319,7 +373,13 @@ function IntroSound.build()
 	mine.Name = "IntroAudio"
 	mine.Parent = SoundService
 	folder = mine
-	effects, music = newFader("Effects", limiter, mine), newFader("Music", limiter, mine)
+	effects = newFader("Effects", limiter, mine)
+	water = Instance.new("AudioFilter")
+	water.Name = "Water"
+	water.FilterType, water.Q, water.Frequency, water.Bypass = Enum.AudioFilterType.Lowpass12dB, 0.707, OPEN, true
+	water.Parent = mine
+	wire(water, limiter)
+	music = newFader("Music", water, mine)
 	muteGame(mine)
 
 	local all: { AudioPlayer } = {}
@@ -371,28 +431,32 @@ function IntroSound.event(name: string, index: number, late: boolean)
 	if late or not folder then
 		return
 	end
-	cueAt = if name == "PortalIn" then Config.Portals[index].At
-		elseif name == "PortalOut" then Config.Portals[index].At + Config.Slow.After
+	cueAt = if name == "Enter" then Config.Tour[index].Enter
+		elseif name == "Best" then Config.Tour[index].Best
 		elseif name == "Rise" then Config.Creatures[index].Rise
 		else (Events :: any)[name] or clock
-	if name == "Silence" or name == "Freeze" then
+	if name == "Silence" or name == "Impact" or name == "Release" or name == "Erupt" then
+		quiet() -- what still rings must neither disturb the next hit nor come back after a silence
+	end
+	if name == "Silence" or name == "Impact" then
 		-- The places the egg flies through hush too, and are back right on time.
-		Audio.hush(if name == "Silence" then Events.Release - Events.Silence else Events.Explode - Events.Freeze)
-		table.clear(waiting)
-	elseif name == "PortalIn" then
-		local size = math.min(index, #PORTALS)
-		cue({ { "Thump", 1, 1, 0 }, { "Bass", 1, 1, 0 }, { "DeepHit", 1, 0.9, 0 }, { "Whoosh", 0.7, 1, 0 } }, PORTAL.Volume[size], PORTAL.Pitch[size])
-		cue(PORTALS[size], 0.6 + 0.4 * PORTAL.Volume[size])
-	elseif name == "PortalOut" then
-		local size = math.min(index, #PORTALS)
-		cue({ { "Rush", 1.3, 0.9, 0 }, { "Whoosh", 1.3, 1.1, 0 }, { "Pass", 1.7, 0.6, 0.03 } }, 0.5 + 0.5 * PORTAL.Volume[size])
+		Audio.hush(if name == "Silence" then Events.Release - Events.Silence else Events.Erupt - Events.Impact)
+	end
+	if name == "Enter" or name == "Best" then
+		local step = math.min(index, #TOUR)
+		local s = (step - 1) / (#TOUR - 1)
+		local volume = GROW.Volume[1] + (GROW.Volume[2] - GROW.Volume[1]) * s
+		if name == "Enter" then
+			cue({ { "Whoosh", GROW.Pitch[1] + (GROW.Pitch[2] - GROW.Pitch[1]) * s, 1, 0 }, { "Note", STEPS[step], 0.9, 0.02 } }, volume)
+		end
+		local own = (TOUR[step] :: any)[name]
+		if own then
+			cue(own, volume)
+		end
 	elseif name == "Rise" then
 		cue(RISE)
 		cue(VOICES[math.min(index, #VOICES)])
 	elseif CUES[name] then
-		if name == "Release" or name == "Explode" then
-			quiet() -- what rang before the silence must not come back
-		end
 		cue(CUES[name])
 	end
 end
@@ -410,17 +474,20 @@ function IntroSound.step(_dt: number, time: number)
 	end
 	local moving = now - movedAt < STILL
 
-	-- Silence before the release and before the explosion.
-	local since = if time >= Events.Freeze and time < Events.Explode then time - Events.Freeze
-		elseif time >= Events.Silence and time < Events.Release then time - Events.Silence
-		else -1
-	local loud = if since < 0 then 1 else math.clamp(1 - since / CUT, 0, 1)
+	local loud = 1
+	for _, silence in SILENCES do
+		if time >= silence.From and time < silence.To then
+			loud = math.clamp(1 - (time - silence.From) / silence.Fade, 0, 1)
+		end
+	end
 	if loud <= 0 and not silent then
 		quiet()
 	end
 	silent = loud <= 0
 	effects.Volume = setting("EffectsVolume") * loud
 	music.Volume = setting("MusicVolume") * MUSIC_VOLUME
+	local under = time >= Events.Plunge and time < Events.Surface
+	water.Frequency, water.Bypass = if under then UNDER else OPEN, not under
 	stepGate(time)
 
 	for index = #waiting, 1, -1 do

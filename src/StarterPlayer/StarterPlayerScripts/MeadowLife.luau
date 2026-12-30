@@ -7,6 +7,7 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
+local LifeClock = require(script.Parent:WaitForChild("LifeClock"))
 local VFX = require(script.Parent:WaitForChild("VFX"))
 
 local MeadowLife = {}
@@ -165,7 +166,7 @@ function MeadowLife.start()
 		if frame % 60 == 1 then
 			calm = if VFX.calm() then 0.3 else 1
 		end
-		local now = workspace:GetServerTimeNow()
+		local now = LifeClock.now("MeadowMover")
 		for index, mover in movers do
 			goals[index] = getGoal(mover, now, calm)
 			if mover.Motion == "Puff" and frame % 2 == 0 then

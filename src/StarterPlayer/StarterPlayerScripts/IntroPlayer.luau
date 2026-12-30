@@ -200,7 +200,7 @@ function IntroPlayer.step(dt: number, time: number): Vector3?
 		return nil
 	end
 	local T = Config.Hands
-	local feet = if time < T.Appear then nil elseif time < Config.Events.Freeze then Config.Pad elseif time < Config.Events.Home then Config.Stage else home
+	local feet = if time < T.Appear then nil elseif time < Config.Events.Impact then Config.Pad elseif time < Config.Events.Home then Config.Stage else home
 	local pull = if time < Config.Events.Release then smooth((time - T.DrawFrom) / (T.DrawTo - T.DrawFrom)) else 0
 	if time > T.DrawTo and time < Config.Events.Release then
 		pull += math.noise(time * 26, 3) * 0.05

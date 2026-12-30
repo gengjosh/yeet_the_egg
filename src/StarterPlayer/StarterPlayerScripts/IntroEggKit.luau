@@ -12,7 +12,7 @@ local Kit = {}
 Kit.quality = 1 -- share of the particles and loose pieces this device gets
 Kit.calm = false -- "Reduce shake and flashes"
 
-local CHUNKS = 90 -- loose pieces at a time, on a strong device
+local CHUNKS = 70 -- loose pieces at a time, on a strong device
 local CIRCLES = 9 -- shock rings at a time
 local KAPPA = 0.5523 -- handle length that makes a quarter circle
 local AWAY = CFrame.new(0, -400, 0)
@@ -33,6 +33,8 @@ export type Wave = { At: number, Place: CFrame, Radius: number, Time: number, Wi
 export type Spray = {
 	At: number, From: Vector3, Count: number, Colors: { Color3 }, Size: number, Speed: number, Life: number,
 	Drift: Vector3?, Gravity: number?, Spread: Vector3?, Hole: number?, Flat: boolean?, Up: boolean?,
+	Pool: string?, -- pieces of another kind than plain blocks; see Kit.pool
+	Neon: boolean?,
 }
 
 local folder: Folder? = nil
@@ -43,7 +45,9 @@ local emitters: { ParticleEmitter } = {}
 local still = false
 local circles: { Circle } = {}
 local waves: { any } = {}
-local chunks: { BasePart } = {} -- the ones nobody uses now
+local pools: { [string]: { BasePart } } = {} -- by kind, the pieces nobody uses now
+local fixed: { [string]: boolean } = {} -- kinds made of several parts: they keep their size and colors
+local planned = 0
 local sprays: { any } = {}
 local puffs: { [string]: { Part: BasePart, Emitter: ParticleEmitter } } = {}
 
@@ -69,6 +73,7 @@ function Kit.part(size: Vector3, color: Color3, material: Enum.Material?, shape:
 	local item = prop(size, color, material or PLASTIC, shape == "Wedge")
 	if shape == "Ball" then
 		(item :: Part).Shape = Enum.PartType.Ball
+		item.MaterialVariant = ""
 	elseif shape == "Cylinder" then
 		(item :: Part).Shape = Enum.PartType.Cylinder
 	end
@@ -237,16 +242,28 @@ function Kit.wave(wave: Wave, once: boolean?)
 end
 
 -- LOOSE PIECES --------------------------------------------------------------------------
-function Kit.spray(spray: Spray)
-	table.insert(sprays, { Spray = spray, Seed = #sprays + 1 })
+-- Makes `count` pieces of a kind of their own. whole: they are groups, so they can't be resized.
+function Kit.pool(kind: string, count: number, whole: boolean, make: (index: number) -> BasePart)
+	local list = {}
+	for index = 1, math.ceil(count * Kit.quality) do
+		list[index] = make(index)
+	end
+	pools[kind], fixed[kind] = list, whole
+end
+-- once: it isn't part of the plan, so it is forgotten when it is over.
+function Kit.spray(spray: Spray, once: boolean?)
+	planned += 1
+	table.insert(sprays, { Spray = spray, Seed = planned, Once = once })
 end
 local function startSpray(item: any)
 	local spray: Spray = item.Spray
 	local random = Random.new(item.Seed)
 	local spread = spray.Spread or Vector3.zero
 	item.Pieces = {}
-	for index = 1, math.min(math.ceil(spray.Count * Kit.quality), #chunks) do
-		local part = table.remove(chunks) :: BasePart
+	local kind = spray.Pool or "Block"
+	local pool, whole = pools[kind], fixed[kind]
+	for index = 1, math.min(math.ceil(spray.Count * Kit.quality), #pool) do
+		local part = table.remove(pool) :: BasePart
 		local way = random:NextUnitVector()
 		if spray.Up then
 			way = Vector3.new(way.X * 0.35, 0.5 + math.abs(way.Y) * 0.5, way.Z * 0.35)
@@ -261,7 +278,10 @@ local function startSpray(item: any)
 			off = Vector3.new(off.X, 0, 0) + aside.Unit * spray.Hole
 			way = (way + aside.Unit * 1.5).Unit -- and flies away from it
 		end
-		part.Size, part.Color = size, spray.Colors[(index - 1) % #spray.Colors + 1]
+		if not whole then
+			part.Size, part.Color = size, spray.Colors[(index + item.Seed) % #spray.Colors + 1]
+			part.Material = if spray.Neon then NEON else PLASTIC
+		end
 		item.Pieces[index] = {
 			Part = part, Size = size, Speed = way * spray.Speed * random:NextNumber(0.45, 1) + (spray.Drift or Vector3.zero) * random:NextNumber(0.6, 1.1),
 			From = spray.From + off,
@@ -276,7 +296,7 @@ local function stepSpray(item: any, clock: number)
 		if item.Pieces then
 			for _, piece in item.Pieces do
 				Kit.hide(piece.Part)
-				table.insert(chunks, piece.Part)
+				table.insert(pools[spray.Pool or "Block"], piece.Part)
 			end
 			item.Pieces = nil
 		end
@@ -293,7 +313,7 @@ local function stepSpray(item: any, clock: number)
 		else
 			local at = piece.From + piece.Speed * age - Vector3.new(0, fall, 0)
 			at = Vector3.new(at.X, math.max(at.Y, GameConfig.getGroundY(at.X) + 0.3), at.Z)
-			if left < 0.4 then
+			if left < 0.4 and not fixed[spray.Pool or "Block"] then
 				piece.Part.Size = piece.Size * math.max(left / 0.4, 0.05)
 			end
 			Kit.move(piece.Part, CFrame.new(at) * CFrame.fromAxisAngle(piece.Turn, piece.Spin * age))
@@ -320,8 +340,12 @@ function Kit.step(clock: number)
 	for index = used + 1, #circles do
 		Kit.hideCircle(circles[index])
 	end
-	for _, item in sprays do
+	for index = #sprays, 1, -1 do
+		local item = sprays[index]
 		stepSpray(item, clock)
+		if item.Once and not item.Pieces then
+			table.remove(sprays, index)
+		end
 	end
 	if #moving > 0 then
 		workspace:BulkMoveTo(moving, goals, Enum.BulkMoveMode.FireCFrameChanged)
@@ -344,9 +368,9 @@ function Kit.build(stage: Instance)
 	for _ = 1, CIRCLES do
 		table.insert(circles, Kit.circle())
 	end
-	for _ = 1, math.ceil(CHUNKS * Kit.quality) do
-		table.insert(chunks, Kit.part(Vector3.one, WHITE))
-	end
+	Kit.pool("Block", CHUNKS, false, function()
+		return Kit.part(Vector3.one, WHITE)
+	end)
 	for name in TEXTURES do
 		local part = Kit.part(Vector3.one, WHITE)
 		part.Transparency = 1
@@ -368,7 +392,9 @@ function Kit.stop()
 	table.clear(emitters)
 	table.clear(circles)
 	table.clear(waves)
-	table.clear(chunks)
+	table.clear(pools)
+	table.clear(fixed)
+	planned = 0
 	table.clear(sprays)
 	table.clear(puffs)
 end
