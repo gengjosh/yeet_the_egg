@@ -87,7 +87,7 @@ local IntroConfig = {
 		SunkenKingdomMover = { At = 19.55, Is = 31, Rate = 1 }, -- the whale is over the lane
 	} :: { [string]: { At: number, Is: number, Rate: number } },
 	-- The spiral around the roller coaster: From and To are points of its real track.
-	Coaster = { Start = 15.3, End = 16.1, From = 74, To = 150, Radius = 15, Turns = 2.5 },
+	Coaster = { Start = 15.3, End = 16.1, From = 74, To = 150, Radius = 12, Turns = 2.5 },
 	Snowbank = v(1752, -5, 0), Surface = 190, -- where the snowbank is, and how high the water stands
 	Egg = {
 		HeldSize = 2, Size = 4.6, EndSize = 9,
@@ -96,7 +96,7 @@ local IntroConfig = {
 			-- Meadow: over the grass, under the train
 			{ At = 9.75, X = 40, Y = -1.6, Z = -10 }, { At = 10.35, X = 88, Y = -1.6, Z = -5 }, { At = 10.65, X = 112, Y = 4, Z = 0 }, { At = 10.9, X = 165, Y = 18, Z = 14 },
 			-- Forest: left, right, and off the river
-			{ At = 11.2, X = 225, Y = 26, Z = 44 }, { At = 11.5, X = 300, Y = 22, Z = -30 }, { At = 11.85, X = 380, Y = 14.6, Z = -80 }, { At = 12.05, X = 430, Y = 33, Z = -56 },
+			{ At = 11.2, X = 225, Y = 26, Z = 44 }, { At = 11.55, X = 318, Y = 27, Z = -36 }, { At = 11.85, X = 374, Y = 14.6, Z = -79 }, { At = 11.95, X = 392, Y = 19, Z = -70 }, { At = 12.1, X = 445, Y = 30, Z = -40 },
 			-- Savanna: beside the herd
 			{ At = 12.35, X = 560, Y = 30, Z = 0 }, { At = 12.8, X = 860, Y = 30, Z = -40 }, { At = 13.2, X = 1095, Y = 34, Z = 56 }, { At = 13.5, X = 1160, Y = 36, Z = 58 },
 			-- Snow: through the snowbank
@@ -147,15 +147,17 @@ local IntroConfig = {
 		{ At = 8.7, Frame = "Egg", Eye = v(3, -0.4, -9.5), Look = v(0, 0.2, 0), Fov = 50, Roll = 0 },
 		{ At = 9.35, Frame = "Egg", Eye = v(-9, 2.2, -7), Look = v(6, 0, 0), Fov = 58, Roll = 5 },
 		-- 4 THE TOUR. Meadow: low behind it, up to the train
-		{ At = 9.75, Frame = "Egg", Eye = v(-15, 3.4, 5), Look = v(40, 10, 0), Fov = 92, Roll = 0 },
-		{ At = 10.35, Frame = "Egg", Eye = v(-13, 2.6, -4), Look = v(40, 32, 0), Fov = 88, Roll = 5 },
-		{ At = 10.65, Frame = "Egg", Eye = v(-15, -3, -5), Look = v(26, 40, 0), Fov = 92, Roll = -4 },
-		{ At = 10.9, Frame = "Egg", Eye = v(-24, 3, -4), Look = v(60, 8, 10), Fov = 104, Roll = -8 },
+		{ At = 9.75, Frame = "Egg", Eye = v(-15, 4.4, 5), Look = v(40, -3, 0), Fov = 92, Roll = 0 },
+		{ At = 10.2, Frame = "Egg", Eye = v(-13, 3.4, -4), Look = v(40, 0, 0), Fov = 84, Roll = 5 },
+		{ At = 10.2, Frame = "World", Eye = v(-2, 25, -30), Look = v(112, 48, 4), Fov = 78, Roll = -3, Cut = true },
+		{ At = 10.75, Frame = "World", Eye = v(6, 25, -26), Look = v(112, 50, 4), Fov = 72, Roll = 2 },
+		{ At = 10.75, Frame = "Egg", Eye = v(-22, 5, -6), Look = v(60, 6, 6), Fov = 100, Roll = -8, Cut = true },
 		-- Forest: weaving behind it, then its skip off the river from the side
 		{ At = 11.2, Frame = "Egg", Eye = v(-22, 5, -8), Look = v(60, 0, -30), Fov = 100, Roll = 12 },
 		{ At = 11.55, Frame = "Egg", Eye = v(-20, 6, 12), Look = v(50, 0, -30), Fov = 96, Roll = -12 },
-		{ At = 11.65, Frame = "Egg", Eye = v(16, 2, 26), Look = v(2, 2, 0), Fov = 74, Roll = -3, Cut = true },
-		{ At = 11.95, Frame = "Egg", Eye = v(6, 3, 22), Look = v(4, 2, 0), Fov = 66, Roll = 3 },
+		{ At = 11.65, Frame = "Egg", Eye = v(30, 6, 18), Look = v(-4, 2, 0), Fov = 78, Roll = -4, Cut = true },
+		{ At = 11.95, Frame = "Egg", Eye = v(20, 7, 18), Look = v(0, 1, 0), Fov = 66, Roll = 3 },
+		{ At = 12, Frame = "Egg", Eye = v(-24, 6, 8), Look = v(60, 4, 10), Fov = 96, Roll = 6, Cut = true },
 		{ At = 12.25, Frame = "Egg", Eye = v(-26, 6, 8), Look = v(60, 4, 0), Fov = 102, Roll = 0 },
 		-- Savanna: from the side, the herd behind it
 		{ At = 12.75, Frame = "Egg", Eye = v(-20, 4, -14), Look = v(50, 6, 14), Fov = 100, Roll = -6 },
@@ -175,10 +177,10 @@ local IntroConfig = {
 		{ At = 16.8, Frame = "Egg", Eye = v(-10, -8, 38), Look = v(14, 2, -10), Fov = 78, Roll = -5, Cut = true },
 		{ At = 17.35, Frame = "Egg", Eye = v(-22, -4, 30), Look = v(16, 2, -10), Fov = 66, Roll = 4 },
 		{ At = 17.6, Frame = "Egg", Eye = v(-34, 6, 8), Look = v(80, 0, 10), Fov = 106, Roll = 0 },
-		-- Volcano: behind and below it, into the fire
-		{ At = 17.85, Frame = "Egg", Eye = v(-34, -4, -12), Look = v(80, -10, 30), Fov = 104, Roll = 10 },
-		{ At = 18.3, Frame = "Egg", Eye = v(-26, 6, -16), Look = v(20, -8, 6), Fov = 72, Roll = -4 },
-		{ At = 18.6, Frame = "Egg", Eye = v(-36, 8, 0), Look = v(70, -20, -20), Fov = 104, Roll = -10 },
+		-- Volcano: from the side, out of the fire
+		{ At = 17.95, Frame = "Egg", Eye = v(46, 22, -96), Look = v(6, -16, 0), Fov = 80, Roll = 6, Cut = true },
+		{ At = 18.4, Frame = "Egg", Eye = v(26, 6, -62), Look = v(-4, -8, 0), Fov = 64, Roll = -3 },
+		{ At = 18.6, Frame = "Egg", Eye = v(-36, 10, -20), Look = v(70, -20, -20), Fov = 104, Roll = -10 },
 		-- Sunken Kingdom: down with it, then from below, the whale over it
 		{ At = 19.05, Frame = "Egg", Eye = v(-34, 14, 6), Look = v(50, 0, 0), Fov = 102, Roll = 6 },
 		{ At = 19.2, Frame = "Egg", Eye = v(-26, -34, -34), Look = v(20, 16, 14), Fov = 88, Roll = 5, Cut = true },
@@ -188,8 +190,10 @@ local IntroConfig = {
 		{ At = 20.2, Frame = "Egg", Eye = v(-40, 8, 0), Look = v(80, -20, 0), Fov = 106, Roll = 6 },
 		{ At = 20.5, Frame = "Egg", Eye = v(-34, -4, 0), Look = v(80, 16, 0), Fov = 106, Roll = -4 },
 		{ At = 20.8, Frame = "Egg", Eye = v(-22, -30, 3), Look = v(20, 60, 0), Fov = 96, Roll = 0 },
-		{ At = 21, Frame = "Egg", Eye = v(-34, 14, 6), Look = v(16, -6, 0), Fov = 74, Roll = 8 },
-		{ At = 21.3, Frame = "Egg", Eye = v(-70, 60, 10), Look = v(20, -10, 0), Fov = 92, Roll = 0 },
+		{ At = 20.88, Frame = "Egg", Eye = v(40, 22, 14), Look = v(-20, -14, 0), Fov = 78, Roll = 8, Cut = true },
+		{ At = 21.06, Frame = "Egg", Eye = v(32, 16, -6), Look = v(-20, -12, 0), Fov = 70, Roll = -4 },
+		{ At = 21.06, Frame = "Egg", Eye = v(-16, 36, 5), Look = v(12, -40, 0), Fov = 88, Roll = 0, Cut = true },
+		{ At = 21.3, Frame = "Egg", Eye = v(-22, 34, 5), Look = v(12, -40, 0), Fov = 104, Roll = 10 },
 		-- 5 FINALE: silence, cracks, the ground swells and bursts. The four solo shots come from
 		-- Creatures and Solo.
 		{ At = 21.3, Frame = "Crater", Eye = v(-120, 9, 34), Look = v(0, 14, 0), Fov = 66, Roll = -3, Cut = true },
