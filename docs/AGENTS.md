@@ -34,6 +34,7 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 | 19 | Sky Temple | `SkyTempleBuilder.luau`, `SkyTempleLife.luau`, `Modules/SoundSkyTemple.luau`, `tools/models/pet_<its six>.py` | `YeetMap.Biome9_SkyTemple` |
 | 20 | Bounces and meteor launches | `Flight.luau`, `MeteorShower.luau`, `Modules/SoundBounce.luau` | - |
 | 21 | Mythical moments | `Hatch*.luau`, `RevealUI.luau`, `UIReveal.luau`, `MythicEntrance.luau`, `CreatureEffects.luau`, `EffectPath.luau`, `Modules/EffectLooks.luau` (what surrounds special creatures; player attribute `OthersEffects`), `MythicBeam.luau`, `Modules/HatchConfig.luau`, `Modules/SoundMythic.luau` | - |
+| 22 | Intro | `Intro.luau` (director: camera, timing, loading, skip), `IntroPlayer`, `IntroEgg*`, `IntroFinale*`, `IntroScreen*`, `IntroSound*`, `Modules/IntroConfig.luau`, `ServerScriptService/IntroService.luau` | - |
 | 22 | Goal bar, popups, odds | `UIGoal.luau`, `UIHud.luau`, `UIOdds.luau` | - |
 | Lead | Everything else | Balance (every tuning number), GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, LifeKit, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub` |
 
@@ -168,6 +169,8 @@ Animator (job 2) is the only file that moves a creature's joints. Others ask it:
 - `Animator.pose(model, kind, seconds)`: plays a one-off on top of the idle. Kinds: `"Land"` (squash and recover), `"Signature"` (small: spin-jump, wings and ears flung wide, a shout to the sky; giants rear up, spread their wings and roar) and `"Look"`. Works on any model tagged `Pet`; does nothing on others. Never errors.
 
 **Hatch settings.** `HatchConfig` holds every number of the hatch a person may want to tune: shake, timings, particle amounts, per rarity. `VFX.calm()` is true with Roblox's reduced motion or the player's own "Reduce shake and flashes" setting (attribute `ReduceEffects`, saved; `Remotes.SetSetting:FireServer("ReduceEffects", bool)`).
+
+**Intro.** `Intro.luau` calls each part the same way: `build(stage)` while loading (may yield), `event(name, index, late)` for every moment in `IntroConfig.Events` and for `PortalIn`, `PortalOut` and `Rise`, `step(...)` every frame, `stop()`. `late` means the intro jumped past it. `stop()` must leave nothing behind, also when `build` is only half done. Whatever ends the intro goes through one clean-up list (`later`), so camera, controls, screens and map always come back. Remote `Intro`: "Start" and "Done".
 
 ## Reference pictures
 Not part of the repository. The lead gives you their folder in your brief.
