@@ -40,3 +40,6 @@
 - **Cosmic's black hole behind the finish is gone,** because the Volcano starts there now. The Sky Temple has the finish.
 - **The simulator ignores rebirths.**
 - **The launch pad and the training pad are built from the Meadow's own blocks and colours** (`LaunchPadBuilder`, `TrainingPadBuilder`). Of the old sculpted pads only the chevrons, the star and the dumbbell are still used.
+
+## Giants keep their places
+A new giant takes the nearest free spot on the field (`GiantField.luau`) and nobody else moves. Before, every new one re-sorted the field and the others walked through each other to new places. One full pen of 10 Mythicals stands clear, two touch at the tips; from three full pens on (30 Mythicals on one server) they crowd.

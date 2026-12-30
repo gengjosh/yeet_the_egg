@@ -40,8 +40,6 @@ GameConfig.Hub = {
 	PenFrontX = -78,
 	ReturnX = -66, -- where you stand after a reveal, in your own lane, facing your pen
 	SlotsPerPen = 10, -- the most creatures a pen holds; the server enforces it
-	GiantGap = 6, -- studs between one giant and the next
-	GiantStagger = 16, -- every other pen's row starts this much further back
 	GiantLawnEndX = -860,
 }
 

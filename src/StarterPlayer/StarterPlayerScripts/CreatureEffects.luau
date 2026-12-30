@@ -169,7 +169,8 @@ local function dressMotes(slot: Slot, look: any, detail: number)
 	motes.Transparency = if dense then NumberSequence.new(0.6, 1) else NumberSequence.new(0.1, 0.5)
 	motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, size), NumberSequenceKeypoint.new(1, 0) })
 	motes.Lifetime = NumberRange.new(2, 3.2)
-	motes.Speed = NumberRange.new(given.Up * height * 0.6, given.Up * height)
+	local up = given.Up * height -- below 0 they fall
+	motes.Speed = NumberRange.new(math.min(up, up * 0.6), math.max(up, up * 0.6))
 	slot.Rate = math.min(given.Rate, Looks.MostMotes) * detail
 	motes.Rate = slot.Rate
 	-- They rise from all around it, or fall from its height.
