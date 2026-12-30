@@ -17,6 +17,7 @@ local MOST_SECONDS = Config.Length + Config.LoadLimit + 15 -- then it ends here,
 export type Hooks = { getSession: (Player) -> any, getRoot: (Player) -> BasePart?, stow: (Player) -> () }
 local hooks: Hooks = nil :: any
 local watching: { [Player]: BasePart } = {}
+local turns: { [Player]: number } = {} -- counts the times, so an old time limit never ends a new intro
 
 -- seen: it was finished or skipped, so it never plays by itself again.
 function IntroService.finish(player: Player, seen: boolean)
@@ -47,6 +48,8 @@ local function begin(player: Player)
 	end
 	session.Busy = true
 	watching[player] = root
+	local turn = (turns[player] or 0) + 1
+	turns[player] = turn
 	-- As high above the ground as it stands now, or a little more: it settles afterwards.
 	local humanoid = (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
 	local tall = if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight + root.Size.Y / 2 else 3
@@ -54,7 +57,7 @@ local function begin(player: Player)
 	root.CFrame = CFrame.new(Config.HomeX, 1.05 + tall, GameConfig.getLaneZ(session.Pen or 3)) * CFrame.Angles(0, math.rad(-90), 0)
 	root.Anchored = true
 	task.delay(MOST_SECONDS, function()
-		if watching[player] == root then
+		if watching[player] == root and turns[player] == turn then
 			IntroService.finish(player, true)
 		end
 	end)
@@ -70,7 +73,7 @@ function IntroService.start(given: Hooks)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		watching[player] = nil
+		watching[player], turns[player] = nil, nil
 	end)
 end
 

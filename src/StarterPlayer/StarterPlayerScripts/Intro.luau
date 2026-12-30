@@ -200,6 +200,10 @@ local function finish(told: boolean)
 		ReplicatedStorage.Remotes.Intro:FireServer("Done")
 	end
 	Intro.playing = false
+	-- However it ended: someone who has never launched is shown where to go.
+	if player:GetAttribute("BestDistance") == 0 then
+		GuideArrow.set("Launch", Vector3.new(Config.Pad.X, 1, GameConfig.getLaneZ(math.max(player:GetAttribute("Pen") or 3, 1))), 3)
+	end
 end
 
 -- Ends it now, from anywhere. Safe to call twice.
@@ -510,9 +514,6 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 			finish(true)
 		elseif time >= Config.Length then
 			finish(true)
-			if player:GetAttribute("BestDistance") == 0 then
-				GuideArrow.set("Launch", Vector3.new(Config.Pad.X, 1, home.Z), 3)
-			end
 		end
 	end)
 end
