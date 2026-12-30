@@ -52,7 +52,7 @@ local function newData(): any
 		Backpack = {}, -- creatures not in the pen. The held one stays in here too
 		Held = false, -- Uid of the creature in the player's hands, or false
 		Slingshot = "Wooden", OwnedSlingshots = { "Wooden" },
-		Settings = { FastReveal = false, ReduceEffects = false, MusicVolume = 1, EffectsVolume = 1 },
+		Settings = { FastReveal = false, ReduceEffects = false, OthersEffects = "Full", MusicVolume = 1, EffectsVolume = 1 },
 		LastSeen = 0,
 		Luck = GameConfig.newLuck(math.random), -- the Lucky Meter, the lucky throw and first hatches
 	}

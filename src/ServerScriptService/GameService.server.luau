@@ -47,6 +47,7 @@ type Session = {
 }
 local sessions: { [Player]: Session } = {}
 local penOwners: { [number]: Player } = {}
+local OTHERS_EFFECTS: { [string]: boolean } = { Full = true, Low = true, Off = true } -- the choices of that setting
 
 -- HELPERS --------------------------------------------------------------------
 local function getRoot(player: Player): BasePart?
@@ -97,6 +98,7 @@ local function publish(player: Player)
 	player:SetAttribute("OwnedSlingshots", table.concat(data.OwnedSlingshots, ","))
 	player:SetAttribute("FastReveal", data.Settings.FastReveal == true)
 	player:SetAttribute("ReduceEffects", data.Settings.ReduceEffects == true)
+	player:SetAttribute("OthersEffects", if OTHERS_EFFECTS[data.Settings.OthersEffects] then data.Settings.OthersEffects else "Full")
 	player:SetAttribute("MusicVolume", data.Settings.MusicVolume or 1) -- older saves have none
 	player:SetAttribute("EffectsVolume", data.Settings.EffectsVolume or 1)
 	local slingshot = getSlingshot(player)
@@ -323,6 +325,9 @@ Remotes.SetSetting.OnServerEvent:Connect(function(player: Player, name: unknown,
 	if not data or not sessions[player] then
 		return
 	elseif (name == "FastReveal" or name == "ReduceEffects") and type(value) == "boolean" then
+		data.Settings[name] = value
+		publish(player)
+	elseif name == "OthersEffects" and type(value) == "string" and OTHERS_EFFECTS[value] then
 		data.Settings[name] = value
 		publish(player)
 	elseif (name == "MusicVolume" or name == "EffectsVolume") and type(value) == "number" and value == value then

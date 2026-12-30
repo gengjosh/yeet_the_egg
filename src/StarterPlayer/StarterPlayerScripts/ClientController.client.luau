@@ -25,7 +25,7 @@ local PadFX = require(script.Parent:WaitForChild("PadFX"))
 local PenLife = require(script.Parent:WaitForChild("PenLife"))
 local SlingshotView = require(script.Parent:WaitForChild("SlingshotView"))
 local BiomeView = require(script.Parent:WaitForChild("BiomeView"))
-local MythicAura = require(script.Parent:WaitForChild("MythicAura"))
+local CreatureEffects = require(script.Parent:WaitForChild("CreatureEffects"))
 local MythicBeam = require(script.Parent:WaitForChild("MythicBeam"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -40,7 +40,7 @@ end
 Flight.start(ui)
 HoldController.start(ui)
 PenLife.start(ui)
-MythicAura.start()
+CreatureEffects.start()
 GuideArrow.start()
 MeteorShower.start(ui)
 
