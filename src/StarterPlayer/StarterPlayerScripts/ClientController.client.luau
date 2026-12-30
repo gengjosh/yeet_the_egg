@@ -114,7 +114,7 @@ local function readStats(): any
 		Rebirths = get("Rebirths", 0), Trail = get("Trail", "Basic"), OwnedTrails = get("OwnedTrails", "Basic"),
 		Infinite = get("InfiniteMoney", false),
 		Slingshot = get("Slingshot", "Wooden"), OwnedSlingshots = get("OwnedSlingshots", "Wooden"),
-		BestDistance = get("BestDistance", 0), Luck = GameConfig.readLuck(player),
+		BestDistance = get("BestDistance", 0),
 	}
 end
 local refreshQueued = false
@@ -128,7 +128,7 @@ local function refreshStats()
 		local stats = readStats()
 		ui.refresh(stats)
 		ui.refreshSlingshots(stats)
-		ui.refreshLuck(stats)
+		ui.refreshGoal(stats)
 		-- Points to the shop while a better slingshot is affordable. HoldController's
 		-- arrow to the pen goes first.
 		local offer = ui.nextSlingshot(stats)

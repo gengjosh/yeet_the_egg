@@ -48,6 +48,14 @@ def main():
                 text = re.sub(r"local GameConfig = \{\}", "local GameConfig: any = {}", text)
                 text = re.sub(r"local Balance = require.*", 'local Balance: any = require("./Balance")', text)
                 (out / f"{name}.luau").write_text(STUBS + text, encoding="utf-8")
+        # Older versions kept the guarantees in GameConfig itself.
+        hidden = ROOT / "src/ServerScriptService/HiddenLuck.luau"
+        text = 'return require("./GameConfig")'
+        if not args.config_from and hidden.exists():
+            text = hidden.read_text(encoding="utf-8").replace("--!strict", "")
+            text = re.sub(r"local ReplicatedStorage = .*\n", "", text)
+            text = re.sub(r"local GameConfig: any = require.*", 'local GameConfig: any = require("./GameConfig")', text)
+        (out / "HiddenLuck.luau").write_text(text, encoding="utf-8")
         if args.what == "check":
             (out / "check.luau").write_text((HERE / "check.luau").read_text(encoding="utf-8"), encoding="utf-8")
             done = subprocess.run([args.luau, "check.luau"], cwd=out, capture_output=True, encoding="utf-8")

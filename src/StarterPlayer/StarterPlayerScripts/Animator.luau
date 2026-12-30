@@ -31,10 +31,12 @@ local TAU = math.pi * 2
 local MAX_WING: { [string]: number } = {
 	["Magma Dragon"] = 25, ["Omega Yolk Dragon"] = 25, ["Hellwing Dragon"] = 25,
 	["Eggsistential Dread"] = 15, ["The Zeroth Hatchling"] = 15,
+	["Prism Peacock"] = 6, ["Tempest Serpent"] = 10, ["Reefmane Sea Dragon"] = 12, ["Starveil Jellyfish"] = 12,
+	["Elderleaf Beetle"] = 20, ["Stainglass Swan"] = 20,
 }
-local MAX_HEAD: { [string]: number } = { ["Neon Panda"] = 15, ["Hologram Hydra"] = 15, ["The Zeroth Hatchling"] = 15 }
-local MAX_LEG: { [string]: number } = { ["Tidecrown Kraken"] = 5, ["Caldera Colossus"] = 8, ["Golden Gryphon"] = 12, ["Magma Dragon"] = 13, ["Laser Lynx"] = 13 } -- long arms and feet would dig in
-local HOVER_HIGHER: { [string]: number } = { ["Abyss Shark"] = 0.15, ["Ash Vulture"] = 0.06 } -- in heights: their wings hang below them
+local MAX_HEAD: { [string]: number } = { ["Neon Panda"] = 15, ["Hologram Hydra"] = 15, ["The Zeroth Hatchling"] = 15, ["Sunblade Lion"] = 12 }
+local MAX_LEG: { [string]: number } = { ["Tidecrown Kraken"] = 5, ["Caldera Colossus"] = 8, ["Golden Gryphon"] = 12, ["Magma Dragon"] = 13, ["Laser Lynx"] = 13, ["Cinderplate Scorpion"] = 7, ["Sunblade Lion"] = 10 } -- long arms and feet would dig in
+local HOVER_HIGHER: { [string]: number } = { ["Abyss Shark"] = 0.15, ["Ash Vulture"] = 0.06, ["Reefmane Sea Dragon"] = 0.05 } -- in heights: their wings hang below them
 local HOP_GROUND = 0.4 -- share of each hop spent on the ground
 
 -- Kind is what the part is: Body, Head, Ear, Wing, Foot, Leg, Tail, Halo, or

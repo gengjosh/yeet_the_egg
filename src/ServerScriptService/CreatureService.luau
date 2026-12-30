@@ -14,6 +14,7 @@ local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local PetFactory = require(ReplicatedStorage.Modules.PetFactory)
 local DataManager = require(ServerScriptService.DataManager)
 local PenBuilder = require(ServerScriptService.PenBuilder)
+local GiantField = require(ServerScriptService.GiantField)
 
 local Remotes = ReplicatedStorage.Remotes
 local Hub = GameConfig.Hub
@@ -35,8 +36,8 @@ petFolder.Name = "Pets"
 petFolder.Parent = workspace
 
 -- The giants on the field behind the pens, everybody's, by Uid. X and Z are the
--- middle of the ground they cover. Row is the place they are drawn to.
-type Giant = { Model: Model, Pen: number, Height: number, Reach: number, Half: number, X: number?, Z: number?, RowX: number, RowZ: number }
+-- middle of the ground they cover.
+type Giant = GiantField.Spot & { Model: Model }
 local field: { [string]: Giant } = {}
 
 local function destroyModel(session: Session, uid: string)
@@ -268,69 +269,14 @@ local function keep(at: number, from: number, to: number, half: number): number
 	return math.clamp(at, from + half, to - half)
 end
 
--- Gives every giant a place on the field: behind its own pen, small ones in
--- front and the biggest at the back, spread out so they stand clear of each
--- other as far as there is room. Those already there move as little as possible.
+-- Gives every giant its place on the field and puts new ones there.
 local function spreadGiants()
 	local low, high = PenBuilder.getField()
 	local list: { Giant } = {}
 	for _, giant in field do
 		table.insert(list, giant)
 	end
-	table.sort(list, function(a, b)
-		if a.Height ~= b.Height then
-			return a.Height < b.Height
-		end
-		return a.Pen < b.Pen
-	end)
-	for penIndex = 1, GameConfig.MaxPlayers do
-		local length, last = 0, 0
-		for _, giant in list do
-			if giant.Pen == penIndex then
-				giant.RowX = length + giant.Reach -- first how far back, then where
-				length += giant.Reach * 2 + Hub.GiantGap
-				last = giant.Reach
-			end
-		end
-		local front = high.X - (if penIndex % 2 == 0 then Hub.GiantStagger else 0)
-		local room = front - low.X
-		local squeeze = if length > room then math.max(room - last, 0) / math.max(length - last, 1) else 1
-		for _, giant in list do
-			if giant.Pen == penIndex then
-				giant.RowX = keep(front - giant.RowX * squeeze, low.X, high.X, giant.Half)
-				giant.RowZ = keep(GameConfig.getLaneZ(penIndex), low.Z, high.Z, giant.Half)
-				giant.X, giant.Z = giant.X or giant.RowX, giant.Z or giant.RowZ
-			end
-		end
-	end
-	for round = 1, 60 do
-		local pull = if round <= 40 then 0.04 else 0 -- first towards their row, then only apart
-		for index, a in list do
-			for other = index + 1, #list do
-				local b = list[other]
-				local x, z = (b.X :: number) - (a.X :: number), (b.Z :: number) - (a.Z :: number)
-				local need = a.Reach + b.Reach + 3
-				local apart = math.sqrt(x * x + z * z)
-				if apart < need then
-					if apart < 0.1 then
-						x, z, apart = -1, 0, 1
-					end
-					-- The small one gives way more.
-					local push = (need - apart) / apart * 0.5
-					local share = a.Height / (a.Height + b.Height)
-					a.X = (a.X :: number) - x * push * (1 - share)
-					a.Z = (a.Z :: number) - z * push * (1 - share)
-					b.X = (b.X :: number) + x * push * share
-					b.Z = (b.Z :: number) + z * push * share
-				end
-			end
-		end
-		for _, giant in list do
-			local x, z = giant.X :: number, giant.Z :: number
-			giant.X = keep(x + (giant.RowX - x) * pull, low.X, high.X, giant.Half)
-			giant.Z = keep(z + (giant.RowZ - z) * pull, low.Z, high.Z, giant.Half)
-		end
-	end
+	GiantField.arrange(list, low, high, GameConfig.getLaneZ)
 	for _, giant in list do
 		local home = Vector3.new(giant.X :: number, low.Y, giant.Z :: number)
 		local model = giant.Model
@@ -375,7 +321,7 @@ local function showPet(player: Player, slotIndex: number, at: Vector3?, isNew: b
 	if GameConfig.isGiant(pet) then
 		local roam = math.clamp(height * 0.25, 7, 11)
 		model:SetAttribute("Roam", roam)
-		field[pet.Uid] = { Model = model, Pen = penIndex, Height = height, Reach = (width + depth) / 4 * 0.85, Half = math.max(width, depth) / 2, X = nil, Z = nil, RowX = 0, RowZ = 0 }
+		field[pet.Uid] = { Model = model, Pen = penIndex, Height = height, Reach = (width + depth) / 4 * 0.85, Half = math.max(width, depth) / 2 }
 		return
 	end
 	local low, high = PenBuilder.getRoom(penIndex)

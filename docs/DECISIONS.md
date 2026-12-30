@@ -34,8 +34,12 @@
 - **Bounce chances are shares of all throws:** 65% bounce at least once, 40% at least twice, 20% three times, 5% end in a MEGA BOUNCE.
 - **The first hatch in a new biome is guaranteed Rare or better from Forest on.** Meadow is where everybody starts.
 - **Creatures from before keep exactly what they earn.** New ones earn 10x more per biome.
-- **The odds on a hatch are its normal odds.** The odds screen shows a player's own, Lucky Meter included.
-- **The Lucky Meter moves after the hatch,** so it doesn't give the creature away.
+- **Guarantees are hidden.** Their numbers are in `HiddenLuck.luau`, on the server only, and not in `Balance.luau`, which every player downloads. The first hatch in a biome is hidden too.
+- **The odds screen shows base odds as "or better",** rounded against the player. The exact chance of one rarity can drop (a sure Epic can't be a Rare), so only "or better" keeps the promise "never lower".
+- **Counters from older saves carry over** and get a target they have not passed yet.
 - **Cosmic's black hole behind the finish is gone,** because the Volcano starts there now. The Sky Temple has the finish.
 - **The simulator ignores rebirths.**
 - **The launch pad and the training pad are built from the Meadow's own blocks and colours** (`LaunchPadBuilder`, `TrainingPadBuilder`). Of the old sculpted pads only the chevrons, the star and the dumbbell are still used.
+
+## Giants keep their places
+A new giant takes the nearest free spot on the field (`GiantField.luau`) and nobody else moves. Before, every new one re-sorted the field and the others walked through each other to new places. One full pen of 10 Mythicals stands clear, two touch at the tips; from three full pens on (30 Mythicals on one server) they crowd.
