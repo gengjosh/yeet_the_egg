@@ -48,7 +48,10 @@ A new giant takes the nearest free spot on the field (`GiantField.luau`) and nob
 - **It plays by itself once, for someone who has never launched.** The save remembers `IntroSeen` after finishing, skipping or a failed load. Saves with any progress count as seen. Without saving (Studio) it plays on every Play.
 - **Everybody sees a short cover until their save is there.** Before that nobody can know who is new.
 - **The ten seconds of loading count from joining.** After that the game starts without the intro.
-- **The show runs only on that player's device.** The server anchors them in their lane, refuses other actions and lets go after 57 seconds at the latest. Nothing is given.
+- **The show runs only on that player's device.** The server anchors them in their lane, refuses other actions and lets go after 60 seconds at the latest. Nothing is given.
 - **The best slingshot in it is Magma, the last one in the list.** The small one at the end is the one the player really owns.
 - **The explosion takes the finish and the backdrop away** (local, until the shot ends), so the four Mythicals stand free against the sky.
 - **It ends in the player's lane,** at the same place it stood them in.
+- **The biome tour uses the real map.** `LifeClock` holds the train, herd, eruption and whale at the second they look best, on that device only, and lets go at the slam.
+- **The crater is built for the intro** where the finish stands. The finish is hidden locally and comes back when the intro ends or is skipped.
+- **The Volcano shot passes in front of the eruption,** because its boulders are solid enough to hide the egg.

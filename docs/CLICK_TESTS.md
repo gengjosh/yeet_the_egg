@@ -9,4 +9,4 @@ Run these when the user has finished playing. Scripts can't do them without taki
 - [ ] Listen: bounces 1 to 3 rise in pitch, MEGA BOUNCE whistle, meteor launch.
 - [ ] Intro: the Skip button with a mouse and with a thumb on a phone size; Settings, Replay intro; the dev panel's PLAY INTRO and TO buttons.
 - [ ] Intro: keys and thumbstick do nothing while it plays, and work at once when it ends or is skipped.
-- [ ] Listen to the whole intro once: music builds, silence before the release and the explosion, a hit with the logo, the bonk.
+- [ ] Listen to the whole intro once: music builds, one note higher in every biome, silence after the slam, the biggest hit at the eruption, a hit with the logo, the bonk.
