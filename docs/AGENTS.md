@@ -34,7 +34,7 @@ Game: YEET AN EGG FOR MYTHICS (Roblox, Luau `--!strict`). Players sling an egg d
 | 19 | Sky Temple | `SkyTempleBuilder.luau`, `SkyTempleLife.luau`, `Modules/SoundSkyTemple.luau`, `tools/models/pet_<its six>.py` | `YeetMap.Biome9_SkyTemple` |
 | 20 | Bounces and meteor launches | `Flight.luau`, `MeteorShower.luau`, `Modules/SoundBounce.luau` | - |
 | 21 | Mythical moments | `Hatch*.luau`, `RevealUI.luau`, `UIReveal.luau`, `MythicEntrance.luau`, `CreatureEffects.luau`, `EffectPath.luau`, `Modules/EffectLooks.luau` (what surrounds special creatures; player attribute `OthersEffects`), `MythicBeam.luau`, `Modules/HatchConfig.luau`, `Modules/SoundMythic.luau` | - |
-| 22 | Intro | `Intro.luau` (director: camera, timing, loading, skip), `IntroPlayer`, `IntroEgg*`, `IntroFinale*`, `IntroScreen*`, `IntroSound*`, `Modules/IntroConfig.luau`, `ServerScriptService/IntroService.luau` | - |
+| 23 | Intro | `Intro.luau` (director: camera, timing, loading, skip), `IntroPlayer`, `IntroEgg*`, `IntroFinale*`, `IntroScreen*`, `IntroSound*`, `Modules/IntroConfig.luau`, `ServerScriptService/IntroService.luau` | - |
 | 22 | Goal bar, popups, odds | `UIGoal.luau`, `UIHud.luau`, `UIOdds.luau` | - |
 | Lead | Everything else | Balance (every tuning number), GameConfig, DataManager, GameService, DevService, MapBuilder, MapKit, BiomeBuilder, BiomeConfig, ClientController, GuideArrow, LifeKit, Audio, VFX, PadFX, UIKit, UIIcons, UIHud, UIPanels, UIBuilder... | `Hub` |
 
