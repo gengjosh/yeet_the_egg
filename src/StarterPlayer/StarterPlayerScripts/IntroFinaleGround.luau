@@ -213,7 +213,7 @@ function Ground.new(folder: Folder, detail: number, colors: { Color3 }): Land
 	local clouds = if few then 14 else 26
 	for index = 1, clouds do
 		table.insert(puffs, {
-			Part = Kit.block(folder, Vector3.one, DUST, false, "Ball", "Stud8"),
+			Part = Kit.block(folder, Vector3.one, DUST, false, "Ball", ""),
 			Angle = math.rad(114 + 136 * (index - 1) / (clouds - 1)), R = rng:NextNumber(178, 235), Y = rng:NextNumber(10, 80), Size = rng:NextNumber(38, 64),
 			Phase = 0, Clear = 0, Tint = -1, Dust = rng:NextNumber(5, 10),
 		})

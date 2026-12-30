@@ -220,8 +220,9 @@ local IntroConfig = {
 		{ At = 28.2, Frame = "Crater", Eye = v(-54, 60, 34), Look = v(125, 100, 28), Fov = 64, Roll = 0 },
 		-- all four over the tiny player; the logo comes over the same shot
 		{ At = 28.2, Frame = "Stage", Eye = v(-60, 21, 7), Look = v(120, 42, -22), Fov = 64, Roll = -2, Cut = true },
-		{ At = 29.8, Frame = "Stage", Eye = v(-66, 21, 3), Look = v(120, 44, -26), Fov = 61, Roll = 0 },
-		{ At = 31.8, Frame = "Stage", Eye = v(-71, 21, 0), Look = v(120, 45, -27), Fov = 61, Roll = 0 },
+		{ At = 29.5, Frame = "Stage", Eye = v(-65, 21, 3), Look = v(120, 44, -26), Fov = 61, Roll = 0 },
+		{ At = 29.85, Frame = "Stage", Eye = v(-67, 21, 3), Look = v(120, 61, -26), Fov = 70, Roll = 0 },
+		{ At = 31.8, Frame = "Stage", Eye = v(-71, 21, 0), Look = v(120, 62, -27), Fov = 70, Roll = 0 },
 		-- 6 BACK TO ZERO
 		{ At = 31.8, Frame = "Home", Eye = v(11, 2.4, 6), Look = v(0, 4.6, 0), Fov = 62, Roll = 0, Cut = true },
 		{ At = 33, Frame = "Home", Eye = v(11.5, 1.6, 1.5), Look = v(0, 6.6, 0), Fov = 70, Roll = 3 },

@@ -73,6 +73,7 @@ function Kit.part(size: Vector3, color: Color3, material: Enum.Material?, shape:
 	local item = prop(size, color, material or PLASTIC, shape == "Wedge")
 	if shape == "Ball" then
 		(item :: Part).Shape = Enum.PartType.Ball
+		item.MaterialVariant = ""
 	elseif shape == "Cylinder" then
 		(item :: Part).Shape = Enum.PartType.Cylinder
 	end
