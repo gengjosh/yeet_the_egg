@@ -53,6 +53,7 @@ type Slot = {
 	Glows: { [string]: Glow }, Pieces: { Piece }, Strands: { Strand },
 	Turn: CFrame, Height: number, Feet: number, Wide: number, Deep: number, Middle: number, Behind: number,
 	Tight: number, TightGoal: number, Shown: number, Goal: number, Drawn: number, Age: number, Leaving: boolean, Odd: boolean,
+	Guard: Vector3?, -- the face, from the root: nothing may come between it and the camera (the intro)
 }
 -- A creature that may get an effect, as of the last look. These are used again.
 type Entry = { Model: Model, Root: BasePart, Rank: number, Away: number, Mode: string, Hatch: boolean }
@@ -87,6 +88,7 @@ local function newSlot(root: BasePart): Slot
 		Glows = {}, Pieces = {}, Strands = {},
 		Turn = CFrame.identity, Height = 1, Feet = 0, Wide = 1, Deep = 1, Middle = 0, Behind = 0,
 		Tight = 1, TightGoal = 1, Shown = 0, Goal = 1, Drawn = -1, Age = 0, Leaving = false, Odd = false,
+		Guard = nil,
 	}
 end
 
@@ -298,6 +300,7 @@ local function give(entry: Entry, tight: number, detail: number)
 	local look = Looks.get(model.Name, entry.Rank, tier.Color)
 	slot.Model, slot.Root, slot.Mode, slot.Rank, slot.Look, slot.Hatch = model, root, mode, entry.Rank, look, entry.Hatch
 	slot.Tight, slot.TightGoal, slot.Shown, slot.Drawn, slot.Age, slot.Leaving = tight, tight, 0, -1, 0, false
+	slot.Guard = model:GetAttribute("Guard")
 	measure(slot, model, root)
 	local ahead = root.CFrame.LookVector * FLAT
 	slot.Turn = if ahead.Magnitude > 0.01 then CFrame.lookAt(Vector3.zero, ahead) else CFrame.identity
@@ -321,6 +324,9 @@ local function give(entry: Entry, tight: number, detail: number)
 				dressStrand(slot, given, slot.Strands[index], few, 58)
 			end
 			dressMotes(slot, look, detail)
+			if slot.Guard then
+				slot.Rate = 0 -- they rise all around it, also in front of the face
+			end
 		elseif entry.Rank == LEGENDARY then
 			dressStrand(slot, look.Strands[1], slot.Strands[1], true, 5)
 		end
@@ -562,6 +568,8 @@ local function step(slot: Slot, dt: number, eye: Vector3, calm: boolean)
 	local middle = Vector3.new(0, height * 0.45, slot.Middle)
 	local squeeze, flat = Vector3.new(tight * out, out, tight * out), Vector3.new(tight * out, 1, tight * out)
 	local close = away < reach * 3 + 20 -- only then a part can be right in front of the camera
+	local guard = slot.Guard
+	local sight = if guard then root.CFrame:PointToWorldSpace(guard) - eye else Vector3.zero
 	for _, piece in slot.Pieces do
 		local strand = piece.Strand
 		local s = piece.S
@@ -588,6 +596,14 @@ local function step(slot: Slot, dt: number, eye: Vector3, calm: boolean)
 		if close then
 			local gap = (place.Position - eye).Magnitude - piece.Big
 			visible *= ramp(gap, Near.PartGone, Near.PartWhole)
+		end
+		if guard then
+			local from = place.Position - eye
+			local s = from:Dot(sight) / math.max(sight:Dot(sight), 1)
+			if s > 0 and s < 1 then
+				local wide = 0.05 + 0.13 * s -- in heights; the view of the face is a cone
+				visible *= ramp((from - sight * s).Magnitude / height, wide, wide + 0.04)
+			end
 		end
 		local clear = 1 - (1 - piece.Clear) * visible
 		if math.abs(clear - piece.Drawn) > 0.05 or (clear ~= piece.Drawn and (visible <= 0 or visible >= 1)) then
