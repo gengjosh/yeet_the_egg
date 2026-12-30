@@ -27,6 +27,7 @@ local grips: { Attachment } = {}
 local arms: { Weld } = {}
 local best: Sling, own: Sling = nil :: any, nil :: any
 local home = Vector3.zero
+local beams: { { Part: BasePart, Wide: number, Clear: number } } = {} -- the light that lifts the best slingshot
 local bonkAt, lifted, shattered = -10, 0, false
 
 local function makeSling(stage: Instance, id: string, scale: number): Sling
@@ -97,6 +98,17 @@ function IntroPlayer.build(stage: Instance, homeAt: Vector3)
 	tall = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight + middle.Size.Y / 2 else 3 * grow
 	copy.Parent = stage
 	avatar, root = copy, middle
+
+	beams = {}
+	for index, look in { { 5.6, 0.92, Color3.fromRGB(255, 214, 90) }, { 3.6, 0.9, Color3.fromRGB(255, 240, 170) }, { 7.4, 0.55, Color3.fromRGB(255, 200, 60) } } do
+		local part = Instance.new("Part")
+		part.Shape, part.Material, part.Color = Enum.PartType.Cylinder, Enum.Material.Neon, look[3]
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+		part.Size = Vector3.new(if index == 3 then 0.3 else 120, 1, 1)
+		part.Transparency, part.CFrame = 1, AWAY
+		part.Parent = stage
+		table.insert(beams, { Part = part, Wide = look[1] * grow, Clear = look[2] })
+	end
 
 	-- The arms. R15 reaches with IK; R6 arms are welded straight out.
 	table.clear(grips)
@@ -259,6 +271,16 @@ function IntroPlayer.step(dt: number, time: number): Vector3?
 	if ownAt ~= CFrame.identity then
 		placeSling(own, ownAt, 0)
 	end
+	-- The light comes down on it, narrows as it rises and is gone with it.
+	local open = math.min(smooth((time - Config.Events.Beam + 0.2) / 0.25), 1 - smooth((time - Config.Events.Shatter) / 0.25))
+	for index, beam in beams do
+		beam.Part.Transparency = if open > 0 then 1 - (1 - beam.Clear) * open else 1
+		if open > 0 then
+			local wide = beam.Wide * (0.3 + 0.7 * open)
+			beam.Part.Size = Vector3.new(beam.Part.Size.X, wide, wide)
+			beam.Part.CFrame = CFrame.new(held.X, feet.Y + (if index == 3 then 0.15 else 60), held.Z) * CFrame.Angles(0, 0, math.pi / 2)
+		end
+	end
 	-- Left hand on the handle, right hand on the cup.
 	if #grips == 2 then
 		local still = body.CFrame
@@ -281,6 +303,7 @@ end
 function IntroPlayer.stop()
 	showStations(true, true)
 	avatar, root = nil, nil
+	table.clear(beams)
 end
 
 return IntroPlayer

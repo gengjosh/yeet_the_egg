@@ -24,7 +24,7 @@ local TAILS = {
 	{ Width = 7, Long = 84, Color = rgb(255, 236, 130), Clear = 0 },
 }
 local CLOUDS = { Count = 11, From = 0.08, To = 0.95, Size = 25, Push = 40, Reach = 260 } -- shares of the comet's first stretch; studs
-local DUST = { Count = 18, Size = 4.6, Speed = 13, Time = 0.8, Colors = { rgb(236, 214, 178), rgb(214, 184, 142), rgb(250, 238, 214) } }
+local DUST = { Count = 36, Size = 2, Speed = 13, Time = 0.8, Colors = { rgb(236, 214, 178), rgb(214, 184, 142), rgb(250, 238, 214) } }
 local CRACKS = { Count = 8, Joints = 3, Long = 3.4, Glow = rgb(255, 122, 24), Edge = rgb(70, 40, 44) }
 local STONES = { Count = 16, Near = 3.6, Far = 9.5, From = 160, To = 335 } -- degrees: away from the camera's side
 local ORBS = { Count = 7, Reach = 7, Rounds = 1.4, Pace = 0.75, Colors = { rgb(255, 214, 60), rgb(90, 230, 255), rgb(255, 120, 40) } }
@@ -99,14 +99,14 @@ local function buildClouds(random: Random)
 end
 
 local function buildPad(random: Random)
-	for index = 1, math.max(math.ceil(DUST.Count * Kit.quality), 12) do
+	for index = 1, math.max(math.ceil(DUST.Count * Kit.quality), 20) do
 		local size = Vector3.one * DUST.Size * random:NextNumber(0.7, 1.15)
 		-- The first ones stay in the middle: they hide the player.
-		local still = index <= 7
+		local still = index <= 14
 		local angle = index * 2.399
 		table.insert(dust, {
-			Part = Kit.part(size, DUST.Colors[index % 3 + 1]), Size = size, Life = DUST.Time * random:NextNumber(0.72, 1),
-			From = if still then v(math.cos(angle) * 0.9, 0.7 + index * 0.75, math.sin(angle) * 0.9) else v(math.cos(angle), 0.6, math.sin(angle)),
+			Part = Kit.part(size, DUST.Colors[index % 3 + 1], Enum.Material.SmoothPlastic, "Ball"), Size = size, Life = DUST.Time * random:NextNumber(0.72, 1),
+			From = if still then v(math.cos(angle) * 0.9, 0.5 + index * 0.4, math.sin(angle) * 0.9) else v(math.cos(angle), 0.6, math.sin(angle)),
 			Way = v(math.cos(angle), if still then 0.3 else 0.22, math.sin(angle)) * DUST.Speed * (if still then 0.35 else random:NextNumber(0.7, 1.2)),
 			Turn = random:NextUnitVector(), Spin = random:NextNumber(1, 4),
 		})

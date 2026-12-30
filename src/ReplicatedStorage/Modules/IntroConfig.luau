@@ -131,8 +131,9 @@ local IntroConfig = {
 		{ At = 19.6, Frame = "Egg", Eye = v(-36, 6, 8), Look = v(80, 0, 0), Fov = 108, Roll = 4 },
 		{ At = 20, Frame = "Egg", Eye = v(-30, 4, 0), Look = v(40, 2, 0), Fov = 84, Roll = 0 },
 		-- 5 FINALE: the freeze and the explosion. The four solo shots come from Creatures and Solo.
-		{ At = 20, Frame = "Egg", Eye = v(-24, -8, -16), Look = v(0, 0, 0), Fov = 52, Roll = 4, Cut = true },
-		{ At = 20.55, Frame = "Egg", Eye = v(-21, -8, -13), Look = v(0, 0, 0), Fov = 46, Roll = 4 },
+		{ At = 20, Frame = "Egg", Eye = v(25, -9, -15), Look = v(0, 0, 0), Fov = 54, Roll = 4, Cut = true },
+		{ At = 20.55, Frame = "Egg", Eye = v(21, -8, -12), Look = v(0, 0, 0), Fov = 46, Roll = 4 },
+		{ At = 20.55, Frame = "Egg", Eye = v(-90, -30, -24), Look = v(40, 6, 0), Fov = 70, Roll = -4, Cut = true },
 		{ At = 20.8, Frame = "Egg", Eye = v(-150, -30, -30), Look = v(60, 20, 0), Fov = 96, Roll = -3 },
 		{ At = 21.6, Frame = "Egg", Eye = v(-185, -34, 0), Look = v(60, 24, 0), Fov = 78, Roll = 0 },
 		-- all four over the tiny player; the logo comes over the same shot
