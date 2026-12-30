@@ -13,7 +13,7 @@ local IntroConfig = {
 	Length = 32,
 	SkipAfter = 2, -- seconds before the Skip button shows
 	LoadLimit = 10, -- seconds of loading before the game starts without the intro
-	LogoAtLoad = 1.1, -- seconds of the logo over the Meadow, at the end of the loading screen
+	LogoAtLoad = 1.8, -- seconds of the logo over the Meadow, at the end of the loading screen
 	LogoEye = v(-46, 22, 0), LogoLook = v(120, 30, 0),
 	LoadStops = { 150, 800, 1700, 3000, 4300, 5700, 7100, 8400, 9600 }, -- X, each looked at once behind the loading screen
 	LoadStopSeconds = 0.35,
