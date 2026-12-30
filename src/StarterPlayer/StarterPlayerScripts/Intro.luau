@@ -141,14 +141,6 @@ local function planShots(): { Shot }
 	for _, key in Config.Camera do
 		table.insert(keys, key)
 	end
-	local Solo = Config.Solo
-	for index, creature in Config.Creatures do
-		local height = IntroFinale.height(index)
-		local turn = CFrame.new(creature.At) * CFrame.Angles(0, math.rad(creature.Turn), 0)
-		local look = turn * (Solo.Look * height)
-		table.insert(keys, { At = creature.Rise, Frame = "World", Eye = turn * (Solo.Eye * height), Look = look, Fov = Solo.Fov, Roll = if index % 2 == 0 then -4 else 4, Cut = true })
-		table.insert(keys, { At = creature.Rise + Solo.Seconds, Frame = "World", Eye = turn * (Solo.EyeEnd * height), Look = look, Fov = Solo.FovEnd, Roll = 0 })
-	end
 	-- Two keys at the same time keep their order: the end of one shot, then the cut.
 	for index, key in keys do
 		keys[index] = { At = key.At, Order = index, Key = key }
