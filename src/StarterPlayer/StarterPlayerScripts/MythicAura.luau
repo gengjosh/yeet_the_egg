@@ -38,7 +38,8 @@ folder.Name = "MythicAura"
 local slots: { Slot } = {}
 
 -- A beam between two new attachments. Flat ones are not turned to the camera: X runs
--- along them and Y is up, so they lie on the ground.
+-- along them and Y, which is their width, across them, so LIE puts them on the ground.
+local LIE = CFrame.Angles(math.pi / 2, 0, 0)
 local function newBeam(part: BasePart, flat: boolean, clear: NumberSequence): (Beam, Attachment, Attachment)
 	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
 	from.Parent, to.Parent = part, part
@@ -135,15 +136,14 @@ local function give(slot: Slot, model: Model, root: BasePart, eye: Vector3)
 	for _, ray in slot.Rays do
 		local long = wide * ray.Long
 		-- Wide at its foot and pointed at its tip: together they are a star.
-		ray.Root.CFrame = ray.Turn * CFrame.new(wide * 0.1, 0.1, 0)
-		ray.Tip.CFrame = ray.Turn * CFrame.new(long, 0.1, 0)
+		ray.Root.CFrame = ray.Turn * CFrame.new(wide * 0.1, 0.1, 0) * LIE
+		ray.Tip.CFrame = ray.Turn * CFrame.new(long, 0.1, 0) * LIE
 		ray.Beam.Width0, ray.Beam.Width1 = wide * 0.3, 0
 		ray.Beam.Color = bright
 	end
 	for index, arc in slot.Arcs do
 		local lift = if index > ARCS then 0 else 0.2 -- in layers, so they don't flicker
-		-- X along the circle, Y up.
-		local out = CFrame.new(0, lift, -wide)
+		local out = CFrame.new(0, lift, -wide) * LIE -- X along the circle
 		arc.From.CFrame, arc.To.CFrame = arc.Turn * out, arc.Next * out
 		arc.Beam.CurveSize0, arc.Beam.CurveSize1 = wide * CURVE, wide * CURVE
 		arc.Beam.Width0, arc.Beam.Width1 = wide * arc.Wide, wide * arc.Wide

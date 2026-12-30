@@ -33,7 +33,8 @@ local MAX_WING: { [string]: number } = {
 	["Eggsistential Dread"] = 15, ["The Zeroth Hatchling"] = 15,
 }
 local MAX_HEAD: { [string]: number } = { ["Neon Panda"] = 15, ["Hologram Hydra"] = 15, ["The Zeroth Hatchling"] = 15 }
-local MAX_LEG: { [string]: number } = { ["Tidecrown Kraken"] = 5 } -- long arms on the floor would dig in
+local MAX_LEG: { [string]: number } = { ["Tidecrown Kraken"] = 5, ["Caldera Colossus"] = 8, ["Golden Gryphon"] = 12, ["Magma Dragon"] = 13, ["Laser Lynx"] = 13 } -- long arms and feet would dig in
+local HOVER_HIGHER: { [string]: number } = { ["Abyss Shark"] = 0.15, ["Ash Vulture"] = 0.06 } -- in heights: their wings hang below them
 local HOP_GROUND = 0.4 -- share of each hop spent on the ground
 
 -- Kind is what the part is: Body, Head, Ear, Wing, Foot, Leg, Tail, Halo, or
@@ -58,7 +59,7 @@ export type Walk = {
 export type Pet = {
 	Root: BasePart, Joints: { Joint }, Scale: number, Height: number, Feet: number, Rank: number, Seed: number, Born: number,
 	NextTrick: number, TrickAt: number, Glitchy: boolean, Giant: boolean, Pop: Pop?, BodyBase: CFrame, BodyBack: CFrame,
-	Legs: number, Length: number, Walk: Walk?, MaxWing: number, MaxHead: number, MaxLeg: number,
+	Legs: number, Length: number, Walk: Walk?, MaxWing: number, MaxHead: number, MaxLeg: number, Higher: number,
 }
 
 local pets: { [Model]: Pet | false } = {}
@@ -204,7 +205,7 @@ local function bind(model: Model): Pet?
 		Glitchy = model:GetAttribute("Mutation") == "Glitch", Giant = giant, Pop = nil, BodyBase = bodyBase, BodyBack = bodyBase:Inverse(),
 		Legs = legs, Length = length, Walk = nil,
 		MaxWing = math.rad(MAX_WING[model.Name] or 360), MaxHead = math.rad(MAX_HEAD[model.Name] or 360),
-		MaxLeg = math.rad(MAX_LEG[model.Name] or 360),
+		MaxLeg = math.rad(MAX_LEG[model.Name] or 360), Higher = HOVER_HIGHER[model.Name] or 0,
 	}
 end
 
@@ -450,7 +451,7 @@ local function animateWalk(pet: Pet, walk: Walk, now: number)
 			nod = 0.2 * math.cos(g * math.pi) * go
 		end
 	elseif hovers then
-		lift += height * (if giant then 0.07 else 0.13) + math.sin(t * 1.9 * (if giant then 0.6 else 1)) * height * 0.025 * amount
+		lift += height * ((if giant then 0.07 else 0.13) + pet.Higher) + math.sin(t * 1.9 * (if giant then 0.6 else 1)) * height * 0.025 * amount
 		pitch -= 0.16 * go
 		roll += walk.Turn * 0.14
 		flap = math.sin(t * (if giant then 3.4 else 11) * (1 + go * 0.25)) * 0.55 * (if calm then 0.6 else 1)

@@ -72,6 +72,19 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 		addShine(header, 8, 5)
 		UIIcons.make(icon or name, 112, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(68, 36), ZIndex = 3 }, header)
 		plain(header, 52, { Text = title, Position = UDim2.fromOffset(136, 0), Size = UDim2.new(1, -230, 1, 0), TextXAlignment = LEFT, ZIndex = 3 }, 6)
+		-- On touch screens the panel covers the money, so it is up here too.
+		local money = plain(header, 38, { Name = "Money", Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -100, 0, 0), Size = UDim2.new(0, 260, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = rgb(120, 255, 120), ZIndex = 3 }, 5)
+		frame:GetPropertyChangedSignal("Visible"):Connect(function()
+			money.Visible = ui.HudKind ~= "Desktop"
+			money.Text = ui.Cash.Text
+		end)
+		task.defer(function()
+			ui.Cash:GetPropertyChangedSignal("Text"):Connect(function()
+				if frame.Visible then
+					money.Text = ui.Cash.Text
+				end
+			end)
+		end)
 		local close = button(header, { Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(72, 72), ZIndex = 4 }, "X", rgb(255, 60, 70))
 		close.Activated:Connect(function()
 			if ui.OpenPanel == name then

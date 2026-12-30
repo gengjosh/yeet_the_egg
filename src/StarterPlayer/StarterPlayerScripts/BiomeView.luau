@@ -151,6 +151,14 @@ local function updateDome(eye: Vector3)
 	end
 end
 
+-- In the dark every biome is equally dark: what is brighter than `most` comes down to it.
+local DARK_BRIGHTNESS, DARK_AMBIENT = 0.45, 0.14
+local function dimmed(color: Color3, dark: number): Color3
+	local top = math.max(color.R, color.G, color.B)
+	local most = 1 + (DARK_AMBIENT - 1) * dark
+	return if top > most then Color3.new():Lerp(color, most / top) else color
+end
+
 local sky = table.clone(Config.Styles[1].Sky)
 local settled = false
 local lastIndex = 1
@@ -184,10 +192,11 @@ local function updateSky(x: number, dt: number)
 	local tint, light = moodTint, 1 - 0.6 * moodDark
 	local deep = moodColor:Lerp(Color3.new(), 0.35 + 0.5 * moodDark)
 	Lighting.ClockTime = sky.Clock
-	Lighting.Brightness = sky.Brightness * light
+	local bright, dark = sky.Brightness * light, math.min(moodDark * 1.4, 1)
+	Lighting.Brightness = bright + math.min(DARK_BRIGHTNESS - bright, 0) * dark
 	Lighting.ExposureCompensation = baseExposure - DARK_EXPOSURE * moodDark
-	Lighting.Ambient = sky.Ambient:Lerp(moodColor, tint * 0.35)
-	Lighting.OutdoorAmbient = sky.Outdoor:Lerp(moodColor, tint * 0.35)
+	Lighting.Ambient = dimmed(sky.Ambient:Lerp(moodColor, tint * 0.35), dark)
+	Lighting.OutdoorAmbient = dimmed(sky.Outdoor:Lerp(moodColor, tint * 0.35), dark)
 	-- Thicker air is what lets the sky itself take the colour.
 	air.Haze, air.Density = sky.Haze + 1.6 * tint, sky.Density + 0.12 * tint
 	air.Color, air.Decay = sky.Air:Lerp(deep, tint), sky.Decay:Lerp(deep, tint)

@@ -106,10 +106,13 @@ end
 type Leg = { From: number, To: number, FromX: number, ToX: number, Time: number, Peak: number, FromY: number, ToY: number, Turns: number, Mega: boolean }
 
 -- Stretch is over 1 for tiny throws, see below.
+-- A throw to the very end comes down in the open, not against the end wall: a Mythical
+-- and the camera need the room.
+local END_X = GameConfig.toX(GameConfig.MaxDistance) - 80
 local function buildPath(info: any, stretch: number): { Leg }
 	local bounces = info.Bounces
 	local function xOf(meters: number): number
-		return GameConfig.toX(meters) * stretch
+		return math.min(GameConfig.toX(meters) * stretch, END_X)
 	end
 	local function restAt(meters: number, onPad: boolean): number
 		return GameConfig.getGroundY(xOf(meters)) + REST + (if onPad then PAD else 0)
@@ -500,7 +503,7 @@ local function runFlight(info: any, stage: Folder)
 
 	-- FLIGHT
 	local legs = buildPath(info, stretch)
-	local wallX = GameConfig.toX(GameConfig.MaxDistance) - 10 -- stop short of the end wall
+	local wallX = END_X
 	local legIndex, legTime = 1, 0
 	local elapsed, hold = 0, if isMine then 0 else Launch.ReleaseHold -- ours has just stood still long enough
 	local debt = 0 -- hitstop time still to catch up, so the flight keeps its length
