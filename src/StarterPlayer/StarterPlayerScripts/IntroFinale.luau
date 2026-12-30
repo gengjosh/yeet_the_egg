@@ -96,7 +96,7 @@ end
 function IntroFinale.event(name: string, index: number, late: boolean)
 	if late then
 		return
-	elseif name == "Explode" and blast then
+	elseif name == "Erupt" and blast then
 		Set.burstBlast(blast)
 	elseif name == "Rise" and stars[index] then
 		Set.burst(stars[index].Place, 1)
@@ -150,7 +150,7 @@ local function stepStar(star: Star, time: number, calm: boolean, order: number)
 		local roar = if wide then roaring(all, ROAR_TIME) else roaring(solo, SOLO_ROAR_TIME)
 		Pose.apply(star.Rig, time, age, roar, calm)
 	end
-	Set.stepPlace(star.Place, time - Events.Explode, age, shown, if wide then all else solo, time, calm, move)
+	Set.stepPlace(star.Place, time - Events.Erupt, age, shown, if wide then all else solo, time, calm, move)
 end
 
 function IntroFinale.step(_dt: number, time: number)
@@ -169,7 +169,7 @@ function IntroFinale.step(_dt: number, time: number)
 	frame += 1
 	count = 0
 	local calm = HatchCamera.isCalm()
-	Set.stepBlast(blast, time - Config.Events.Explode, calm, move)
+	Set.stepBlast(blast, time - Config.Events.Erupt, calm, move)
 	for index, star in stars do
 		stepStar(star, time, calm, index)
 	end

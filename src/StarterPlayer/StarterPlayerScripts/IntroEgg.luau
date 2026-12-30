@@ -1,18 +1,14 @@
 --!strict
--- IntroEgg: the comet, the charge, the flying egg, its portals and the explosion of light: 0 to
--- 21.6 seconds of the intro. Intro.luau says where the egg is and when things happen.
+-- IntroEgg: the comet, the charge, the flying egg on its tour: 0 to
+-- 21.3 seconds of the intro. Intro.luau says where the egg is and when things happen.
 --   IntroEggKit      parts, shock rings, loose pieces and particles
 --   IntroEggStart    comet, slam, charge and launch
 --   IntroEggLook     the egg, what it wears and its trail
---   IntroEggPortals  the five portals
---   IntroEggBlast    the explosion
 -- Every look follows from the clock; events only throw out particles. Local and cosmetic.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("IntroConfig"))
 local Kit = require(script.Parent:WaitForChild("IntroEggKit"))
-local Blast = require(script.Parent:WaitForChild("IntroEggBlast"))
 local Look = require(script.Parent:WaitForChild("IntroEggLook"))
-local Portals = require(script.Parent:WaitForChild("IntroEggPortals"))
 local Start = require(script.Parent:WaitForChild("IntroEggStart"))
 
 local IntroEgg = {}
@@ -33,14 +29,12 @@ function IntroEgg.build(stage: Instance)
 	Kit.build(stage)
 	Start.build()
 	Look.build()
-	Portals.build()
-	Blast.build()
 	built = true
 end
 
 -- late: it happened before the moment the intro jumped to. Nothing to do then: step() shows
 -- what is left over.
-function IntroEgg.event(name: string, index: number, late: boolean)
+function IntroEgg.event(name: string, _index: number, late: boolean)
 	if late or not built then
 		return
 	end
@@ -53,13 +47,6 @@ function IntroEgg.event(name: string, index: number, late: boolean)
 		for ring = 0, (if Kit.calm then 0 else 2) do
 			Kit.wave({ At = Events.Snap + ring * 0.06, Place = Kit.facing(lastAt + way * ring * 9, way), Radius = 9 + ring * 5, Time = 0.5, Width = 1.6, Color = if ring == 1 then Color3.new(1, 1, 1) else Color3.fromRGB(255, 214, 90) }, true)
 		end
-	elseif name == "PortalIn" then
-		Portals.smash(index, false, lastAt)
-	elseif name == "PortalOut" then
-		Portals.smash(index, true, lastAt)
-	elseif name == "Explode" then
-		Kit.still(false)
-		Blast.burst()
 	end
 end
 
@@ -68,7 +55,7 @@ function IntroEgg.step(dt: number, time: number, at: Vector3?, size: number, spe
 	if not built then
 		return
 	end
-	local moving = time ~= lastTime and time < Events.Freeze
+	local moving = time ~= lastTime and time < Events.Impact
 	if at then
 		if lastTime == nil then
 			rate = if time > Events.Snap then 900 else 0
@@ -83,15 +70,12 @@ function IntroEgg.step(dt: number, time: number, at: Vector3?, size: number, spe
 	end
 	lastTime = time
 
-	-- Between the freeze and the explosion everything stands still, and so do the particles in the
-	-- silence before the shot.
-	local clock = if time >= Events.Freeze and time < Events.Explode then Events.Freeze else time
-	Kit.still(clock ~= time or (time >= Events.Silence and time < Events.Release))
+	-- In the silence before the shot the particles stand still.
+	local clock = time
+	Kit.still(time >= Events.Silence and time < Events.Release)
 
 	Start.step(clock, if at and time < Events.Release then at else nil, size, comet)
 	Look.step(dt, clock, at, size, way, rate, moving)
-	Portals.step(clock)
-	Blast.step(clock)
 
 	-- Sonic rings stay behind in the air while it is fast.
 	local beat = math.floor(time / BOOM.Every)
@@ -109,8 +93,6 @@ function IntroEgg.stop()
 	lastTime, lastAt, way, rate, boom = nil, Vector3.zero, Vector3.xAxis, 0, 0
 	Start.stop()
 	Look.stop()
-	Portals.stop()
-	Blast.stop()
 	Kit.stop()
 end
 

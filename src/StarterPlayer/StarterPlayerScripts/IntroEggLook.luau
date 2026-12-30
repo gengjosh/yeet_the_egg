@@ -17,7 +17,7 @@ local WHITE = Color3.new(1, 1, 1)
 local GOLDEN = 2.399 -- the angle that spreads any number of things evenly
 local GROW = 0.22 -- seconds a new power takes to appear
 
-local SPIN = { Slow = 1.6, Fast = 9, Portal = 3 } -- radians a second: slow motion, flight, inside a portal
+local SPIN = { Slow = 1.6, Fast = 9 } -- radians a second: slow motion, flight, inside a portal
 -- The shell and its pattern from each portal on. The last one is the rainbow.
 local SHELL = {
 	{ Shell = rgb(196, 255, 176), Pattern = rgb(40, 214, 120) },
@@ -53,19 +53,16 @@ local painted = -1
 local visible = false
 
 -- How much of what portal `index` gives the egg wears: 0 to 1.
+local MARK_OF = { 1, 4, 6, 7, 5 }
 local function level(index: number, clock: number): number
-	local portal = Config.Portals[index]
-	return if portal then math.clamp((clock - portal.At) / GROW, 0, 1) else 0
+	return math.clamp((clock - Config.Tour[MARK_OF[index]].Mark) / GROW, 0, 1)
 end
 
 -- How far it has turned. It turns slowly in slow motion and inside a portal.
 local function turned(clock: number): number
-	local Events, Slow = Config.Events, Config.Slow
+	local Events = Config.Events
 	local angle = math.clamp(clock - Events.Release, 0, Events.Snap - Events.Release) * SPIN.Slow
 	angle += math.max(clock - Events.Snap, 0) * SPIN.Fast
-	for _, portal in Config.Portals do
-		angle -= math.clamp(clock - portal.At + Slow.Before, 0, Slow.Before + Slow.After) * (SPIN.Fast - SPIN.Portal)
-	end
 	return angle
 end
 
@@ -318,8 +315,8 @@ function IntroEggLook.step(dt: number, clock: number, at: Vector3?, size: number
 	end
 
 	-- FROST: crystals push out of the shell, one after the other.
-	local frost = Config.Portals[2]
-	local frostAge = if frost then clock - frost.At else -1
+	local frost = Config.Tour[4]
+	local frostAge = if frost then clock - frost.Mark else -1
 	for _, item in crystals do
 		local grown = if frostAge > 0 then Kit.pop((frostAge - item.Index * 0.025) / 0.28) else 0
 		if grown <= 0.02 then

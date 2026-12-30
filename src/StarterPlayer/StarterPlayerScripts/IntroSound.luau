@@ -74,12 +74,12 @@ local SOUNDS: { [string]: any } = {
 --   Levels     { time, loudness } points; straight lines in between
 local MUSIC_VOLUME = 0.42
 local MUSIC: { any } = {
-	{ Id = STORE .. "9043657759", From = 0, To = Events.Freeze, At = 12 - Events.Release, Levels = {
+	{ Id = STORE .. "9043657759", From = 0, To = Events.Impact, At = 12 - Events.Release, Levels = {
 		{ 0, 0.35 }, { 3, 0.55 }, { Events.Slam + 0.8, 0.4 }, { Events.Silence - 0.05, 0.85 }, { Events.Silence, 0 }, { Events.Release, 0 },
-		{ Events.Release + 0.02, 0.8 }, { Events.Snap, 0.65 }, { 12, 0.75 }, { Events.Freeze - 0.03, 1 }, { Events.Freeze, 0 },
+		{ Events.Release + 0.02, 0.8 }, { Events.Snap, 0.65 }, { 12.2, 0.75 }, { Events.Impact - 0.03, 1 }, { Events.Impact, 0 },
 	} },
-	{ Id = STORE .. "9043657955", From = Events.Explode, To = Events.Home, At = 0, Levels = {
-		{ Events.Explode, 1 }, { Events.LogoOut - 0.3, 1 }, { Events.Home, 0 },
+	{ Id = STORE .. "9043657955", From = Events.Erupt, To = Events.Home, At = 0, Levels = {
+		{ Events.Erupt, 1 }, { Events.LogoOut - 0.3, 1 }, { Events.Home, 0 },
 	} },
 }
 -- The meteor shower's music, heard only if one of those could not be loaded.
@@ -92,7 +92,7 @@ local GLIDES: { any } = {
 	-- the charge: up and up, until everything goes silent
 	{ Id = STORE .. "9116409842", Start = 1.5, From = Events.Charge, To = Events.Silence, Pitch = { 0.5, 2.1 }, Volume = { 0.06, 0.45 } },
 	-- wind while the egg flies
-	{ Id = LOCAL .. "action_falling.ogg", From = Events.Snap, To = Events.Freeze, Pitch = { 0.9, 1.5 }, Volume = { 0.07, 0.16 } },
+	{ Id = LOCAL .. "action_falling.ogg", From = Events.Snap, To = Events.Impact, Pitch = { 0.9, 1.5 }, Volume = { 0.07, 0.16 } },
 	-- the beam lifts the slingshot
 	{ Id = STORE .. "9116409842", Start = 1.5, From = Events.Beam, To = Events.Shatter, Pitch = { 0.9, 1.6 }, Volume = { 0.08, 0.25 } },
 	-- the wooden one falls: a tuning fork sliding down, like a slide whistle
@@ -120,7 +120,7 @@ local CUES: { [string]: { Layer } } = {
 		{ "Shimmer", 0.8, 0.8, 0.1 },
 	},
 	Snap = { { "Pass", 1.5, 1, 0 }, { "Whoosh", 1.4, 1.2, 0 }, { "Bass", 1.3, 0.7, 0 } },
-	Explode = {
+	Erupt = {
 		{ "Thump", 0.7, 1.2, 0 }, { "Bass", 0.85, 1.3, 0 }, { "DeepHit", 0.8, 1.3, 0 }, { "Explosion", 0.8, 1.2, 0 },
 		{ "Debris", 0.8, 1, 0.2 }, { "Shimmer", 0.8, 1, 0.45 }, { "Twinkle", 0.9, 1, 0.6 },
 	},
@@ -371,13 +371,12 @@ function IntroSound.event(name: string, index: number, late: boolean)
 	if late or not folder then
 		return
 	end
-	cueAt = if name == "PortalIn" then Config.Portals[index].At
-		elseif name == "PortalOut" then Config.Portals[index].At + Config.Slow.After
+	cueAt = if name == "Best" then Config.Tour[index].Best
 		elseif name == "Rise" then Config.Creatures[index].Rise
 		else (Events :: any)[name] or clock
-	if name == "Silence" or name == "Freeze" then
+	if name == "Silence" or name == "Impact" then
 		-- The places the egg flies through hush too, and are back right on time.
-		Audio.hush(if name == "Silence" then Events.Release - Events.Silence else Events.Explode - Events.Freeze)
+		Audio.hush(if name == "Silence" then Events.Release - Events.Silence else Events.Erupt - Events.Impact)
 		table.clear(waiting)
 	elseif name == "PortalIn" then
 		local size = math.min(index, #PORTALS)
@@ -390,7 +389,7 @@ function IntroSound.event(name: string, index: number, late: boolean)
 		cue(RISE)
 		cue(VOICES[math.min(index, #VOICES)])
 	elseif CUES[name] then
-		if name == "Release" or name == "Explode" then
+		if name == "Release" or name == "Erupt" then
 			quiet() -- what rang before the silence must not come back
 		end
 		cue(CUES[name])
@@ -411,7 +410,7 @@ function IntroSound.step(_dt: number, time: number)
 	local moving = now - movedAt < STILL
 
 	-- Silence before the release and before the explosion.
-	local since = if time >= Events.Freeze and time < Events.Explode then time - Events.Freeze
+	local since = if time >= Events.Impact and time < Events.Erupt then time - Events.Impact
 		elseif time >= Events.Silence and time < Events.Release then time - Events.Silence
 		else -1
 	local loud = if since < 0 then 1 else math.clamp(1 - since / CUT, 0, 1)

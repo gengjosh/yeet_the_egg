@@ -6,6 +6,7 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
+local LifeClock = require(script.Parent:WaitForChild("LifeClock"))
 local VFX = require(script.Parent:WaitForChild("VFX"))
 
 local LifeKit = {}
@@ -59,7 +60,7 @@ function LifeKit.run(tag: string, minX: number, maxX: number, reach: number, pos
 	local frame, calm = 0, 1
 	local function moveAll(batch: Batch)
 		if #batch.Parts > 0 then
-			local now = workspace:GetServerTimeNow()
+			local now = LifeClock.now(tag)
 			for index, mover in batch.Movers do
 				batch.Goals[index] = pose(mover, now, calm)
 			end

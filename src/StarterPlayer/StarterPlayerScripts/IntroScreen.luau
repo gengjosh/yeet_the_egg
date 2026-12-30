@@ -211,9 +211,9 @@ local function buildShow()
 		return make("Frame", { Name = "Bar", BackgroundColor3 = Color3.new(), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, at), Position = UDim2.fromScale(0, at), Size = UDim2.fromScale(1, BAR), Visible = false, ZIndex = 2 }, parent)
 	end
 	top, bottom = bar(0), bar(1)
-	for index, portal in Config.Portals do
+	for index, portal in Config.Tour do
 		local look = PORTALS[index] or PORTALS[#PORTALS]
-		portalWords[index] = newWord(parent, portal.Name, look.Color:Lerp(WHITE, 0.6), look.Color, 4, look.Rainbow)
+		portalWords[index] = newWord(parent, portal.Biome, look.Color:Lerp(WHITE, 0.6), look.Color, 4, look.Rainbow)
 	end
 	local pink = GameConfig.Tiers.Mythic.Color
 	for index, creature in Config.Creatures do
@@ -388,7 +388,7 @@ function IntroScreen.step(_dt: number, time: number)
 	top.Visible, bottom.Visible = s < 1, s < 1
 
 	for index, word in portalWords do
-		poseWord(word, time - Config.Portals[index].At, PORTAL_SECONDS, (PORTALS[index] or PORTALS[#PORTALS]).Turn)
+		poseWord(word, time - Config.Tour[index].Enter, PORTAL_SECONDS, (PORTALS[index] or PORTALS[#PORTALS]).Turn)
 	end
 	for index, name in names do
 		local age = time - Config.Creatures[index].Rise

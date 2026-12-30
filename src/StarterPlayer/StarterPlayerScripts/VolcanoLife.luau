@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
+local LifeClock = require(script.Parent:WaitForChild("LifeClock"))
 local LifeKit = require(script.Parent:WaitForChild("LifeKit"))
 local Flight = require(script.Parent:WaitForChild("Flight"))
 local Audio: any = require(script.Parent:WaitForChild("Audio"))
@@ -130,7 +131,7 @@ function VolcanoLife.start()
 		if x < X0 - 900 or x > X1 + 500 then
 			return
 		end
-		local now = workspace:GetServerTimeNow()
+		local now = LifeClock.now("VolcanoMover")
 		-- Smoke fades at the top of its way
 		for p in smoke do
 			local own = seeds[p]

@@ -206,7 +206,7 @@ export type Blast = { At: Vector3, Balls: { BasePart }, Fan: Fan, Hook: BasePart
 local RAINBOW = { rgb(255, 80, 100), rgb(255, 160, 50), rgb(255, 226, 70), rgb(90, 230, 120), rgb(70, 190, 255), rgb(170, 110, 255), rgb(255, 250, 240) }
 
 function IntroFinaleSet.newBlast(parent: Instance, detail: number): Blast
-	local last = Config.Egg.Between[#Config.Egg.Between]
+	local last = { X = Config.Crater.At.X, Y = 20, Z = 0 }
 	local at = v(last.X, last.Y, last.Z)
 	local rng = Random.new(7)
 	local balls = {}

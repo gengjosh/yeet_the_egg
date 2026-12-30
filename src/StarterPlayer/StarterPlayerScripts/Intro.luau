@@ -6,6 +6,7 @@
 -- Each part has build(stage), event(name, index, late), step(...) and stop(). They follow the
 -- clock they are given, so the intro can start at any shot. `late` events lie before that shot:
 -- set things up as they would be afterwards, without playing them.
+local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -21,6 +22,7 @@ local GameConfig = require(Modules:WaitForChild("GameConfig"))
 local BiomeView = require(script.Parent:WaitForChild("BiomeView"))
 local Flight = require(script.Parent:WaitForChild("Flight"))
 local GuideArrow = require(script.Parent:WaitForChild("GuideArrow"))
+local LifeClock = require(script.Parent:WaitForChild("LifeClock"))
 local VFX = require(script.Parent:WaitForChild("VFX"))
 local IntroPlayer = require(script.Parent:WaitForChild("IntroPlayer"))
 local IntroEgg = require(script.Parent:WaitForChild("IntroEgg"))
@@ -101,14 +103,18 @@ local function byTime(a: any, b: any): boolean
 	return a.At < b.At
 end
 local function planEgg(): Path
-	local points = {}
-	for _, point in Config.Egg.Between do
-		table.insert(points, point)
-	end
-	local Slow = Config.Slow
-	for _, portal in Config.Portals do
-		table.insert(points, { At = portal.At - Slow.Before, X = portal.X - Slow.In, Y = portal.Y, Z = portal.Z })
-		table.insert(points, { At = portal.At + Slow.After, X = portal.X + Slow.Out, Y = portal.Y, Z = portal.Z })
+	local points: { any } = table.clone(Config.Egg.Path)
+	-- Around the real track of the roller coaster.
+	local Coaster = Config.Coaster
+	local track = CollectionService:GetTagged("RainbowTrack")[1]
+	if track and track:GetAttribute(`P{Coaster.To}`) then
+		local count = Coaster.To - Coaster.From
+		for step = 0, count, 2 do
+			local s = step / count
+			local rail: CFrame = track:GetAttribute(`P{Coaster.From + step}`)
+			local at = (rail * CFrame.Angles(0, 0, s * Coaster.Turns * math.pi * 2) * CFrame.new(0, Coaster.Radius, 0)).Position
+			table.insert(points, { At = Coaster.Start + (Coaster.End - Coaster.Start) * s, X = at.X, Y = at.Y, Z = at.Z })
+		end
 	end
 	table.sort(points, byTime)
 	return path(points, function(p)
@@ -120,9 +126,9 @@ local function planMoments(): { Moment }
 	for name, at in Config.Events do
 		table.insert(moments, { At = at, Name = name, Index = 0 })
 	end
-	for index, portal in Config.Portals do
-		table.insert(moments, { At = portal.At, Name = "PortalIn", Index = index })
-		table.insert(moments, { At = portal.At + Config.Slow.After, Name = "PortalOut", Index = index })
+	for index, stop in Config.Tour do
+		table.insert(moments, { At = stop.Enter, Name = "Enter", Index = index })
+		table.insert(moments, { At = stop.Best, Name = "Best", Index = index })
 	end
 	for index, creature in Config.Creatures do
 		table.insert(moments, { At = creature.Rise, Name = "Rise", Index = index })
@@ -300,7 +306,7 @@ local function showCharacters()
 	end
 	table.clear(hidden)
 end
--- The explosion takes the end of the map away, so nothing stands in front of the creatures.
+-- The end of the map makes room for the crater, so nothing stands in front of the creatures.
 local function hideEnd(away: boolean)
 	local map = workspace:FindFirstChild("YeetMap")
 	for _, names in Config.Cleared do
@@ -402,6 +408,9 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 	later(function()
 		grade:Destroy()
 	end)
+	later(function()
+		LifeClock.hold()
+	end)
 	shake, flashLeft, flashAt = 0, 0, -10
 	local time, next, shot = from, 1, 1
 	local lastEgg = along(egg, from)
@@ -415,7 +424,7 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 		for _, part in parts do
 			part.event(name, index, late)
 		end
-		if name == "Explode" then
+		if name == "Clear" then
 			hideEnd(true)
 			later(function()
 				hideEnd(false)
@@ -432,10 +441,9 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 		if late then
 			return
 		end
-		local kind = if name == "PortalOut" then "Portal" else name
-		local strength = (Config.Shakes[kind] or 0) + (if kind == "Portal" then index * Config.Shakes.PortalGrows else 0)
+		local strength = (Config.Shakes[name] or 0) + (if name == "Best" then index * Config.Shakes.BestGrows else 0)
 		shake = math.max(shake, strength * (if VFX.calm() then 0.1 else 1))
-		local flash = Config.Flashes[kind]
+		local flash = Config.Flashes[name]
 		if flash and not VFX.calm() and os.clock() - flashAt >= Config.Flashes.Gap then
 			flashAt, flashLeft = os.clock(), flash
 		end
@@ -450,6 +458,14 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 		end
 		hideCharacters()
 
+		-- The ground rumbles until it bursts.
+		if time > Config.Events.Rumble and time < Config.Events.Erupt then
+			shake = math.max(shake, Config.Shakes.Rumble * (0.3 + 0.7 * (time - Config.Events.Rumble) / (Config.Events.Erupt - Config.Events.Rumble)) * (if VFX.calm() then 0.1 else 1))
+		end
+		for tag, clock in Config.Clocks do
+			LifeClock.hold(tag, if time < Config.Events.Impact then clock.Is + (time - clock.At) * clock.Rate else nil)
+		end
+
 		-- WHERE EVERYTHING IS
 		local cup = IntroPlayer.step(dt, time)
 		cupAt = cup or cupAt
@@ -462,12 +478,12 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 		end
 		local speed = (at - lastEgg).Magnitude / math.max(dt, 0.001)
 		lastEgg = at
-		local flown = math.clamp((time - Config.Portals[1].At) / (Config.Events.Freeze - Config.Portals[1].At), 0, 1)
+		local flown = math.clamp((time - Config.Events.Snap) / (Config.Events.Impact - Config.Events.Snap), 0, 1)
 		local size = Config.Egg.Size + (Config.Egg.EndSize - Config.Egg.Size) * flown
 		if time < release + 0.6 then
 			size = Config.Egg.HeldSize + (Config.Egg.Size - Config.Egg.HeldSize) * math.clamp((time - release) / 0.6, 0, 1)
 		end
-		local visible = time >= Config.Hands.Appear and time < Config.Events.Explode
+		local visible = time >= Config.Hands.Appear and time < Config.Events.Impact
 		local cometAt = if time < Config.Events.Slam then along(comet, time) else nil
 		IntroEgg.step(dt, time, if visible then at else nil, size, speed, cometAt)
 		IntroFinale.step(dt, time)
@@ -484,6 +500,7 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 			elseif view.Frame == "Pad" then Config.Pad
 			elseif view.Frame == "Home" then home
 			elseif view.Frame == "Stage" then Config.Stage
+			elseif view.Frame == "Crater" then Config.Crater.At
 			else Vector3.zero
 		local eye, look = origin + along(view.Eye, time), origin + along(view.Look, time)
 		eye = Vector3.new(eye.X, math.max(eye.Y, GameConfig.getGroundY(eye.X) + 1.1), eye.Z)
@@ -494,7 +511,7 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 		local fov = sample(view.Fov, time)
 		camera.FieldOfView = if VFX.calm() then BASE_FOV + (fov - BASE_FOV) * 0.4 else fov
 		camera.CFrame = CFrame.lookAt(eye, look) * CFrame.Angles(0, 0, math.rad(sample(view.Roll, time) * (if VFX.calm() then 0.2 else 1))) * jolt
-		VFX.speedLines(if view.Frame == "Egg" and time < Config.Events.Freeze then math.clamp((speed - 250) / 900, 0, 1) else 0, WHITE, dt)
+		VFX.speedLines(if view.Frame == "Egg" and time < Config.Events.Impact then math.clamp((speed - 250) / 900, 0, 1) else 0, WHITE, dt)
 
 		flashLeft = math.max(flashLeft - dt / Config.Flashes.Fade, 0)
 		grade.Brightness = flashLeft
