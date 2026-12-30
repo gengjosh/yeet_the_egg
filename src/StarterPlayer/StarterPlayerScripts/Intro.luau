@@ -323,8 +323,8 @@ end
 -- LOADING ----------------------------------------------------------------------------
 -- Builds the parts and flies the hidden camera through every biome once, so that its scenery,
 -- light and textures are there. Returns false when it takes too long.
-local function load(stage: Folder, home: Vector3, quick: boolean): boolean
-	local began, mine = os.clock(), run
+local function load(stage: Folder, home: Vector3, quick: boolean, began: number): boolean
+	local mine = run
 	local jobs, done = 0, 0
 	local broken: string? = nil
 	local function start(job: () -> ())
@@ -518,8 +518,8 @@ local function show(ui: any, from: number, stage: Folder, home: Vector3)
 	end)
 end
 
--- from: seconds, to start at a later shot. Returns false if it can't play now.
-function Intro.play(ui: any, from: number?): boolean
+-- from: seconds, to start at a later shot. since: when the player began waiting. Returns false if it can't play now.
+function Intro.play(ui: any, from: number?, since: number?): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if Intro.playing or Flight.active or not character or not humanoid or humanoid.Health <= 0 or not character:FindFirstChild("HumanoidRootPart") then
@@ -551,7 +551,7 @@ function Intro.play(ui: any, from: number?): boolean
 		(workspace.CurrentCamera :: Camera).CameraType = Enum.CameraType.Scriptable
 		ReplicatedStorage.Remotes.Intro:FireServer("Start")
 		local home = Vector3.new(Config.HomeX, 1, GameConfig.getLaneZ(math.max(player:GetAttribute("Pen") or 3, 1)))
-		local ready = load(stage, home, (from or 0) > 0)
+		local ready = load(stage, home, (from or 0) > 0, since or os.clock())
 		if run ~= mine then
 			return
 		end
@@ -597,7 +597,7 @@ function Intro.start(ui: any)
 				task.wait()
 			end
 		end
-		if Intro.play(ui) then
+		if Intro.play(ui, nil, began) then
 			return
 		end
 		ReplicatedStorage.Remotes.Intro:FireServer("Done")
