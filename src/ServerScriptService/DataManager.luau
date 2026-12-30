@@ -55,6 +55,7 @@ local function newData(): any
 		Slingshot = "Wooden", OwnedSlingshots = { "Wooden" },
 		Settings = { FastReveal = false, ReduceEffects = false, OthersEffects = "Full", MusicVolume = 1, EffectsVolume = 1 },
 		LastSeen = 0,
+		IntroSeen = false, -- finished or skipped the intro
 		Luck = HiddenLuck.newLuck(math.random),
 	}
 end
@@ -128,6 +129,8 @@ local function migrate(data: any, saved: any)
 		data.StrengthBought = GameConfig.convertStrength(data.StrengthBought) -- a save from before the smaller upgrades
 	end
 	data.Luck = HiddenLuck.readLuck(saved.Luck, math.random)
+	-- Saves from before the intro belong to people who know the game.
+	data.IntroSeen = saved.IntroSeen == true or data.BestDistance > 0 or (saved.IntroSeen == nil and saved.Level ~= nil)
 	local slots, backpack = {}, {}
 	local function keep(pet: any)
 		local good = check(pet)

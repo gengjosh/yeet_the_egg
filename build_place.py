@@ -35,7 +35,7 @@ def scripts(folder):
     return "".join(script(p) for p in sorted((SRC / folder).glob("*.luau")))
 
 
-EVENTS = ["ChargeStart", "ChargeRelease", "Launch", "Explode", "RevealDone", "Announce", "Rep", "Notify", "Pets", "SetSetting"]
+EVENTS = ["ChargeStart", "ChargeRelease", "Launch", "Explode", "RevealDone", "Announce", "Rep", "Notify", "Pets", "SetSetting", "Intro"]
 FUNCTIONS = ["Purchase", "Dev", "Creature"]
 remotes = "".join(item("RemoteEvent", n) for n in EVENTS) + "".join(item("RemoteFunction", n) for n in FUNCTIONS)
 

@@ -13,6 +13,7 @@ local TextChatService = game:GetService("TextChatService")
 local GameConfig = require(ReplicatedStorage.Modules.GameConfig)
 local DataManager = require(ServerScriptService.DataManager)
 local HiddenLuck = require(ServerScriptService.HiddenLuck)
+local IntroService = require(ServerScriptService.IntroService)
 local DevService = require(ServerScriptService.DevService)
 local CreatureService = require(ServerScriptService.CreatureService)
 local MapBuilder = require(ServerScriptService.MapBuilder)
@@ -558,6 +559,7 @@ local function resetCharacter(player: Player)
 	local session = sessions[player]
 	if session then
 		session.ChargeStart = nil
+		IntroService.finish(player, false)
 		setTraining(player, session, nil)
 		CreatureService.onCharacterGone(player)
 	end
@@ -635,6 +637,8 @@ local function onPlayer(player: Player)
 		end
 	end
 	publish(player)
+	-- After a failed load nobody knows who is new.
+	player:SetAttribute("NewHere", not data.IntroSeen and not DataManager.loadFailed(player))
 	player:SetAttribute("Loaded", true)
 	if DataManager.loadFailed(player) then
 		notify(player, "Your save could not be loaded. Progress now won't be kept - please rejoin!")
@@ -816,6 +820,12 @@ for index = 1, GameConfig.MaxPlayers do
 	setPenOwner(index, nil)
 end
 
+IntroService.start({
+	getSession = function(player: Player): any
+		return sessions[player]
+	end,
+	getRoot = getRoot, stow = CreatureService.stow,
+})
 Players.PlayerAdded:Connect(onPlayer)
 Players.PlayerRemoving:Connect(onLeave)
 for _, player in Players:GetPlayers() do

@@ -376,6 +376,15 @@ return function(ui: any, screen: ScreenGui, flashGui: ScreenGui)
 			end)
 		end
 	end
+	do
+		local item = cardFrame(settings, 6, UDim2.new(1, 0, 0, 118), rgb(64, 70, 150), rgb(44, 42, 96))
+		plain(item, 30, { Text = "Replay intro", Position = UDim2.fromOffset(22, 16), Size = UDim2.new(1, -230, 0, 38), TextXAlignment = LEFT, ZIndex = 2 }, 4)
+		plain(item, 20, { Text = "Watch the big opening again. Nothing you own changes.", TextWrapped = true, TextColor3 = SOFT, Position = UDim2.fromOffset(22, 56), Size = UDim2.new(1, -230, 0, 50), TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
+		local start = button(item, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.5, 0), Size = UDim2.fromOffset(160, 78), ZIndex = 3 }, "PLAY", rgb(70, 215, 50))
+		start.Activated:Connect(function()
+			ui.playIntro()
+		end)
+	end
 	volume(4, "EffectsVolume", "Effects volume", "Dice, eggs, creatures and buttons.")
 	volume(5, "MusicVolume", "Music volume", "The tune in the hub and the meteor shower.")
 

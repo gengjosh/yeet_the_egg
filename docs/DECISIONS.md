@@ -43,3 +43,12 @@
 
 ## Giants keep their places
 A new giant takes the nearest free spot on the field (`GiantField.luau`) and nobody else moves. Before, every new one re-sorted the field and the others walked through each other to new places. One full pen of 10 Mythicals stands clear, two touch at the tips; from three full pens on (30 Mythicals on one server) they crowd.
+
+# Intro (2026-12-29)
+- **It plays by itself once, for someone who has never launched.** The save remembers `IntroSeen` after finishing, skipping or a failed load. Saves with any progress count as seen. Without saving (Studio) it plays on every Play.
+- **Everybody sees a short cover until their save is there.** Before that nobody can know who is new.
+- **The ten seconds of loading count from joining.** After that the game starts without the intro.
+- **The show runs only on that player's device.** The server anchors them in their lane, refuses other actions and lets go after 57 seconds at the latest. Nothing is given.
+- **The best slingshot in it is Magma, the last one in the list.** The small one at the end is the one the player really owns.
+- **The explosion takes the finish and the backdrop away** (local, until the shot ends), so the four Mythicals stand free against the sky.
+- **It ends in the player's lane,** at the same place it stood them in.

@@ -359,6 +359,8 @@ local function hideSigns()
 	end
 end
 
+Flight.hideSigns, Flight.showSigns = hideSigns, showSigns
+
 local function restoreCamera()
 	Flight.active = false
 	HatchCamera.letGo()
