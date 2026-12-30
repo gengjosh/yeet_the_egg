@@ -96,7 +96,7 @@ local IntroConfig = {
 			-- Meadow: over the grass, under the train
 			{ At = 9.75, X = 40, Y = -1.6, Z = -10 }, { At = 10.35, X = 88, Y = -1.6, Z = -5 }, { At = 10.65, X = 112, Y = 4, Z = 0 }, { At = 10.9, X = 165, Y = 18, Z = 14 },
 			-- Forest: left, right, and off the river
-			{ At = 11.2, X = 225, Y = 26, Z = 44 }, { At = 11.55, X = 318, Y = 27, Z = -36 }, { At = 11.85, X = 374, Y = 14.6, Z = -79 }, { At = 11.95, X = 392, Y = 19, Z = -70 }, { At = 12.1, X = 445, Y = 30, Z = -40 },
+			{ At = 11.2, X = 225, Y = 26, Z = 44 }, { At = 11.55, X = 312, Y = 32, Z = -40 }, { At = 11.85, X = 360, Y = 14.6, Z = -76 }, { At = 11.95, X = 380, Y = 25, Z = -57 }, { At = 12.1, X = 445, Y = 34, Z = -34 },
 			-- Savanna: beside the herd
 			{ At = 12.35, X = 560, Y = 30, Z = 0 }, { At = 12.8, X = 860, Y = 30, Z = -40 }, { At = 13.2, X = 1095, Y = 34, Z = 56 }, { At = 13.5, X = 1160, Y = 36, Z = 58 },
 			-- Snow: through the snowbank
@@ -104,7 +104,7 @@ local IntroConfig = {
 			-- Cosmic: slow past the planet
 			{ At = 16.4, X = 3650, Y = 190, Z = -60 }, { At = 16.85, X = 4360, Y = 316, Z = 6 }, { At = 17.35, X = 4440, Y = 326, Z = 16 }, { At = 17.6, X = 4800, Y = 300, Z = 40 },
 			-- Volcano: through the fire over the crater
-			{ At = 17.85, X = 5400, Y = 270, Z = 110 }, { At = 18.15, X = 5945, Y = 284, Z = 224 }, { At = 18.4, X = 6030, Y = 294, Z = 238 }, { At = 18.6, X = 6260, Y = 270, Z = 160 },
+			{ At = 17.85, X = 5400, Y = 270, Z = 110 }, { At = 18.15, X = 5945, Y = 304, Z = 184 }, { At = 18.4, X = 6035, Y = 316, Z = 184 }, { At = 18.6, X = 6260, Y = 280, Z = 140 },
 			-- Sunken Kingdom: in, past the whale, out
 			{ At = 18.85, X = 6580, Y = 190, Z = 30 }, { At = 19.05, X = 6790, Y = 72, Z = -6 }, { At = 19.35, X = 7230, Y = 82, Z = -14 }, { At = 19.7, X = 7330, Y = 90, Z = -10 },
 			{ At = 19.9, X = 7700, Y = 84, Z = 0 }, { At = 20.05, X = 7950, Y = 190, Z = 0 }, { At = 20.18, X = 8160, Y = 226, Z = 0 },
@@ -155,8 +155,8 @@ local IntroConfig = {
 		-- Forest: weaving behind it, then its skip off the river from the side
 		{ At = 11.2, Frame = "Egg", Eye = v(-22, 5, -8), Look = v(60, 0, -30), Fov = 100, Roll = 12 },
 		{ At = 11.55, Frame = "Egg", Eye = v(-20, 6, 12), Look = v(50, 0, -30), Fov = 96, Roll = -12 },
-		{ At = 11.65, Frame = "Egg", Eye = v(30, 6, 18), Look = v(-4, 2, 0), Fov = 78, Roll = -4, Cut = true },
-		{ At = 11.95, Frame = "Egg", Eye = v(20, 7, 18), Look = v(0, 1, 0), Fov = 66, Roll = 3 },
+		{ At = 11.65, Frame = "Egg", Eye = v(-30, 16, 30), Look = v(6, -2, 0), Fov = 84, Roll = -4, Cut = true },
+		{ At = 11.97, Frame = "Egg", Eye = v(-16, 11, 25), Look = v(4, 0, 0), Fov = 72, Roll = 3 },
 		{ At = 12, Frame = "Egg", Eye = v(-24, 6, 8), Look = v(60, 4, 10), Fov = 96, Roll = 6, Cut = true },
 		{ At = 12.25, Frame = "Egg", Eye = v(-26, 6, 8), Look = v(60, 4, 0), Fov = 102, Roll = 0 },
 		-- Savanna: from the side, the herd behind it
@@ -178,16 +178,18 @@ local IntroConfig = {
 		{ At = 17.35, Frame = "Egg", Eye = v(-22, -4, 30), Look = v(16, 2, -10), Fov = 66, Roll = 4 },
 		{ At = 17.6, Frame = "Egg", Eye = v(-34, 6, 8), Look = v(80, 0, 10), Fov = 106, Roll = 0 },
 		-- Volcano: from the side, out of the fire
-		{ At = 17.95, Frame = "Egg", Eye = v(46, 22, -96), Look = v(6, -16, 0), Fov = 80, Roll = 6, Cut = true },
-		{ At = 18.4, Frame = "Egg", Eye = v(26, 6, -62), Look = v(-4, -8, 0), Fov = 64, Roll = -3 },
+		{ At = 17.95, Frame = "Egg", Eye = v(70, -14, -84), Look = v(0, 4, 10), Fov = 82, Roll = 6, Cut = true },
+		{ At = 18.4, Frame = "Egg", Eye = v(14, -10, -50), Look = v(-6, 4, 10), Fov = 76, Roll = -3 },
 		{ At = 18.6, Frame = "Egg", Eye = v(-36, 10, -20), Look = v(70, -20, -20), Fov = 104, Roll = -10 },
 		-- Sunken Kingdom: down with it, then from below, the whale over it
 		{ At = 19.05, Frame = "Egg", Eye = v(-34, 14, 6), Look = v(50, 0, 0), Fov = 102, Roll = 6 },
 		{ At = 19.2, Frame = "Egg", Eye = v(-26, -34, -34), Look = v(20, 16, 14), Fov = 88, Roll = 5, Cut = true },
 		{ At = 19.7, Frame = "Egg", Eye = v(-20, -26, -26), Look = v(10, 16, 14), Fov = 78, Roll = -3 },
 		{ At = 19.95, Frame = "Egg", Eye = v(-36, -12, -4), Look = v(60, 40, 0), Fov = 104, Roll = 0 },
+		{ At = 19.99, Frame = "Egg", Eye = v(64, 14, -44), Look = v(-14, -6, 0), Fov = 84, Roll = -6, Cut = true },
+		{ At = 20.24, Frame = "Egg", Eye = v(36, 6, -34), Look = v(-8, -2, 0), Fov = 74, Roll = 4 },
 		-- Sky Temple: low behind it, up into the sun, over the top and down
-		{ At = 20.2, Frame = "Egg", Eye = v(-40, 8, 0), Look = v(80, -20, 0), Fov = 106, Roll = 6 },
+		{ At = 20.24, Frame = "Egg", Eye = v(-40, 8, 0), Look = v(80, -20, 0), Fov = 106, Roll = 6, Cut = true },
 		{ At = 20.5, Frame = "Egg", Eye = v(-34, -4, 0), Look = v(80, 16, 0), Fov = 106, Roll = -4 },
 		{ At = 20.8, Frame = "Egg", Eye = v(-22, -30, 3), Look = v(20, 60, 0), Fov = 96, Roll = 0 },
 		{ At = 20.88, Frame = "Egg", Eye = v(40, 22, 14), Look = v(-20, -14, 0), Fov = 78, Roll = 8, Cut = true },
