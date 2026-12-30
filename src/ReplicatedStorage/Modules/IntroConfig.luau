@@ -89,8 +89,9 @@ local IntroConfig = {
 		{ At = 1.6, Frame = "Comet", Eye = v(92, 40, -26), Look = v(-240, -95, 0), Fov = 92, Roll = -6 },
 		{ At = 2.55, Frame = "Comet", Eye = v(84, 34, 20), Look = v(-220, -80, 0), Fov = 96, Roll = 5 },
 		{ At = 2.95, Frame = "Comet", Eye = v(60, 34, 6), Look = v(-120, -80, 0), Fov = 100, Roll = 0 },
-		{ At = 3.02, Frame = "Pad", Eye = v(10.5, 1.2, 9), Look = v(3, 11, 0), Fov = 80, Roll = -4, Cut = true },
-		{ At = 3.2, Frame = "Pad", Eye = v(10, 1.2, 8.6), Look = v(0, 4, 0), Fov = 84, Roll = 3 },
+		{ At = 3, Frame = "Pad", Eye = v(-10, 1.2, 5), Look = v(30, 13, 0), Fov = 80, Roll = -4, Cut = true },
+		{ At = 3.2, Frame = "Pad", Eye = v(-9, 1.2, 5), Look = v(12, 5, 0), Fov = 90, Roll = 3 },
+		{ At = 3.2, Frame = "Pad", Eye = v(10, 1.2, 8.6), Look = v(0, 4, 0), Fov = 84, Roll = 3, Cut = true },
 		{ At = 4, Frame = "Pad", Eye = v(6.5, 1.3, 6.6), Look = v(0, 3.6, 0), Fov = 62, Roll = 0 },
 		-- 2 CHARGE: low and slowly around the player
 		{ At = 4, Frame = "Pad", Eye = v(8.5, 0.9, 3.8), Look = v(0.3, 3.9, 0), Fov = 62, Cut = true },
@@ -109,8 +110,8 @@ local IntroConfig = {
 		{ At = 11.3, Frame = "Egg", Eye = v(-34, 5, 0), Look = v(60, 0, 0), Fov = 104, Roll = 6 },
 		-- low past the landmarks, then Snow from the side
 		{ At = 11.75, Frame = "Egg", Eye = v(-26, -5, 14), Look = v(50, 10, -6), Fov = 100, Roll = -8 },
-		{ At = 12.3, Frame = "Egg", Eye = v(6, 3, -46), Look = v(14, 0, 0), Fov = 78, Roll = 0, Cut = true },
-		{ At = 12.8, Frame = "Egg", Eye = v(-4, 0, -34), Look = v(4, 1, 0), Fov = 60, Roll = 4 },
+		{ At = 12.3, Frame = "Egg", Eye = v(30, 3, -46), Look = v(8, 0, 0), Fov = 78, Roll = 0, Cut = true },
+		{ At = 12.8, Frame = "Egg", Eye = v(26, 1, -36), Look = v(2, 1, 0), Fov = 62, Roll = 4 },
 		{ At = 13.2, Frame = "Egg", Eye = v(-22, 3, -32), Look = v(20, 0, 0), Fov = 96, Roll = -4 },
 		{ At = 13.75, Frame = "Egg", Eye = v(-30, -6, -16), Look = v(60, 14, 0), Fov = 102, Roll = 8 },
 		-- Cosmic, looking back at the egg
